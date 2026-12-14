@@ -1,0 +1,87 @@
+/* j+k adventures design tokens.
+   Light values are taken from ourjkadventures.com.
+   Dark values are a PROPOSAL awaiting sign-off; see docs/design-system.md. */
+
+:root {
+  /* palette */
+  --cream-50: #f9f9f7;
+  --cream-100: #f4f3ef;
+  --cream-200: #efeee8;
+  --cream-300: #eae8e0;
+  --cream-400: #e5e3d9;
+  --parchment: #efe6dd;
+  --ink-500: #6a645e;
+  --ink-600: #5d5d5d;
+  --ink-900: #3a3532;
+  --balloon-100: #f0d9d4;
+  --balloon-500: #bf5249;
+  --balloon-700: #a8423a;
+  --honey-100: #f6e3c8;
+  --honey-400: #e9a75f;
+  --honey-600: #c58446;
+  --honey-800: #8a5a1c;
+  --cobalt-100: #d6dfeb;
+  --cobalt-700: #10407b;
+  --felt: #151515;
+
+  /* shape and rhythm */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+
+  /* type */
+  --font-serif: "EB Garamond", Garamond, "Iowan Old Style", Georgia, serif;
+  --font-data: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* semantic roles: screens use ONLY these, never the palette directly */
+  --surface: var(--cream-50);
+  --surface-raised: var(--cream-100);
+  --surface-sunken: var(--cream-300);
+  --surface-paper: var(--parchment);
+  --ink: var(--ink-900);
+  --ink-soft: var(--ink-600);
+  --ink-muted: var(--ink-500);
+  --line: var(--cream-400);
+  --line-strong: #86807a;
+  --accent: var(--balloon-500);
+  --accent-text: var(--balloon-700);
+  --on-accent: #ffffff;
+  --honey: var(--honey-400);
+  --on-honey: var(--ink-900);
+  --link: var(--cobalt-700);
+  --focus-ring: var(--cobalt-700);
+  --shadow-paper: 0 1px 2px rgba(58, 53, 50, 0.10);
+  --shadow-card: 0 2px 4px rgba(58, 53, 50, 0.06), 0 12px 28px rgba(58, 53, 50, 0.10);
+}
+
+/* PROPOSED dark theme. Applied when the user picks Dark, or picks System and
+   the device is dark (the app sets data-theme on <html> in both cases). */
+:root[data-theme="dark"] {
+  --surface: #1a1816;
+  --surface-raised: #24211e;
+  --surface-sunken: #131210;
+  --surface-paper: #2b2723;
+  --ink: #f4f3ef;
+  --ink-soft: #cfcac2;
+  --ink-muted: #a39c93;
+  --line: #36322d;
+  --line-strong: #7d766e;
+  --accent: #d9736a;
+  --accent-text: #e89088;
+  --on-accent: #1a1816;
+  --honey: #e9a75f;
+  --on-honey: #1a1816;
+  --link: #8fb3e6;
+  --focus-ring: #8fb3e6;
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.45);
+}

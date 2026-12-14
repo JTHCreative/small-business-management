@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+.firebase/
+*-debug.log
+firebase-debug.log
+ui-debug.log
+# Service account keys and other credentials must never be committed
+*service-account*.json
+*serviceAccount*.json
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+.DS_Store
