@@ -57,3 +57,15 @@ All text pairs in both themes meet WCAG AA (4.5:1).
 
 Radii 6 / 12 / 20 px and pill; spacing scale 4, 8, 12, 16, 24, 32, 48, 72 px;
 soft card shadow. All carried over from the website.
+
+## Luna avatar
+
+[`design/assets/luna.svg`](../design/assets/luna.svg), a 1254 x 1254 canvas with
+the artwork centred.
+
+- Load it as an image (`<img src>`), not pasted inline: its internal style
+  names (`.st0`, `.st1`, ...) are generic and would clash with other
+  Illustrator exports on the same page.
+- Her outline is near-black, so in dark mode place her on a light chip
+  (`--cream-100`) instead of directly on the dark surface.
+- Minimum size 32 px; below that the eye and patch detail is lost.

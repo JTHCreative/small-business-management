@@ -94,7 +94,8 @@ Platform tokens are held server-side only.
 ## Assistant (Luna for j+k adventures)
 
 - Persona is per business: name, avatar and tone are settings. j+k adventures
-  uses Luna with her Aussie sticker avatar (image to be supplied).
+  uses Luna with her Aussie sticker avatar
+  ([`design/assets/luna.svg`](../design/assets/luna.svg)).
 - Runs on Claude Managed Agents with custom tools answered by Cloud Functions.
   Managed Agents is in beta, bills session runtime on top of tokens and keeps
   session history until deleted. Fallback: Messages API loop hosted in a Cloud
@@ -122,5 +123,4 @@ Platform tokens are held server-side only.
 ## Open items
 
 - Owner sign-off on the dark palette.
-- Luna avatar image.
 - Firebase project to be created or nominated.
