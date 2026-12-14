@@ -111,7 +111,7 @@ Platform tokens are held server-side only.
 
 1. Foundation: data layer, sign-in, business and roles (done; live Firebase project still to be created)
 2. Design system and app shell (navigation, themes, Home grid) (done)
-3. Inventory and Orders
+3. Inventory and Orders (done)
 4. Square connector
 5. Money
 6. Luna

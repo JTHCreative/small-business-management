@@ -127,8 +127,8 @@ async function seedPinShop() {
     await put(`${root}/products/${p.id}`, S.product, {
       name: p.name, status: "active", category: p.category, description: `Sample ${p.name.toLowerCase()}.`, ...audit,
     });
-    await put(`${root}/products/${p.id}/variants/${p.id}-default`, S.variant, {
-      sku: p.sku, price: p.price, cost: p.cost, currency: "USD", ...audit,
+    await put(`${root}/variants/${p.id}-default`, S.variant, {
+      productId: p.id, sku: p.sku, price: p.price, cost: p.cost, currency: "USD", ...audit,
     });
     const variantId = `${p.id}-default`;
     const quantity = Math.floor(stock() * 40); // some land under the reorder point on purpose
@@ -331,7 +331,7 @@ async function seedTeaCart() {
   await put(`${root}/dashboards/${TAO.uid}`, S.dashboard, dashboardDoc());
   await put(`${root}/locations/cart`, S.location, { name: "The cart", ...audit });
   await put(`${root}/products/oolong`, S.product, { name: "Oolong, 50g tin", status: "active", category: "Tea", ...audit });
-  await put(`${root}/products/oolong/variants/default`, S.variant, { sku: "TEA-OOL-50", price: 1800, cost: 700, currency: "USD", ...audit });
+  await put(`${root}/variants/oolong-default`, S.variant, { productId: "oolong", sku: "TEA-OOL-50", price: 1800, cost: 700, currency: "USD", ...audit });
   await put(`${root}/orders/manual-001`, S.order, {
     channel: "market", status: "completed", currency: "USD", subtotal: 1800, total: 1800,
     placedAt: ts("2026-12-05T11:00:00-05:00"), ...audit,

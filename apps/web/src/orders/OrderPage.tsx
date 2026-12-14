@@ -1,0 +1,175 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useParams } from "react-router-dom";
+import type { Order } from "@sbm/schema";
+import { useUser } from "../auth/AuthProvider";
+import { hasRole, useBusiness } from "../business/BusinessProvider";
+import { nextSteps, saveOrderNotes, setOrderStatus, useOrder, type OrderStatus, type WithId } from "../data/orders";
+import { money, shortDateTime, titleCase, toDate } from "../lib/format";
+import { BackLink, Field, PageData, explain } from "../ui/bits";
+import { Dialog } from "../ui/Dialog";
+import { StatusBadge } from "./StatusBadge";
+
+export function OrderPage() {
+  const { orderId = "" } = useParams();
+  const { businessId } = useBusiness();
+  const { order, lines } = useOrder(businessId, orderId);
+  return (
+    <section className="page">
+      <BackLink to="/orders">Orders</BackLink>
+      <PageData state={order} missing="This order doesn't exist, or was removed.">
+        {(o) => <OrderView order={o} lines={lines.status === "ready" ? lines.data : null} />}
+      </PageData>
+    </section>
+  );
+}
+
+function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string; name: string; quantity: number; unitPrice: number }[] | null }) {
+  const user = useUser();
+  const { businessId, business, role } = useBusiness();
+  const canEdit = hasRole(role, "staff");
+  const synced = Boolean(order.source && order.source !== "manual");
+  const cur = order.currency || business.currency;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<"ship" | "cancel" | null>(null);
+
+  async function move(to: OrderStatus, shipment?: { carrier?: string; trackingNumber?: string }) {
+    setBusy(true);
+    setError(null);
+    try {
+      await setOrderStatus(businessId, user.uid, order.id, to, shipment);
+      setAsking(null);
+    } catch (e) {
+      setError(explain(e, "Couldn't update this order. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function choose(to: OrderStatus) {
+    if (to === "shipped") setAsking("ship");
+    else if (to === "cancelled") setAsking("cancel");
+    else void move(to);
+  }
+
+  const steps = canEdit && !synced ? nextSteps(order.status) : [];
+  const f = order.fulfilment;
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>{order.customerName || "Walk-up sale"}</h1>
+        <StatusBadge status={order.status} />
+      </div>
+      <p className="muted">{titleCase(order.channel)} · {shortDateTime(toDate(order.placedAt))}</p>
+
+      {steps.length > 0 && (
+        <div className="toolbar">
+          {steps.map((s) => (
+            <button key={s.to} className={`btn${s.primary ? " btn-primary" : ""}`} disabled={busy} onClick={() => choose(s.to)}>{s.label}</button>
+          ))}
+        </div>
+      )}
+      {synced && <p className="notice">This order came from {titleCase(order.source!)}. Its status is managed there and updates here automatically.</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+
+      <div className="card table-card">
+        <table className="table table-plain">
+          <thead><tr><th>Item</th><th className="right">Qty</th><th className="right">Each</th><th className="right">Amount</th></tr></thead>
+          <tbody>
+            {lines === null && <tr><td colSpan={4} className="muted">Loading items…</td></tr>}
+            {lines?.length === 0 && <tr><td colSpan={4} className="muted">No items recorded.</td></tr>}
+            {lines?.map((l) => (
+              <tr key={l.id}>
+                <td>{l.name}</td>
+                <td className="right num">{l.quantity}</td>
+                <td className="right num">{money(l.unitPrice, cur)}</td>
+                <td className="right num">{money(l.unitPrice * l.quantity, cur)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            {order.subtotal !== undefined && <tr><td colSpan={3}>Subtotal</td><td className="right num">{money(order.subtotal, cur)}</td></tr>}
+            {!!order.discount && <tr><td colSpan={3}>Discount</td><td className="right num">−{money(order.discount, cur)}</td></tr>}
+            {!!order.shipping && <tr><td colSpan={3}>Shipping</td><td className="right num">{money(order.shipping, cur)}</td></tr>}
+            {!!order.tax && <tr><td colSpan={3}>Tax</td><td className="right num">{money(order.tax, cur)}</td></tr>}
+            <tr className="total"><td colSpan={3}>Total</td><td className="right num">{money(order.total, cur)}</td></tr>
+            {!!order.fees && <tr className="muted"><td colSpan={3}>Platform fees (taken from your payout)</td><td className="right num">{money(order.fees, cur)}</td></tr>}
+          </tfoot>
+        </table>
+      </div>
+
+      {f && (f.carrier || f.trackingNumber || f.shippedAt) && (
+        <div className="card">
+          <h2>Shipment</h2>
+          <p>{[f.carrier, f.trackingNumber].filter(Boolean).join(" · ") || "No tracking recorded"}</p>
+          {f.shippedAt ? <p className="muted small">Shipped {shortDateTime(toDate(f.shippedAt))}</p> : null}
+        </div>
+      )}
+
+      <Notes order={order} canEdit={canEdit} />
+
+      {asking === "ship" && <ShipDialog busy={busy} onClose={() => setAsking(null)} onConfirm={(s) => move("shipped", s)} />}
+      {asking === "cancel" && (
+        <Dialog title="Cancel this order?" onClose={() => setAsking(null)}>
+          <p>Any stock this order took will be put back. This can't be undone.</p>
+          <div className="dialog-actions">
+            <button className="btn" onClick={() => setAsking(null)} disabled={busy}>Keep order</button>
+            <button className="btn btn-primary" onClick={() => move("cancelled")} disabled={busy}>{busy ? "Cancelling…" : "Cancel order"}</button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function ShipDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose(): void; onConfirm(s: { carrier?: string; trackingNumber?: string }): void }) {
+  const [carrier, setCarrier] = useState("");
+  const [trackingNumber, setTracking] = useState("");
+  const submit = (e: FormEvent) => { e.preventDefault(); onConfirm({ carrier: carrier.trim(), trackingNumber: trackingNumber.trim() }); };
+  return (
+    <Dialog title="Mark as shipped" onClose={onClose}>
+      <form onSubmit={submit} className="form">
+        <Field label="Carrier" hint="Optional"><input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder="USPS" /></Field>
+        <Field label="Tracking number" hint="Optional"><input value={trackingNumber} onChange={(e) => setTracking(e.target.value)} /></Field>
+        <div className="dialog-actions">
+          <button type="button" className="btn" onClick={onClose} disabled={busy}>Not yet</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Mark as shipped"}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Notes({ order, canEdit }: { order: WithId<Order>; canEdit: boolean }) {
+  const user = useUser();
+  const { businessId } = useBusiness();
+  const saved = order.notes ?? "";
+  const [text, setText] = useState(saved);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // Pick up a change made elsewhere, unless this person is mid-edit.
+  useEffect(() => { setText((cur) => (state === "idle" || state === "saved" ? saved : cur)); }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!canEdit && !saved) return null;
+  async function save() {
+    setState("saving");
+    try { await saveOrderNotes(businessId, user.uid, order.id, text.trim()); setState("saved"); }
+    catch { setState("error"); }
+  }
+  return (
+    <div className="card">
+      <h2>Notes</h2>
+      {canEdit ? (
+        <>
+          <textarea rows={3} maxLength={5000} value={text} aria-label="Order notes" placeholder="Only your team sees these."
+            onChange={(e) => { setText(e.target.value); setState("idle"); }} />
+          <div className="toolbar">
+            <button className="btn" onClick={save} disabled={state === "saving" || text.trim() === saved}>{state === "saving" ? "Saving…" : "Save notes"}</button>
+            {state === "saved" && <span className="muted small" role="status">Saved</span>}
+            {state === "error" && <span className="form-error" role="alert">Couldn't save. Try again.</span>}
+          </div>
+        </>
+      ) : <p className="prewrap">{saved}</p>}
+    </div>
+  );
+}

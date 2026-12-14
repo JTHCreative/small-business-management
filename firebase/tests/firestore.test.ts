@@ -118,6 +118,10 @@ describe("4. staff", () => {
     await assertSucceeds(setDoc(doc(db, inA("orders/x/lines/1")),
       { name: "Pin", quantity: 2, unitPrice: 750, ...stamp(STAFF_A) }));
     await assertSucceeds(setDoc(doc(db, inA("customers/x")), { name: "Pat Example", ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("variants/v9")), { productId: "p1", sku: "PIN-9", price: 1200, currency: "USD", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(db, inA("variants/v10")), { sku: "PIN-10", price: 1200, currency: "USD", ...stamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("orders/o1")), { notes: "Gift wrap", ...restamp(STAFF_A) }));
+    await assertFails(setDoc(doc(db, inA("products/p1/variants/old")), { productId: "p1", sku: "X", price: 1, currency: "USD", ...stamp(STAFF_A) }));
     await assertSucceeds(setDoc(doc(db, inA("stockLevels/v9_l1")),
       { variantId: "v9", locationId: "l1", quantity: 10, ...stamp(STAFF_A) }));
     await assertSucceeds(setDoc(doc(db, inA("socialPosts/x")),
@@ -283,8 +287,8 @@ describe("8. validation", () => {
   it("rejects float money", async () => {
     await assertFails(setDoc(orderRef("f1"), newOrder(STAFF_A, { total: 12.5 })));
     await assertFails(setDoc(orderRef("f2"), newOrder(STAFF_A, { fees: 0.35 })));
-    await assertFails(setDoc(doc(as(STAFF_A), inA("products/p1/variants/x")),
-      { sku: "S", price: 9.99, currency: "USD", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("variants/x")),
+      { productId: "p1", sku: "S", price: 9.99, currency: "USD", ...stamp(STAFF_A) }));
     await assertFails(setDoc(doc(as(STAFF_A), inA("transactions/x")),
       { type: "expense", amount: 4.2, currency: "USD", date: "2026-12-02", ...stamp(STAFF_A) }));
     await assertSucceeds(setDoc(orderRef("ok"), newOrder(STAFF_A, { fees: 35 })));

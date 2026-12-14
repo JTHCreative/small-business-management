@@ -138,7 +138,8 @@ service cloud.firestore {
     }
 
     function validVariant(d) {
-      return isText(d.sku, 100)
+      return isText(d.productId, 200)
+        && isText(d.sku, 100)
         && d.price is int && d.price >= 0
         && isCurrency(d.currency)
         && optionalMoney(d, 'cost')
@@ -177,7 +178,10 @@ service cloud.firestore {
         && optionalMoney(d, 'tax')
         && optionalMoney(d, 'fees')
         && d.placedAt is timestamp
-        && optionalString(d, 'customerId');
+        && optionalString(d, 'customerId')
+        && optionalString(d, 'customerName')
+        && optionalString(d, 'notes')
+        && d.get('notes', '').size() <= 5000;
     }
 
     function validOrderLine(d) {
@@ -389,13 +393,15 @@ service cloud.firestore {
         allow create: if isStaff(b) && validCreate() && validProduct(incoming());
         allow update: if isStaff(b) && validUpdate() && validProduct(incoming());
         allow delete: if isOwner(b);
+      }
 
-        match /variants/{variantId} {
-          allow read: if isMember(b);
-          allow create: if isStaff(b) && validCreate() && validVariant(incoming());
-          allow update: if isStaff(b) && validUpdate() && validVariant(incoming());
-          allow delete: if isOwner(b);
-        }
+      // Variants sit beside products, not under them, so one query lists the
+      // whole catalogue and a variant id is unique across the business.
+      match /variants/{variantId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validVariant(incoming());
+        allow update: if isStaff(b) && validUpdate() && validVariant(incoming());
+        allow delete: if isOwner(b);
       }
 
       match /locations/{locationId} {

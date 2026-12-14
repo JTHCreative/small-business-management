@@ -1,0 +1,101 @@
+import { useMemo, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { CHANNELS } from "@sbm/schema";
+import { hasRole, useBusiness } from "../business/BusinessProvider";
+import { STATUS_LABEL, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { money, shortDate, titleCase, toDate } from "../lib/format";
+import { Filters, PageData } from "../ui/bits";
+import { StatusBadge } from "./StatusBadge";
+
+const PAGE = 25;
+type StatusFilter = "all" | OrderStatus;
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" }, { value: "paid", label: STATUS_LABEL.paid }, { value: "open", label: STATUS_LABEL.open },
+  { value: "shipped", label: STATUS_LABEL.shipped }, { value: "completed", label: STATUS_LABEL.completed },
+  { value: "cancelled", label: STATUS_LABEL.cancelled }, { value: "refunded", label: STATUS_LABEL.refunded },
+];
+
+export function OrdersPage() {
+  const { businessId, business, role } = useBusiness();
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [channel, setChannel] = useState<"all" | Channel>("all");
+  const [search, setSearch] = useState("");
+  const [pageSize, setPageSize] = useState(PAGE);
+
+  const state = useOrders(businessId, {
+    status: status === "all" ? undefined : status,
+    channel: channel === "all" ? undefined : channel,
+  }, pageSize);
+
+  const view = useMemo(() => {
+    if (state.status !== "ready") return state;
+    const hasMore = state.data.length > pageSize;
+    const term = search.trim().toLowerCase();
+    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt);
+    const orders = term ? page.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)) : page;
+    return { status: "ready" as const, data: { orders, hasMore, searched: Boolean(term) } };
+  }, [state, pageSize, search]);
+
+
+  return (
+    <section className="page page-wide">
+      <div className="page-head">
+        <h1>Orders</h1>
+        <div className="spacer" />
+        {hasRole(role, "staff") && (
+          <Link to="/orders/new" className="btn btn-primary"><Plus size={16} aria-hidden /> New order</Link>
+        )}
+      </div>
+
+      <div className="filter-bar">
+        <Filters<StatusFilter> label="Status" value={status} options={STATUS_OPTIONS} onChange={(v) => { setStatus(v); setPageSize(PAGE); }} />
+        <div className="filter-row">
+          <label className="search">
+            <Search size={16} aria-hidden />
+            <input type="search" placeholder="Search by customer" aria-label="Search orders by customer" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </label>
+          <select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
+            <option value="all">All channels</option>
+            {CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <PageData state={view}>
+        {({ orders, hasMore, searched }) => orders.length === 0 ? (
+          <div className="card empty">
+            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" ? "No orders yet." : "No orders match these filters."}</p>
+            {searched && hasMore && <p className="muted small">Search looks through the orders loaded so far. Load more to search further back.</p>}
+          </div>
+        ) : (
+          <div className="card table-card">
+            <table className="table">
+              <thead>
+                <tr><th>Date</th><th>Customer</th><th>Channel</th><th>Status</th><th className="right">Total</th></tr>
+              </thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
+                    <td data-label="Date">{shortDate(toDate(o.placedAt))}</td>
+                    <td data-label="Customer" className="primary">
+                      <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.customerName || "Walk-up sale"}</Link>
+                    </td>
+                    <td data-label="Channel">{titleCase(o.channel)}</td>
+                    <td data-label="Status"><StatusBadge status={o.status} /></td>
+                    <td data-label="Total" className="right num">{money(o.total, o.currency || business.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </PageData>
+
+      {view.status === "ready" && view.data.hasMore && (
+        <button className="btn load-more" onClick={() => setPageSize((n) => n + PAGE)}>Load more</button>
+      )}
+    </section>
+  );
+}

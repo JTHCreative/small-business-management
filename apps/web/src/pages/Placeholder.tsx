@@ -17,10 +17,6 @@ export function Placeholder({ title, step, summary, items }: Props) {
 }
 
 export const SECTIONS: (Props & { path: string })[] = [
-  { path: "orders", title: "Orders", step: 3, summary: "One inbox for every sales channel.",
-    items: ["Orders from Square, Etsy and in-person sales in one list", "Status and fulfilment tracking", "Refunds and notes"] },
-  { path: "inventory", title: "Inventory", step: 3, summary: "What you have, where it is, and what's running low.",
-    items: ["Products and variants", "Stock by location", "Reorder alerts"] },
   { path: "money", title: "Money", step: 5, summary: "Income, costs and what's left over.",
     items: ["Income, expenses and platform fees", "Profit per product", "Exports for tax time"] },
   { path: "clients", title: "Clients", step: 9, summary: "The people who buy from you.",

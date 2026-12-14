@@ -18,6 +18,7 @@ export const order = z.object({
   placedAt: timestamp,
   customerId: z.string().optional(),
   customerName: z.string().optional(),
+  notes: z.string().max(5000).optional(),
   fulfilment: z
     .object({ carrier: z.string().optional(), trackingNumber: z.string().optional(), shippedAt: timestamp.optional() })
     .optional(),

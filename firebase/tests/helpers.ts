@@ -44,7 +44,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
       await put(root, { name: `Business ${b}`, currency: "USD", timezone: "America/Los_Angeles", ownerUid: owner, assistant: {}, ...sys });
       await put(`${root}/members/${owner}`, { role: "owner", ...sys });
       await put(`${root}/products/p1`, { name: "Pin", status: "active", source: "manual", ...sys });
-      await put(`${root}/products/p1/variants/v1`, { sku: "PIN-1", price: 1200, currency: "USD", ...sys });
+      await put(`${root}/variants/v1`, { productId: "p1", sku: "PIN-1", price: 1200, currency: "USD", ...sys });
       await put(`${root}/locations/l1`, { name: "Studio", ...sys });
       await put(`${root}/stockLevels/v1_l1`, { variantId: "v1", locationId: "l1", quantity: 5, reorderPoint: 3, ...sys });
       await put(`${root}/stockMovements/m1`, { variantId: "v1", locationId: "l1", delta: 5, reason: "restock", ...sys });
@@ -81,7 +81,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
 
 /** One readable document per collection under a business, used for sweep tests. */
 export const OPERATIONAL = [
-  "products/p1", "products/p1/variants/v1", "locations/l1", "stockLevels/v1_l1", "stockMovements/m1",
+  "products/p1", "variants/v1", "locations/l1", "stockLevels/v1_l1", "stockMovements/m1",
   "orders/o1", "orders/o1/lines/ln1", "customers/c1", "partners/pa1", "partnerships/ps1",
   "partnerships/ps1/deliverables/d1", "socialPosts/sp1", "campaigns/ca1", "mediaAssets/ma1", "brand/profile",
 ];

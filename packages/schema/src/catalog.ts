@@ -15,8 +15,9 @@ export const product = z.object({
 });
 export type Product = z.infer<typeof product>;
 
-/** businesses/{b}/products/{productId}/variants/{variantId} */
+/** businesses/{b}/variants/{variantId}. A product has one or more variants; each is something you can count and sell. */
 export const variant = z.object({
+  productId: z.string().min(1),
   sku: z.string().min(1).max(100),
   name: z.string().optional(),
   price: money.min(0),

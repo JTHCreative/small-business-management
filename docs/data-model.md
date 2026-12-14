@@ -67,7 +67,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `…/members/{uid}` | `member` | members | owner |
 | `…/dashboards/{uid}` | `dashboard` | that user | that user |
 | `…/products/{id}` | `product` | members | staff |
-| `…/products/{id}/variants/{id}` | `variant` | members | staff |
+| `…/variants/{id}` | `variant` (has `productId`) | members | staff |
 | `…/locations/{id}` | `location` | members | staff |
 | `…/stockLevels/{variantId}_{locationId}` | `stockLevel` | members | staff |
 | `…/stockMovements/{id}` | `stockMovement` | members | staff, create only |
@@ -126,6 +126,18 @@ Each rule evaluation is allowed a limited number of extra document reads.
 Assistant messages repeat `ownerUid` from their thread so reading a message
 needs no extra lookup.
 
+## How the app changes stock and orders
+
+- **Selling by hand** writes the order, its lines, one `sale` stock movement
+  per item and the new stock levels in a single transaction.
+- **Cancelling** an order entered by hand reverses whatever stock that order's
+  movements took, as `return` movements, in the same transaction that changes
+  the status.
+- **Adjusting stock** reads the current count inside a transaction, so two
+  people adjusting the same item at once cannot overwrite each other.
+- **Synced orders** (Square, Etsy) are read-only for status in the app; only
+  team notes can be edited. Their status belongs to the platform.
+
 ## Queries and indexes
 
 Composite indexes are in
@@ -134,6 +146,7 @@ Composite indexes are in
 | Screen | Query | Index |
 |---|---|---|
 | Orders inbox by status | `orders` where `status ==` order by `placedAt desc` | `status, placedAt desc` |
+| Orders by status and channel | `orders` where `status ==`, `channel ==` order by `placedAt desc` | `status, channel, placedAt desc` |
 | Orders by channel | `orders` where `channel ==` order by `placedAt desc` | `channel, placedAt desc` |
 | Customer history | `orders` where `customerId ==` order by `placedAt desc` | `customerId, placedAt desc` |
 | Money by type | `transactions` where `type ==` order by `date desc` | `type, date desc` |
@@ -173,8 +186,14 @@ Limits: images 15 MB, documents 25 MB, video 200 MB. Anything else is refused.
   each layout at 40 entries and restrict the top-level keys, but the shape of
   each `{widgetId, x, y, w, h}` entry is checked only by the `dashboard` zod
   schema in the app.
-- **Stock levels** are directly writable by staff. Once Cloud Functions exist,
-  quantity changes should go through a function that writes the level and its
-  `stockMovements` entry together.
+- **Stock levels** are directly writable by staff. The app always changes a
+  level and writes its `stockMovements` entry in one transaction, but the rules
+  do not force that pairing. Once Cloud Functions exist, quantity changes
+  should go through a function so it cannot be skipped.
+- **Orders entered by hand do not update `stats` or `transactions`.** Those are
+  server-written, so the Home cash widgets and Money will not reflect a manual
+  sale until the functions that compute them exist (build step 5).
+- **SKU uniqueness** is checked by the app against the loaded catalogue, not
+  enforced by the rules.
 - **Functions emulator** is not configured because there is no functions code
   yet; add it to `firebase.json` when `functions/` gets a package.

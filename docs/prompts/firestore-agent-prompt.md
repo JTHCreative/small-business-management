@@ -80,7 +80,7 @@ Under `businesses/{businessId}/`:
 | `members/{uid}` | `role`: `owner` \| `staff` \| `viewer`. The source of truth for access |
 | `dashboards/{uid}` | That user's Home layout: `layouts` keyed by breakpoint (`lg`,`md`,`sm`), each a list of `{widgetId, x, y, w, h}`, plus per-widget `settings` |
 | `products/{productId}` | Name, description, category, status, image paths |
-| `products/{productId}/variants/{variantId}` | SKU, price, cost, per-channel external ids |
+| `variants/{variantId}` | `productId`, SKU, price, cost, per-channel external ids |
 | `locations/{locationId}` | Stock-holding places (home studio, market stall) |
 | `stockLevels/{variantId_locationId}` | Current quantity, reorder point |
 | `stockMovements/{movementId}` | Append-only ledger: variant, location, delta, reason, order ref |

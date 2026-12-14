@@ -1,12 +1,25 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { SignIn } from "./auth/SignIn";
-import { BusinessProvider } from "./business/BusinessProvider";
+import type { ReactNode } from "react";
+import { BusinessProvider, hasRole, useBusiness } from "./business/BusinessProvider";
 import { Home } from "./home/Home";
+import { InventoryPage } from "./inventory/InventoryPage";
+import { NewProductPage } from "./inventory/NewProductPage";
+import { ProductPage } from "./inventory/ProductPage";
+import { NewOrderPage } from "./orders/NewOrderPage";
+import { OrderPage } from "./orders/OrderPage";
+import { OrdersPage } from "./orders/OrdersPage";
 import { Placeholder, SECTIONS } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
 import { Shell } from "./shell/Shell";
 import { ThemeProvider } from "./theme/ThemeProvider";
+
+/** Screens that only make changes are not shown to viewers; the security rules enforce the same thing. */
+function StaffOnly({ to, children }: { to: string; children: ReactNode }) {
+  const { role } = useBusiness();
+  return hasRole(role, "staff") ? <>{children}</> : <Navigate to={to} replace />;
+}
 
 function Gate() {
   const { user } = useAuth();
@@ -18,6 +31,12 @@ function Gate() {
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Home />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/new" element={<StaffOnly to="/orders"><NewOrderPage /></StaffOnly>} />
+          <Route path="orders/:orderId" element={<OrderPage />} />
+          <Route path="inventory" element={<InventoryPage />} />
+          <Route path="inventory/new" element={<StaffOnly to="/inventory"><NewProductPage /></StaffOnly>} />
+          <Route path="inventory/:productId" element={<ProductPage />} />
           {SECTIONS.map(({ path, ...props }) => <Route key={path} path={path} element={<Placeholder {...props} />} />)}
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />

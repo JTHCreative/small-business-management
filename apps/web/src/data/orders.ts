@@ -1,0 +1,162 @@
+import {
+  getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
+} from "firebase/firestore";
+import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
+import { db } from "../lib/firebase";
+import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
+import { useLiveDoc, useLiveQuery } from "./useLive";
+
+export type OrderStatus = Order["status"];
+export type Channel = Order["channel"];
+
+/** What the status means to the person running the shop. */
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  open: "Unpaid", paid: "To ship", shipped: "Shipped", completed: "Completed", cancelled: "Cancelled", refunded: "Refunded",
+};
+/** Channels a person can pick when entering an order by hand. Square and Etsy orders arrive by sync. */
+export const MANUAL_CHANNELS: Channel[] = ["market", "website", "wholesale", "other"];
+
+export type LineInput = { name: string; variantId?: string; productId?: string; quantity: number; unitPrice: number };
+export type Totals = { subtotal: number; discount: number; shipping: number; tax: number; total: number };
+
+export function computeTotals(lines: Pick<LineInput, "quantity" | "unitPrice">[], extras: { discount?: number; shipping?: number; tax?: number } = {}): Totals {
+  const subtotal = lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0);
+  const discount = Math.min(extras.discount ?? 0, subtotal);
+  const shipping = extras.shipping ?? 0;
+  const tax = extras.tax ?? 0;
+  return { subtotal, discount, shipping, tax, total: subtotal - discount + shipping + tax };
+}
+
+/** The next steps a person can take from each status, for orders entered by hand. */
+export function nextSteps(status: OrderStatus): { to: OrderStatus; label: string; primary?: boolean }[] {
+  switch (status) {
+    case "open": return [{ to: "paid", label: "Mark as paid", primary: true }, { to: "cancelled", label: "Cancel order" }];
+    case "paid": return [{ to: "shipped", label: "Mark as shipped", primary: true }, { to: "completed", label: "Mark as completed" }, { to: "cancelled", label: "Cancel order" }];
+    case "shipped": return [{ to: "completed", label: "Mark as completed", primary: true }];
+    default: return [];
+  }
+}
+
+export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel }, pageSize: number) {
+  return useLiveQuery<Order>(() => {
+    const parts: QueryConstraint[] = [];
+    if (filter.status) parts.push(where("status", "==", filter.status));
+    if (filter.channel) parts.push(where("channel", "==", filter.channel));
+    // One extra so the screen knows whether there is another page.
+    return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
+  }, [businessId, filter.status, filter.channel, pageSize]);
+}
+
+export function useOrder(businessId: string, orderId: string) {
+  const order = useLiveDoc<Order>(() => ref(businessId, "orders", orderId), [businessId, orderId]);
+  const lines = useLiveQuery<OrderLine>(() => col(businessId, "orders", orderId, "lines"), [businessId, orderId]);
+  return { order, lines };
+}
+
+export type NewOrder = {
+  channel: Channel; status: "open" | "paid" | "completed"; currency: string; customerName?: string; notes?: string;
+  lines: LineInput[]; discount?: number; shipping?: number; tax?: number;
+  /** Where the stock comes from. Omit to record the sale without touching stock. */
+  locationId?: string;
+};
+
+/**
+ * Record an order entered by hand: the order, its lines, and the stock that
+ * left, all in one transaction so a failure leaves nothing half-written.
+ */
+export async function createManualOrder(businessId: string, uid: string, input: NewOrder): Promise<string> {
+  if (input.lines.length === 0) throw new Error("An order needs at least one item");
+  const orderId = newId(businessId, "orders");
+  const totals = computeTotals(input.lines, input);
+  const tracked = input.locationId ? input.lines.filter((l) => l.variantId) : [];
+  // Combine lines for the same variant so each stock level is read and written once.
+  const perVariant = new Map<string, { quantity: number; productId?: string }>();
+  for (const l of tracked) {
+    const cur = perVariant.get(l.variantId!);
+    perVariant.set(l.variantId!, { quantity: (cur?.quantity ?? 0) + l.quantity, productId: l.productId ?? cur?.productId });
+  }
+
+  await runTransaction(db, async (tx) => {
+    const levels = await Promise.all([...perVariant.keys()].map(async (variantId) => {
+      const levelRef = ref(businessId, "stockLevels", stockLevelId(variantId, input.locationId!));
+      return { variantId, levelRef, snap: await tx.get(levelRef) };
+    }));
+
+    tx.set(ref(businessId, "orders", orderId), {
+      channel: input.channel, status: input.status, currency: input.currency, ...totals, fees: 0,
+      placedAt: onCreate(uid).createdAt, ...compact({ customerName: input.customerName, notes: input.notes }), ...onCreate(uid),
+    });
+    input.lines.forEach((l, i) => {
+      tx.set(ref(businessId, "orders", orderId, "lines", String(i + 1)), {
+        name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, ...compact({ variantId: l.variantId }), ...onCreate(uid),
+      });
+    });
+    for (const { variantId, levelRef, snap } of levels) {
+      const { quantity, productId } = perVariant.get(variantId)!;
+      if (snap.exists()) {
+        tx.update(levelRef, { quantity: (snap.get("quantity") as number) - quantity, ...onUpdate(uid) });
+      } else {
+        tx.set(levelRef, { variantId, locationId: input.locationId, quantity: -quantity, ...compact({ productId }), ...onCreate(uid) });
+      }
+      tx.set(ref(businessId, "stockMovements", newId(businessId, "stockMovements")), {
+        variantId, locationId: input.locationId, delta: -quantity, reason: "sale", orderId, ...onCreate(uid),
+      });
+    }
+  });
+  return orderId;
+}
+
+export type Shipment = { carrier?: string; trackingNumber?: string };
+
+/**
+ * Move an order to a new status. Cancelling puts back any stock this order
+ * took, by reversing its recorded stock movements.
+ */
+export async function setOrderStatus(businessId: string, uid: string, orderId: string, to: OrderStatus, shipment?: Shipment) {
+  const orderRef = ref(businessId, "orders", orderId);
+  const taken = to === "cancelled"
+    ? (await getDocs(query(col(businessId, "stockMovements"), where("orderId", "==", orderId)))).docs.map((d) => d.data() as StockMovement)
+    : [];
+  // Net per variant and location, so cancelling twice or partial returns cannot over-restock.
+  const net = new Map<string, { variantId: string; locationId: string; delta: number }>();
+  for (const m of taken) {
+    const key = stockLevelId(m.variantId, m.locationId);
+    net.set(key, { variantId: m.variantId, locationId: m.locationId, delta: (net.get(key)?.delta ?? 0) + m.delta });
+  }
+  const toReturn = [...net.values()].filter((n) => n.delta < 0);
+
+  await runTransaction(db, async (tx) => {
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    const from = order.get("status") as OrderStatus;
+    if (order.get("source") && order.get("source") !== "manual") throw new Error("This order is managed on its sales platform");
+    if (!nextSteps(from).some((s) => s.to === to)) throw new Error("This order was changed by someone else. Reload and try again.");
+    const levels = await Promise.all(toReturn.map(async (n) => {
+      const levelRef = ref(businessId, "stockLevels", stockLevelId(n.variantId, n.locationId));
+      return { n, levelRef, snap: await tx.get(levelRef) };
+    }));
+
+    const fulfilment = to === "shipped"
+      ? { fulfilment: { ...compact({ carrier: shipment?.carrier, trackingNumber: shipment?.trackingNumber }), shippedAt: onUpdate(uid).updatedAt } }
+      : {};
+    tx.update(orderRef, { status: to, ...fulfilment, ...onUpdate(uid) });
+    for (const { n, levelRef, snap } of levels) {
+      if (snap.exists()) tx.update(levelRef, { quantity: (snap.get("quantity") as number) - n.delta, ...onUpdate(uid) });
+      tx.set(ref(businessId, "stockMovements", newId(businessId, "stockMovements")), {
+        variantId: n.variantId, locationId: n.locationId, delta: -n.delta, reason: "return", orderId, note: "Order cancelled", ...onCreate(uid),
+      });
+    }
+  });
+}
+
+export async function saveOrderNotes(businessId: string, uid: string, orderId: string, notes: string) {
+  await runTransaction(db, async (tx) => {
+    tx.update(ref(businessId, "orders", orderId), { notes, ...onUpdate(uid) });
+  });
+}
+
+export async function orderExists(businessId: string, orderId: string) {
+  return (await getDoc(ref(businessId, "orders", orderId))).exists();
+}
+
+export type { WithId };

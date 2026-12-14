@@ -5,6 +5,9 @@
     { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "channel", "order": "ASCENDING" }, { "fieldPath": "placedAt", "order": "DESCENDING" } ] },
     { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "channel", "order": "ASCENDING" },
+      { "fieldPath": "placedAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "customerId", "order": "ASCENDING" }, { "fieldPath": "placedAt", "order": "DESCENDING" } ] },
     { "collectionGroup": "transactions", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "type", "order": "ASCENDING" }, { "fieldPath": "date", "order": "DESCENDING" } ] },
