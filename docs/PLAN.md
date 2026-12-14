@@ -109,8 +109,8 @@ Platform tokens are held server-side only.
 
 ## Build order
 
-1. Foundation: Firebase project, sign-in, business and roles
-2. Design system and app shell (navigation, themes, Home grid)
+1. Foundation: data layer, sign-in, business and roles (done; live Firebase project still to be created)
+2. Design system and app shell (navigation, themes, Home grid) (done)
 3. Inventory and Orders
 4. Square connector
 5. Money

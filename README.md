@@ -7,7 +7,8 @@ assistant.
 
 The first business on the platform is j+k adventures, whose assistant is Luna.
 
-**Status:** data layer built (schema, security rules, indexes, emulators, seed data, rule tests). No app UI yet.
+**Status:** data layer and app shell built: sign-in, navigation, light and dark themes, and a customizable Home
+dashboard reading live sample data. The other sections are placeholders.
 Nothing is deployed; everything runs on local emulators.
 
 ## Where to start
@@ -22,7 +23,7 @@ Nothing is deployed; everything runs on local emulators.
 ## Layout
 
 ```
-apps/web/     React + TypeScript app (also wrapped by Capacitor and Tauri)
+apps/web/     React + TypeScript app (to be wrapped by Capacitor and Tauri)
 functions/    Cloud Functions: connectors, aggregates, assistant tools
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data
 packages/     Shared code; packages/schema defines every document shape
@@ -34,8 +35,10 @@ docs/         Plan, design system, agent prompts
 
 ```bash
 npm install
-npm run dev    # emulators + sample data, UI at http://127.0.0.1:4000
+npm run dev    # emulators + sample data, emulator UI at http://127.0.0.1:4000
+npm run web    # in a second terminal: the app at http://127.0.0.1:5173
 npm test       # security rule tests
+npm test -w @sbm/web   # app unit tests
 ```
 
 ## Ground rules

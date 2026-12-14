@@ -81,10 +81,10 @@ const DEFAULT_LAYOUT: S.WidgetPlacement[] = [
   { widgetId: "orders-to-ship", x: 0, y: 0, w: 4, h: 3 },
   { widgetId: "cash-snapshot", x: 4, y: 0, w: 4, h: 3 },
   { widgetId: "low-stock", x: 8, y: 0, w: 4, h: 3 },
-  { widgetId: "sales-by-channel", x: 0, y: 3, w: 8, h: 4 },
-  { widgetId: "assistant-note", x: 8, y: 3, w: 4, h: 4 },
-  { widgetId: "upcoming-posts", x: 0, y: 7, w: 6, h: 3 },
-  { widgetId: "partner-deadlines", x: 6, y: 7, w: 6, h: 3 },
+  { widgetId: "sales-by-channel", x: 0, y: 3, w: 8, h: 3 },
+  { widgetId: "assistant-note", x: 8, y: 3, w: 4, h: 3 },
+  { widgetId: "upcoming-posts", x: 0, y: 6, w: 6, h: 3 },
+  { widgetId: "partner-deadlines", x: 6, y: 6, w: 6, h: 3 },
 ];
 const dashboardDoc = () => ({
   layouts: {

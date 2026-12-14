@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { Ellipsis, Moon, Sun, X } from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useBusiness } from "../business/BusinessProvider";
+import { useTheme } from "../theme/ThemeProvider";
+import { NAV, PRIMARY, SECONDARY } from "./nav";
+import { AssistantPanel } from "./AssistantPanel";
+
+export function Shell() {
+  const { business } = useBusiness();
+  const { resolved, setPref } = useTheme();
+  const location = useLocation();
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const assistantName = business.assistant?.name || "Assistant";
+
+  useEffect(() => { setMoreOpen(false); }, [location.pathname]);
+  const inMore = SECONDARY.some((n) => location.pathname.startsWith(n.path));
+
+  return (
+    <div className="shell">
+      <a className="skip-link" href="#main">Skip to content</a>
+
+      <aside className="sidebar" aria-label="Sections">
+        <div className="brandmark">{business.name}</div>
+        <nav>
+          {NAV.map(({ path, label, icon: Icon }) => (
+            <NavLink key={path} to={path} end={path === "/"} className="navlink">
+              <Icon size={18} aria-hidden /> <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      <header className="topbar">
+        <div className="brandmark topbar-brand">{business.name}</div>
+        <div className="spacer" />
+        <button
+          className="icon-btn"
+          onClick={() => setPref(resolved === "dark" ? "light" : "dark")}
+          aria-label={resolved === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={resolved === "dark" ? "Light mode" : "Dark mode"}
+        >
+          {resolved === "dark" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+        </button>
+      </header>
+
+      <main id="main" className="content" tabIndex={-1}>
+        <Outlet />
+      </main>
+
+      <nav className="tabbar" aria-label="Sections">
+        {PRIMARY.map(({ path, label, icon: Icon }) => (
+          <NavLink key={path} to={path} end={path === "/"} className="tab">
+            <Icon size={20} aria-hidden /> <span>{label}</span>
+          </NavLink>
+        ))}
+        <button className={`tab${inMore || moreOpen ? " active" : ""}`} onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
+          <Ellipsis size={20} aria-hidden /> <span>More</span>
+        </button>
+      </nav>
+
+      {moreOpen && (
+        <div className="sheet-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="sheet" role="dialog" aria-label="More sections" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>More</h2>
+              <button className="icon-btn" onClick={() => setMoreOpen(false)} aria-label="Close"><X size={18} aria-hidden /></button>
+            </div>
+            {SECONDARY.map(({ path, label, icon: Icon }) => (
+              <NavLink key={path} to={path} className="navlink">
+                <Icon size={18} aria-hidden /> <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!assistantOpen && (
+        <button className="assistant-fab" onClick={() => setAssistantOpen(true)} aria-label={`Chat with ${assistantName}`} title={`Chat with ${assistantName}`}>
+          <span className="luna-chip"><img src="/luna.svg" alt="" /></span>
+        </button>
+      )}
+      {assistantOpen && <AssistantPanel name={assistantName} onClose={() => setAssistantOpen(false)} />}
+    </div>
+  );
+}

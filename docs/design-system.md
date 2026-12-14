@@ -69,3 +69,15 @@ the artwork centred.
 - Her outline is near-black, so in dark mode place her on a light chip
   (`--cream-100`) instead of directly on the dark surface.
 - Minimum size 32 px; below that the eye and patch detail is lost.
+
+## Data and status colours
+
+| Token | Use | Light | Dark |
+|---|---|---|---|
+| `--data-1` | Single-series chart marks (bars) | cobalt-700 | `#8fb3e6` |
+| `--status-warning` | Needs attention soon (low stock) | honey-800 | `#e9a75f` |
+| `--status-critical` | Needs attention now (out of stock, overdue) | balloon-700 | `#e89088` |
+
+Status colours always appear with an icon and a word, never as colour alone,
+and are not reused as chart series colours. Chart labels and values use the
+normal text colours.
