@@ -1,0 +1,19 @@
+{
+  "name": "@sbm/firebase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "tsx seed/seed.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sbm/schema": "*"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-admin": "^13.0.0",
+    "tsx": "^4.19.0",
+    "vitest": "^3.0.0"
+  }
+}

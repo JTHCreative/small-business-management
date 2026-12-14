@@ -1,0 +1,348 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { assertFails, assertSucceeds, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import {
+  addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc,
+  Timestamp, updateDoc, where, writeBatch,
+} from "firebase/firestore";
+import {
+  A, B, OPERATIONAL, OWNER_A, OWNER_B, RESTRICTED, SERVER_ONLY, STAFF_A, STRANGER, VIEWER_A,
+  createEnv, restamp, seedFixtures, stamp,
+} from "./helpers";
+
+let env: RulesTestEnvironment;
+const as = (uid: string) => env.authenticatedContext(uid).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+const inA = (p: string) => (p ? `businesses/${A}/${p}` : `businesses/${A}`);
+const inB = (p: string) => (p ? `businesses/${B}/${p}` : `businesses/${B}`);
+const ALL = ["", `members/${OWNER_B}`, ...OPERATIONAL, ...RESTRICTED, ...SERVER_ONLY, `dashboards/${OWNER_B}`,
+  `assistantThreads/th_${OWNER_B}`, `assistantThreads/th_${OWNER_B}/messages/msg1`];
+
+beforeAll(async () => { env = await createEnv(); });
+afterAll(async () => { await env.cleanup(); });
+beforeEach(async () => { await env.clearFirestore(); await seedFixtures(env); });
+
+const newOrder = (uid: string, extra: object = {}) => ({
+  channel: "market", status: "open", currency: "USD", total: 1500, placedAt: Timestamp.now(), ...stamp(uid), ...extra,
+});
+
+describe("1. signed-out users", () => {
+  it("can read nothing", async () => {
+    for (const p of ALL) await assertFails(getDoc(doc(anon(), inB(p))));
+    await assertFails(getDoc(doc(anon(), `users/${OWNER_A}`)));
+    await assertFails(getDocs(collection(anon(), inA("orders"))));
+    await assertFails(getDocs(collection(anon(), "businesses")));
+  });
+  it("can write nothing", async () => {
+    await assertFails(setDoc(doc(anon(), inA("products/x")), { name: "x", status: "draft" }));
+  });
+});
+
+describe("2. tenant isolation", () => {
+  for (const who of [OWNER_A, STAFF_A, VIEWER_A, STRANGER]) {
+    it(`${who} cannot read any document in business B`, async () => {
+      for (const p of ALL) await assertFails(getDoc(doc(as(who), inB(p))));
+    });
+    it(`${who} cannot list any collection in business B`, async () => {
+      for (const c of ["members", "products", "orders", "customers", "transactions", "legalDocs", "connections",
+        "stats", "auditLog", "dashboards", "assistantThreads", "socialPosts", "mediaAssets", "stockLevels"]) {
+        await assertFails(getDocs(collection(as(who), inB(c))));
+      }
+    });
+  }
+  it("owner of A cannot write into business B", async () => {
+    const db = as(OWNER_A);
+    await assertFails(setDoc(doc(db, inB("products/x")), { name: "x", status: "draft", ...stamp(OWNER_A) }));
+    await assertFails(setDoc(doc(db, inB("orders/x")), newOrder(OWNER_A)));
+    await assertFails(updateDoc(doc(db, inB("products/p1")), { name: "hacked", ...restamp(OWNER_A) }));
+    await assertFails(deleteDoc(doc(db, inB("products/p1"))));
+    await assertFails(setDoc(doc(db, inB(`members/${OWNER_A}`)), { role: "owner", ...stamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(db, inB("")), { name: "hacked", ...restamp(OWNER_A) }));
+    await assertFails(setDoc(doc(db, inB("transactions/x")),
+      { type: "income", amount: 1, currency: "USD", date: "2026-12-01", ...stamp(OWNER_A) }));
+  });
+  it("collection group queries cannot cross tenants", async () => {
+    const db = as(OWNER_A);
+    // Unfiltered: would span every business.
+    await assertFails(getDocs(collectionGroup(db, "deliverables")));
+    // Filtered to someone else's business.
+    await assertFails(getDocs(query(collectionGroup(db, "deliverables"), where("businessId", "==", B))));
+    // Other collection groups have no group rule at all.
+    for (const g of ["orders", "members", "variants", "lines", "messages", "transactions"]) {
+      await assertFails(getDocs(collectionGroup(db, g)));
+    }
+    // Filtered to their own business: allowed, and returns only their own.
+    const own = await assertSucceeds(
+      getDocs(query(collectionGroup(db, "deliverables"), where("businessId", "==", A), where("done", "==", false))));
+    expect(own.docs.map((d) => d.ref.path)).toEqual([inA("partnerships/ps1/deliverables/d1")]);
+  });
+  it("a deliverable cannot claim another business's id", async () => {
+    await assertFails(setDoc(doc(as(OWNER_A), inA("partnerships/ps1/deliverables/x")),
+      { businessId: B, title: "t", owedBy: "us", done: false, dueOn: "2027-01-01", ...stamp(OWNER_A) }));
+  });
+  it("a stranger cannot join a business by writing their own member document", async () => {
+    await assertFails(setDoc(doc(as(STRANGER), inA(`members/${STRANGER}`)), { role: "owner", ...stamp(STRANGER) }));
+    await assertFails(setDoc(doc(as(STRANGER), inA(`members/${STRANGER}`)), { role: "viewer", ...stamp(STRANGER) }));
+  });
+});
+
+describe("3. viewer", () => {
+  it("can read operational data", async () => {
+    for (const p of ["", `members/${OWNER_A}`, ...OPERATIONAL]) await assertSucceeds(getDoc(doc(as(VIEWER_A), inA(p))));
+    await assertSucceeds(getDocs(collection(as(VIEWER_A), inA("orders"))));
+  });
+  it("cannot write operational data", async () => {
+    const db = as(VIEWER_A);
+    await assertFails(setDoc(doc(db, inA("products/x")), { name: "x", status: "draft", ...stamp(VIEWER_A) }));
+    await assertFails(updateDoc(doc(db, inA("products/p1")), { name: "y", ...restamp(VIEWER_A) }));
+    await assertFails(deleteDoc(doc(db, inA("products/p1"))));
+    await assertFails(setDoc(doc(db, inA("orders/x")), newOrder(VIEWER_A)));
+    await assertFails(setDoc(doc(db, inA("stockMovements/x")),
+      { variantId: "v1", locationId: "l1", delta: -1, reason: "sale", ...stamp(VIEWER_A) }));
+  });
+  it("cannot read transactions, categories or legal docs", async () => {
+    for (const p of RESTRICTED) await assertFails(getDoc(doc(as(VIEWER_A), inA(p))));
+    await assertFails(getDocs(collection(as(VIEWER_A), inA("transactions"))));
+    await assertFails(getDocs(collection(as(VIEWER_A), inA("legalDocs"))));
+  });
+  it("cannot read the audit log", async () => {
+    await assertFails(getDoc(doc(as(VIEWER_A), inA("auditLog/a1"))));
+  });
+});
+
+describe("4. staff", () => {
+  it("can write operational data", async () => {
+    const db = as(STAFF_A);
+    await assertSucceeds(setDoc(doc(db, inA("products/x")), { name: "New pin", status: "draft", ...stamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("products/p1")), { name: "Renamed", ...restamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("orders/x")), newOrder(STAFF_A)));
+    await assertSucceeds(setDoc(doc(db, inA("orders/x/lines/1")),
+      { name: "Pin", quantity: 2, unitPrice: 750, ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("customers/x")), { name: "Pat Example", ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("stockLevels/v9_l1")),
+      { variantId: "v9", locationId: "l1", quantity: 10, ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("socialPosts/x")),
+      { platform: "instagram", status: "idea", caption: "", ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("partnerships/ps1/deliverables/x")),
+      { businessId: A, title: "Post recap", owedBy: "us", done: false, dueOn: "2027-01-10", ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("mediaAssets/x")),
+      { storagePath: `businesses/${A}/media/x.png`, type: "image", ...stamp(STAFF_A) }));
+  });
+  it("can soft-delete but not hard-delete", async () => {
+    const db = as(STAFF_A);
+    await assertSucceeds(updateDoc(doc(db, inA("products/p1")), { deletedAt: serverTimestamp(), ...restamp(STAFF_A) }));
+    await assertFails(deleteDoc(doc(db, inA("products/p1"))));
+    await assertSucceeds(deleteDoc(doc(as(OWNER_A), inA("products/p1"))));
+  });
+  it("can read and create transactions but not edit or delete them", async () => {
+    const db = as(STAFF_A);
+    await assertSucceeds(getDoc(doc(db, inA("transactions/t1"))));
+    await assertSucceeds(setDoc(doc(db, inA("transactions/x")),
+      { type: "expense", amount: 4200, currency: "USD", date: "2026-12-02", description: "Mailers", ...stamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("transactions/t1")), { amount: 1, ...restamp(STAFF_A) }));
+    await assertFails(deleteDoc(doc(db, inA("transactions/t1"))));
+  });
+  it("cannot edit members, connections, categories or legal docs", async () => {
+    const db = as(STAFF_A);
+    await assertFails(setDoc(doc(db, inA(`members/${STRANGER}`)), { role: "viewer", ...stamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA(`members/${STAFF_A}`)), { role: "owner", ...restamp(STAFF_A) }));
+    await assertFails(deleteDoc(doc(db, inA(`members/${VIEWER_A}`))));
+    await assertFails(setDoc(doc(db, inA("connections/etsy")), { status: "connected" }));
+    await assertFails(setDoc(doc(db, inA("categories/x")), { name: "x", kind: "expense", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(db, inA("legalDocs/x")), { title: "x", type: "contract", ...stamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("legalDocs/ld1")), { title: "y", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("")), { name: "Renamed", ...restamp(STAFF_A) }));
+  });
+  it("cannot change or remove stock movements", async () => {
+    await assertSucceeds(setDoc(doc(as(STAFF_A), inA("stockMovements/x")),
+      { variantId: "v1", locationId: "l1", delta: -1, reason: "sale", ...stamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("stockMovements/m1")), { delta: 99, ...restamp(STAFF_A) }));
+    await assertFails(deleteDoc(doc(as(OWNER_A), inA("stockMovements/m1"))));
+  });
+});
+
+describe("5. owner and membership", () => {
+  it("can add, change and remove members", async () => {
+    const db = as(OWNER_A);
+    await assertSucceeds(setDoc(doc(db, inA("members/newbie")), { role: "viewer", ...stamp(OWNER_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("members/newbie")), { role: "staff", ...restamp(OWNER_A) }));
+    await assertSucceeds(deleteDoc(doc(db, inA("members/newbie"))));
+    await assertFails(setDoc(doc(db, inA("members/bad")), { role: "admin", ...stamp(OWNER_A) }));
+  });
+  it("can manage money and legal documents", async () => {
+    const db = as(OWNER_A);
+    await assertSucceeds(updateDoc(doc(db, inA("transactions/t1")), { amount: 1300, ...restamp(OWNER_A) }));
+    await assertSucceeds(setDoc(doc(db, inA("legalDocs/x")),
+      { title: "Lease", type: "contract", storagePath: `businesses/${A}/legal/lease.pdf`, ...stamp(OWNER_A) }));
+    await assertFails(setDoc(doc(db, inA("legalDocs/y")),
+      { title: "Lease", type: "contract", storagePath: `businesses/${B}/legal/lease.pdf`, ...stamp(OWNER_A) }));
+    await assertSucceeds(getDoc(doc(db, inA("auditLog/a1"))));
+  });
+  it("cannot remove or demote the last owner", async () => {
+    const db = as(OWNER_A);
+    await assertFails(deleteDoc(doc(db, inA(`members/${OWNER_A}`))));
+    await assertFails(updateDoc(doc(db, inA(`members/${OWNER_A}`)), { role: "staff", ...restamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(db, inA("")), { ownerUid: STAFF_A, ...restamp(OWNER_A) }));
+    await assertFails(deleteDoc(doc(db, inA(""))));
+  });
+  it("a second owner still cannot remove the primary owner", async () => {
+    await assertSucceeds(updateDoc(doc(as(OWNER_A), inA(`members/${STAFF_A}`)), { role: "owner", ...restamp(OWNER_A) }));
+    await assertFails(deleteDoc(doc(as(STAFF_A), inA(`members/${OWNER_A}`))));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA(`members/${OWNER_A}`)), { role: "viewer", ...restamp(STAFF_A) }));
+  });
+  it("a new user can create a business and become its first owner", async () => {
+    const db = as(STRANGER);
+    const batch = writeBatch(db);
+    batch.set(doc(db, "businesses/fresh"),
+      { name: "Fresh", currency: "USD", timezone: "UTC", ownerUid: STRANGER, ...stamp(STRANGER) });
+    batch.set(doc(db, `businesses/fresh/members/${STRANGER}`), { role: "owner", ...stamp(STRANGER) });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(db, "businesses/fresh/products/none")));
+  });
+  it("a batch cannot be used to seize an existing business", async () => {
+    const db = as(STRANGER);
+    const batch = writeBatch(db);
+    batch.update(doc(db, inA("")), { ownerUid: STRANGER, ...restamp(STRANGER) });
+    batch.set(doc(db, inA(`members/${STRANGER}`)), { role: "owner", ...stamp(STRANGER) });
+    await assertFails(batch.commit());
+  });
+  it("nobody can create a business owned by someone else", async () => {
+    await assertFails(setDoc(doc(as(STRANGER), "businesses/fake"),
+      { name: "Fake", currency: "USD", timezone: "UTC", ownerUid: OWNER_A, ...stamp(STRANGER) }));
+  });
+});
+
+describe("6. server-only collections", () => {
+  for (const who of [OWNER_A, STAFF_A, VIEWER_A]) {
+    it(`${who} cannot write them`, async () => {
+      const db = as(who);
+      for (const p of SERVER_ONLY) {
+        await assertFails(setDoc(doc(db, inA(p)), { status: "connected" }));
+        await assertFails(updateDoc(doc(db, inA(p)), { status: "error" }));
+        await assertFails(deleteDoc(doc(db, inA(p))));
+      }
+      await assertFails(addDoc(collection(db, inA("auditLog")), { actor: who, action: "delete", path: "x" }));
+      await assertFails(setDoc(doc(db, inA("assistantThreads/x")), { ownerUid: who, title: "t" }));
+      await assertFails(setDoc(doc(db, inA(`assistantThreads/th_${OWNER_A}/messages/x`)),
+        { ownerUid: who, role: "assistant", text: "forged" }));
+      await assertFails(setDoc(doc(db, `users/${who}/memberships/${B}`), { role: "owner" }));
+    });
+  }
+  it("members can read connection status and stats", async () => {
+    await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("connections/square"))));
+    await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("stats/daily_2026-12-01"))));
+  });
+});
+
+describe("7. personal data", () => {
+  const layout = (uidStamp = true) => ({
+    layouts: { lg: [{ widgetId: "orders", x: 0, y: 0, w: 6, h: 2 }], sm: [] },
+    settings: { orders: { limit: 5 } },
+    ...(uidStamp ? { updatedAt: serverTimestamp() } : {}),
+  });
+  it("a user can read and write only their own dashboard", async () => {
+    await assertSucceeds(getDoc(doc(as(STAFF_A), inA(`dashboards/${STAFF_A}`))));
+    await assertSucceeds(setDoc(doc(as(STAFF_A), inA(`dashboards/${STAFF_A}`)), layout()));
+    await assertSucceeds(setDoc(doc(as(VIEWER_A), inA(`dashboards/${VIEWER_A}`)), layout()));
+    await assertFails(getDoc(doc(as(STAFF_A), inA(`dashboards/${OWNER_A}`))));
+    await assertFails(setDoc(doc(as(STAFF_A), inA(`dashboards/${OWNER_A}`)), layout()));
+    await assertFails(setDoc(doc(as(OWNER_A), inA(`dashboards/${STAFF_A}`)), layout()));
+    await assertFails(setDoc(doc(as(STRANGER), inA(`dashboards/${STRANGER}`)), layout()));
+  });
+  it("dashboard shape is limited", async () => {
+    const ref = doc(as(STAFF_A), inA(`dashboards/${STAFF_A}`));
+    const many = Array.from({ length: 41 }, (_, i) => ({ widgetId: `w${i}`, x: 0, y: i, w: 1, h: 1 }));
+    await assertFails(setDoc(ref, { layouts: { lg: many }, updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(ref, { layouts: { xl: [] }, updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(ref, { ...layout(), role: "owner" }));
+    await assertFails(setDoc(ref, { layouts: { lg: "nope" }, updatedAt: serverTimestamp() }));
+  });
+  it("a user can read only their own assistant threads and messages", async () => {
+    await assertSucceeds(getDoc(doc(as(OWNER_A), inA(`assistantThreads/th_${OWNER_A}`))));
+    await assertSucceeds(getDoc(doc(as(OWNER_A), inA(`assistantThreads/th_${OWNER_A}/messages/msg1`))));
+    await assertFails(getDoc(doc(as(STAFF_A), inA(`assistantThreads/th_${OWNER_A}`))));
+    await assertFails(getDoc(doc(as(STAFF_A), inA(`assistantThreads/th_${OWNER_A}/messages/msg1`))));
+    await assertFails(getDoc(doc(as(OWNER_A), inA(`assistantThreads/th_${STAFF_A}`))));
+    await assertFails(getDocs(collection(as(STAFF_A), inA("assistantThreads"))));
+    const mine = await assertSucceeds(
+      getDocs(query(collection(as(STAFF_A), inA("assistantThreads")), where("ownerUid", "==", STAFF_A))));
+    expect(mine.size).toBe(1);
+  });
+  it("a user can read and write only their own profile", async () => {
+    await assertSucceeds(getDoc(doc(as(OWNER_A), `users/${OWNER_A}`)));
+    await assertSucceeds(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { theme: "dark" } }));
+    await assertSucceeds(getDoc(doc(as(OWNER_A), `users/${OWNER_A}/memberships/${A}`)));
+    await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { theme: "neon" } }));
+    await assertFails(getDoc(doc(as(STAFF_A), `users/${OWNER_A}`)));
+    await assertFails(getDoc(doc(as(STAFF_A), `users/${OWNER_A}/memberships/${A}`)));
+    await assertFails(setDoc(doc(as(STAFF_A), `users/${OWNER_A}`), { preferences: { theme: "dark" } }));
+  });
+});
+
+describe("8. validation", () => {
+  const orderRef = (id: string) => doc(as(STAFF_A), inA(`orders/${id}`));
+  it("rejects float money", async () => {
+    await assertFails(setDoc(orderRef("f1"), newOrder(STAFF_A, { total: 12.5 })));
+    await assertFails(setDoc(orderRef("f2"), newOrder(STAFF_A, { fees: 0.35 })));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("products/p1/variants/x")),
+      { sku: "S", price: 9.99, currency: "USD", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("transactions/x")),
+      { type: "expense", amount: 4.2, currency: "USD", date: "2026-12-02", ...stamp(STAFF_A) }));
+    await assertSucceeds(setDoc(orderRef("ok"), newOrder(STAFF_A, { fees: 35 })));
+  });
+  it("rejects unknown enum values and malformed fields", async () => {
+    await assertFails(setDoc(orderRef("e1"), newOrder(STAFF_A, { status: "teleported" })));
+    await assertFails(setDoc(orderRef("e2"), newOrder(STAFF_A, { channel: "carrier-pigeon" })));
+    await assertFails(setDoc(orderRef("e3"), newOrder(STAFF_A, { currency: "dollars" })));
+    await assertFails(setDoc(orderRef("e4"), newOrder(STAFF_A, { placedAt: "yesterday" })));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("products/x")), { name: "x", status: "secret", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("products/x")), { status: "draft", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("transactions/x")),
+      { type: "expense", amount: 1, currency: "USD", date: "12/02/2026", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("stockMovements/x")),
+      { variantId: "v1", locationId: "l1", delta: 0, reason: "sale", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("stockLevels/wrong-id")),
+      { variantId: "v1", locationId: "l1", quantity: 1, ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("brand/other")), { colors: {}, ...stamp(STAFF_A) }));
+  });
+  it("rejects spoofed or missing audit fields", async () => {
+    await assertFails(setDoc(orderRef("s1"), newOrder(STAFF_A, { createdBy: OWNER_A })));
+    await assertFails(setDoc(orderRef("s2"), newOrder(STAFF_A, { updatedBy: OWNER_A })));
+    await assertFails(setDoc(orderRef("s3"), newOrder(STAFF_A, { createdAt: Timestamp.fromDate(new Date("2020-01-01")) })));
+    await assertFails(setDoc(orderRef("s4"), { channel: "market", status: "open", currency: "USD", total: 1, placedAt: Timestamp.now() }));
+    await assertFails(updateDoc(orderRef("o1"), { createdBy: STAFF_A, ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(orderRef("o1"), { createdAt: serverTimestamp(), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(orderRef("o1"), { status: "shipped" }));
+    await assertFails(updateDoc(orderRef("o1"), { status: "shipped", updatedBy: OWNER_A, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(orderRef("o1"), { status: "shipped", ...restamp(STAFF_A) }));
+  });
+  it("rejects client-set sync fields", async () => {
+    await assertFails(setDoc(orderRef("y1"), newOrder(STAFF_A, { source: "square" })));
+    await assertFails(setDoc(orderRef("y2"), newOrder(STAFF_A, { externalId: "abc" })));
+    await assertFails(setDoc(orderRef("y3"), newOrder(STAFF_A, { syncedAt: serverTimestamp() })));
+    await assertFails(updateDoc(orderRef("o1"), { source: "etsy", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(orderRef("square_sq1"), { externalId: "other", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(orderRef("square_sq1"), { source: "manual", ...restamp(STAFF_A) }));
+    await assertSucceeds(setDoc(orderRef("y4"), newOrder(STAFF_A, { source: "manual" })));
+    // Non-sync fields on a synced record stay editable.
+    await assertSucceeds(updateDoc(orderRef("square_sq1"), { status: "shipped", ...restamp(STAFF_A) }));
+  });
+  it("rejects client-set server totals", async () => {
+    const db = as(STAFF_A);
+    await assertFails(setDoc(doc(db, inA("customers/x")), { name: "P", lifetimeSpend: 999999, ...stamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("customers/c1")), { orderCount: 50, ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("customers/c1")), { notes: "prefers email", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("socialPosts/sp1")), { metrics: { likes: 1000000 }, ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("socialPosts/sp1")), { caption: "edited", ...restamp(STAFF_A) }));
+  });
+});
+
+describe("default deny", () => {
+  it("unknown paths are closed to everyone", async () => {
+    await assertFails(getDoc(doc(as(OWNER_A), "secrets/x")));
+    await assertFails(setDoc(doc(as(OWNER_A), "secrets/x"), { a: 1 }));
+    await assertFails(getDoc(doc(as(OWNER_A), inA("unknownCollection/x"))));
+    await assertFails(setDoc(doc(as(OWNER_A), inA("tokens/square")), { accessToken: "x" }));
+    await assertFails(getDocs(collection(as(OWNER_A), "businesses")));
+    await assertFails(getDocs(collection(as(OWNER_A), "users")));
+  });
+});

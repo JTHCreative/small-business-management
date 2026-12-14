@@ -1,0 +1,99 @@
+rules_version = '2';
+
+// Bucket layout: businesses/{b}/{area}/...
+//   media     general photo, video and document library
+//   products  product photos
+//   brand     logos and brand files
+//   legal     contracts, licences, permits (hidden from viewers, owner-written)
+//   assistant files a person attaches to an assistant chat (private to them)
+//
+// Roles are read from Firestore (businesses/{b}/members/{uid}), the same source
+// the Firestore rules use.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function memberRole(b) {
+      return firestore.get(/databases/(default)/documents/businesses/$(b)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isMember(b) {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/businesses/$(b)/members/$(request.auth.uid));
+    }
+
+    function isStaff(b) {
+      return isSignedIn() && memberRole(b) in ['owner', 'staff'];
+    }
+
+    function isOwner(b) {
+      return isSignedIn() && memberRole(b) == 'owner';
+    }
+
+    function mb(n) {
+      return n * 1024 * 1024;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/(png|jpeg|webp|gif|svg\\+xml|heic|avif)')
+        && request.resource.size <= mb(15);
+    }
+
+    function isDocument() {
+      return request.resource.contentType in [
+          'application/pdf',
+          'text/plain',
+          'text/csv',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ]
+        && request.resource.size <= mb(25);
+    }
+
+    function isVideo() {
+      return request.resource.contentType.matches('video/(mp4|quicktime|webm)')
+        && request.resource.size <= mb(200);
+    }
+
+    match /businesses/{b}/media/{file=**} {
+      allow read: if isMember(b);
+      allow create, update: if isStaff(b) && (isImage() || isDocument() || isVideo());
+      allow delete: if isStaff(b);
+    }
+
+    match /businesses/{b}/products/{file=**} {
+      allow read: if isMember(b);
+      allow create, update: if isStaff(b) && isImage();
+      allow delete: if isStaff(b);
+    }
+
+    match /businesses/{b}/brand/{file=**} {
+      allow read: if isMember(b);
+      allow create, update: if isStaff(b) && (isImage() || isDocument());
+      allow delete: if isOwner(b);
+    }
+
+    match /businesses/{b}/legal/{file=**} {
+      allow read: if isStaff(b);
+      allow create, update: if isOwner(b) && (isImage() || isDocument());
+      allow delete: if isOwner(b);
+    }
+
+    match /businesses/{b}/assistant/{userId}/{file=**} {
+      allow read: if isMember(b) && request.auth.uid == userId;
+      allow create: if isMember(b) && request.auth.uid == userId && (isImage() || isDocument());
+      allow update, delete: if false;
+    }
+
+    // Default deny.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

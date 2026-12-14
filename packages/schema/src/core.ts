@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { audit, currency, timestamp } from "./common";
+
+export const THEMES = ["system", "light", "dark"] as const;
+export const ROLES = ["owner", "staff", "viewer"] as const;
+export const role = z.enum(ROLES);
+export type Role = z.infer<typeof role>;
+
+/** users/{uid} */
+export const user = z.object({
+  displayName: z.string().optional(),
+  lastBusinessId: z.string().optional(),
+  preferences: z.object({ theme: z.enum(THEMES).default("system") }).default({}),
+});
+export type User = z.infer<typeof user>;
+
+/** users/{uid}/memberships/{businessId} (server-written mirror) */
+export const membership = z.object({
+  role,
+  businessName: z.string(),
+  updatedAt: timestamp,
+});
+export type Membership = z.infer<typeof membership>;
+
+/** businesses/{businessId} */
+export const business = z.object({
+  name: z.string().min(1).max(200),
+  currency,
+  timezone: z.string().min(1).max(64),
+  /** Primary owner. Their membership cannot be removed or demoted by a client. */
+  ownerUid: z.string(),
+  assistant: z
+    .object({
+      name: z.string().optional(),
+      avatarPath: z.string().optional(),
+      tone: z.string().optional(),
+    })
+    .default({}),
+  ...audit,
+});
+export type Business = z.infer<typeof business>;
+
+/** businesses/{b}/members/{uid} */
+export const member = z.object({
+  role,
+  displayName: z.string().optional(),
+  email: z.string().optional(),
+  ...audit,
+});
+export type Member = z.infer<typeof member>;
+
+export const BREAKPOINTS = ["lg", "md", "sm"] as const;
+export const MAX_WIDGETS = 40;
+
+export const widgetPlacement = z
+  .object({
+    widgetId: z.string().min(1),
+    x: z.number().int().min(0),
+    y: z.number().int().min(0),
+    w: z.number().int().min(1),
+    h: z.number().int().min(1),
+  })
+  .strict();
+export type WidgetPlacement = z.infer<typeof widgetPlacement>;
+
+const layout = z.array(widgetPlacement).max(MAX_WIDGETS);
+
+/** businesses/{b}/dashboards/{uid}: one person's Home layout. */
+export const dashboard = z
+  .object({
+    layouts: z.object({ lg: layout.optional(), md: layout.optional(), sm: layout.optional() }).strict(),
+    settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    updatedAt: timestamp,
+  })
+  .strict();
+export type Dashboard = z.infer<typeof dashboard>;

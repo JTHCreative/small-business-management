@@ -1,0 +1,18 @@
+{
+  "name": "small-business-management",
+  "private": true,
+  "workspaces": ["packages/*", "firebase"],
+  "scripts": {
+    "emulators": "firebase emulators:start",
+    "seed": "npm run seed -w firebase",
+    "dev": "concurrently -n emulators,seed \"npm run emulators\" \"wait-on tcp:127.0.0.1:8080 tcp:127.0.0.1:9099 && npm run seed\"",
+    "test": "firebase emulators:exec --only auth,firestore,storage \"npm test -w firebase\"",
+    "typecheck": "tsc -p packages/schema --noEmit && tsc -p firebase --noEmit"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "firebase-tools": "^14.0.0",
+    "typescript": "^5.6.0",
+    "wait-on": "^8.0.0"
+  }
+}

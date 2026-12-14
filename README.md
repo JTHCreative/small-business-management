@@ -7,7 +7,8 @@ assistant.
 
 The first business on the platform is j+k adventures, whose assistant is Luna.
 
-**Status:** planning complete, no application code yet.
+**Status:** data layer built (schema, security rules, indexes, emulators, seed data, rule tests). No app UI yet.
+Nothing is deployed; everything runs on local emulators.
 
 ## Where to start
 
@@ -15,6 +16,7 @@ The first business on the platform is j+k adventures, whose assistant is Luna.
 |---|---|
 | [docs/PLAN.md](docs/PLAN.md) | Product plan: stack, user experience, data design, connectors, assistant, build order |
 | [docs/design-system.md](docs/design-system.md) | j+k adventures design tokens, light theme and proposed dark theme |
+| [docs/data-model.md](docs/data-model.md) | Collections, roles, indexes and how to run the emulators and tests |
 | [docs/prompts/firestore-agent-prompt.md](docs/prompts/firestore-agent-prompt.md) | Ready-to-paste prompt for agents that set up Firestore, rules, indexes and emulators |
 
 ## Layout
@@ -23,8 +25,17 @@ The first business on the platform is j+k adventures, whose assistant is Luna.
 apps/web/     React + TypeScript app (also wrapped by Capacitor and Tauri)
 functions/    Cloud Functions: connectors, aggregates, assistant tools
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data
+packages/     Shared code; packages/schema defines every document shape
 design/       Design tokens shared by every screen
 docs/         Plan, design system, agent prompts
+```
+
+## Quick start
+
+```bash
+npm install
+npm run dev    # emulators + sample data, UI at http://127.0.0.1:4000
+npm test       # security rule tests
 ```
 
 ## Ground rules

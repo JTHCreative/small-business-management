@@ -1,0 +1,180 @@
+# Data model
+
+The single definition of every document shape is the zod schema in
+[`packages/schema`](../packages/schema/src). Security rules are in
+[`firebase/firestore.rules`](../firebase/firestore.rules) and
+[`firebase/storage.rules`](../firebase/storage.rules). This page explains them.
+
+## Running it locally
+
+Needs Node 22+ and Java 21+ (the emulators are Java programs).
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+`npm run dev` starts the emulators and loads the sample data. The emulator UI
+is at http://127.0.0.1:4000. To run the two steps separately use
+`npm run emulators` and, in a second terminal, `npm run seed`.
+
+```bash
+npm test
+```
+
+`npm test` starts its own emulators, runs every rule test and shuts down.
+
+The project id is `demo-sbm`. The `demo-` prefix tells the Firebase tools this
+is not a real project, so nothing can reach a live one.
+
+Sample sign-ins (emulator only, password `local-emulator-only`):
+
+| Email | Role |
+|---|---|
+| `olive.owner@example.com` | owner of Sample Pin Shop |
+| `sid.staff@example.com` | staff of Sample Pin Shop |
+| `vera.viewer@example.com` | viewer of Sample Pin Shop |
+| `tao.owner@example.com` | owner of Sample Tea Cart (a separate business) |
+
+## Conventions
+
+- **Audit fields** on every client-writable document: `createdAt`, `updatedAt`,
+  `createdBy`, `updatedBy`. Rules require `createdBy`/`updatedBy` to be the
+  caller and the timestamps to be the server time; `createdBy` and `createdAt`
+  cannot change afterwards.
+- **Money** is an integer in minor units (cents) with an ISO 4217 `currency`.
+  Rules reject floats.
+- **Dates**: instants are Firestore Timestamps; date-only values are
+  `YYYY-MM-DD` strings.
+- **Synced records** carry `source` (`manual`, `square`, `etsy`, `meta`),
+  `externalId` and `syncedAt`, with document id `{source}_{externalId}` so a
+  repeated sync overwrites. Clients can only create `manual` records and can
+  never change those three fields.
+- **Soft delete**: staff set `deletedAt`. Only an owner can hard-delete.
+- **Server only** means every client write is denied; Cloud Functions write
+  through the Admin SDK.
+
+## Collections
+
+| Path | Schema | Read | Write |
+|---|---|---|---|
+| `users/{uid}` | `user` | self | self |
+| `users/{uid}/memberships/{b}` | `membership` | self | server only |
+| `businesses/{b}` | `business` | members | owner (`ownerUid` fixed) |
+| `…/members/{uid}` | `member` | members | owner |
+| `…/dashboards/{uid}` | `dashboard` | that user | that user |
+| `…/products/{id}` | `product` | members | staff |
+| `…/products/{id}/variants/{id}` | `variant` | members | staff |
+| `…/locations/{id}` | `location` | members | staff |
+| `…/stockLevels/{variantId}_{locationId}` | `stockLevel` | members | staff |
+| `…/stockMovements/{id}` | `stockMovement` | members | staff, create only |
+| `…/orders/{id}` | `order` | members | staff |
+| `…/orders/{id}/lines/{id}` | `orderLine` | members | staff |
+| `…/customers/{id}` | `customer` | members | staff (totals server only) |
+| `…/partners/{id}` | `partner` | members | staff |
+| `…/partnerships/{id}` | `partnership` | members | staff |
+| `…/partnerships/{id}/deliverables/{id}` | `deliverable` | members | staff |
+| `…/socialPosts/{id}` | `socialPost` | members | staff (`metrics` server only) |
+| `…/campaigns/{id}` | `campaign` | members | staff |
+| `…/mediaAssets/{id}` | `mediaAsset` | members | staff |
+| `…/brand/profile` | `brand` | members | staff |
+| `…/transactions/{id}` | `transaction` | staff | staff create; owner edit, delete |
+| `…/categories/{id}` | `category` | staff | owner |
+| `…/legalDocs/{id}` | `legalDoc` | staff | owner |
+| `…/connections/{provider}` | `connection` | members | server only |
+| `…/syncRuns/{id}` | `syncRun` | members | server only |
+| `…/stats/{id}` | `stat` | members | server only |
+| `…/auditLog/{id}` | `auditEntry` | owner | server only |
+| `…/assistantThreads/{id}` | `assistantThread` | thread owner | server only |
+| `…/assistantThreads/{id}/messages/{id}` | `assistantMessage` | thread owner | server only |
+
+"members" is any role; "staff" means staff or owner. `…` stands for
+`businesses/{b}`.
+
+Platform OAuth tokens are never stored in Firestore. `connections` holds
+status only; tokens belong in Secret Manager.
+
+## Roles and ownership
+
+Access is decided by `businesses/{b}/members/{uid}.role`.
+
+A business names one **primary owner** in `businesses/{b}.ownerUid`. That
+person's member document cannot be deleted or demoted from a client, and
+`ownerUid` cannot be changed from a client. This is how the "never remove the
+last owner" rule is enforced: rules cannot count documents, so instead one
+owner is made permanent. Other owners can be added and removed freely.
+Transferring primary ownership is a server-side operation.
+
+Creating a business: a signed-in user writes the business document with
+`ownerUid` set to themselves and their own `owner` member document, either in
+one batch or one after the other.
+
+## Document reads inside rules
+
+Each rule evaluation is allowed a limited number of extra document reads.
+
+| Operation | Reads |
+|---|---|
+| Everything except the rows below | 1 (the caller's member document) |
+| Member create, update, delete | 2 (member document, business document) |
+| Storage requests | 1 (member document, cross-service) |
+| `users/*`, default deny | 0 |
+
+Assistant messages repeat `ownerUid` from their thread so reading a message
+needs no extra lookup.
+
+## Queries and indexes
+
+Composite indexes are in
+[`firebase/firestore.indexes.json`](../firebase/firestore.indexes.json).
+
+| Screen | Query | Index |
+|---|---|---|
+| Orders inbox by status | `orders` where `status ==` order by `placedAt desc` | `status, placedAt desc` |
+| Orders by channel | `orders` where `channel ==` order by `placedAt desc` | `channel, placedAt desc` |
+| Customer history | `orders` where `customerId ==` order by `placedAt desc` | `customerId, placedAt desc` |
+| Money by type | `transactions` where `type ==` order by `date desc` | `type, date desc` |
+| Money by category | `transactions` where `categoryId ==` order by `date desc` | `categoryId, date desc` |
+| Low stock | `stockLevels` where `locationId ==` order by `quantity asc` | `locationId, quantity` |
+| Stock history | `stockMovements` where `variantId ==` order by `createdAt desc` | `variantId, createdAt desc` |
+| Content calendar | `socialPosts` where `status ==` order by `scheduledFor` | `status, scheduledFor` |
+| Calendar by platform | `socialPosts` where `platform ==` order by `scheduledFor` | `platform, scheduledFor` |
+| Partner deadlines | collection group `deliverables` where `businessId ==`, `done ==` order by `dueOn` | `businessId, done, dueOn` (group) |
+| My assistant chats | `assistantThreads` where `ownerUid ==` order by `lastActivityAt desc` | `ownerUid, lastActivityAt desc` |
+| Chat messages | `messages` where `ownerUid ==` order by `createdAt` | `ownerUid, createdAt` |
+| Legal renewals | `legalDocs` order by `expiresOn` | automatic single-field index |
+
+Three query rules follow from the security rules:
+
+- The `deliverables` collection group query **must** filter on `businessId`.
+- Assistant thread and message lists **must** filter on `ownerUid`.
+- No other collection group query is permitted.
+
+## Storage
+
+`businesses/{b}/{area}/…`
+
+| Area | Read | Write | Allowed files |
+|---|---|---|---|
+| `media` | members | staff | images, documents, video |
+| `products` | members | staff | images |
+| `brand` | members | staff (owner deletes) | images, documents |
+| `legal` | staff | owner | images, documents |
+| `assistant/{uid}` | that user | that user, create only | images, documents |
+
+Limits: images 15 MB, documents 25 MB, video 200 MB. Anything else is refused.
+
+## Known limits
+
+- **Dashboard widget entries.** Rules cannot loop over a list, so they cap
+  each layout at 40 entries and restrict the top-level keys, but the shape of
+  each `{widgetId, x, y, w, h}` entry is checked only by the `dashboard` zod
+  schema in the app.
+- **Stock levels** are directly writable by staff. Once Cloud Functions exist,
+  quantity changes should go through a function that writes the level and its
+  `stockMovements` entry together.
+- **Functions emulator** is not configured because there is no functions code
+  yet; add it to `firebase.json` when `functions/` gets a package.

@@ -1,0 +1,568 @@
+rules_version = '2';
+
+// Security rules for the small business management app.
+//
+// Model: everything a business owns lives under businesses/{b}/..., and access
+// is decided by the caller's role in businesses/{b}/members/{uid}.
+// "Server only" collections deny every client write; Cloud Functions write them
+// through the Admin SDK, which bypasses these rules.
+//
+// See docs/data-model.md for the schema these rules validate.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- identity
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function memberPath(b) {
+      return /databases/$(database)/documents/businesses/$(b)/members/$(uid());
+    }
+
+    // One get() per request: the result is cached, so calling several of the
+    // role helpers below for the same business still costs a single read.
+    function memberRole(b) {
+      return get(memberPath(b)).data.role;
+    }
+
+    function isMember(b) {
+      return isSignedIn() && exists(memberPath(b));
+    }
+
+    function isStaff(b) {
+      return isSignedIn() && memberRole(b) in ['owner', 'staff'];
+    }
+
+    function isOwner(b) {
+      return isSignedIn() && memberRole(b) == 'owner';
+    }
+
+    // The business root document names one primary owner. That membership can
+    // never be removed or demoted from a client, which guarantees a business
+    // always has at least one owner. (Second get(); used only on member writes.)
+    function primaryOwner(b) {
+      return get(/databases/$(database)/documents/businesses/$(b)).data.ownerUid;
+    }
+
+    // Same, but as the business will look once the current batch commits, so a
+    // new business and its first member document can be written atomically.
+    function primaryOwnerAfter(b) {
+      return getAfter(/databases/$(database)/documents/businesses/$(b)).data.ownerUid;
+    }
+
+    // -------------------------------------------------------------- write data
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function stampedCreate() {
+      return incoming().createdBy == uid()
+        && incoming().updatedBy == uid()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+    }
+
+    function stampedUpdate() {
+      return !changedKeys().hasAny(['createdBy', 'createdAt'])
+        && incoming().updatedBy == uid()
+        && incoming().updatedAt == request.time;
+    }
+
+    // Clients may only create hand-entered records; synced ones come from the
+    // connectors. Sync bookkeeping fields are never client-editable.
+    function manualOnCreate() {
+      return incoming().get('source', 'manual') == 'manual'
+        && !incoming().keys().hasAny(['externalId', 'syncedAt']);
+    }
+
+    function syncFieldsUntouched() {
+      return !changedKeys().hasAny(['source', 'externalId', 'syncedAt']);
+    }
+
+    function validCreate() {
+      return stampedCreate() && manualOnCreate();
+    }
+
+    function validUpdate() {
+      return stampedUpdate() && syncFieldsUntouched();
+    }
+
+    // ------------------------------------------------------------- field types
+
+    function isText(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    function isCurrency(v) {
+      return v is string && v.matches('^[A-Z]{3}$');
+    }
+
+    // Date-only values are YYYY-MM-DD strings.
+    function isDay(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // Money is an integer number of minor units (cents). Floats are rejected.
+    function optionalMoney(d, key) {
+      return d.get(key, 0) is int;
+    }
+
+    function optionalString(d, key) {
+      return d.get(key, '') is string;
+    }
+
+    function optionalDay(d, key) {
+      return !(key in d) || isDay(d[key]);
+    }
+
+    // ------------------------------------------------------------------ shapes
+
+    function validProduct(d) {
+      return isText(d.name, 200)
+        && d.status in ['draft', 'active', 'archived']
+        && optionalString(d, 'description')
+        && optionalString(d, 'category')
+        && d.get('imagePaths', []) is list;
+    }
+
+    function validVariant(d) {
+      return isText(d.sku, 100)
+        && d.price is int && d.price >= 0
+        && isCurrency(d.currency)
+        && optionalMoney(d, 'cost')
+        && optionalString(d, 'name');
+    }
+
+    function validLocation(d) {
+      return isText(d.name, 200);
+    }
+
+    function validStockLevel(d, id) {
+      return d.variantId is string
+        && d.locationId is string
+        && id == d.variantId + '_' + d.locationId
+        && d.quantity is int
+        && d.get('reorderPoint', 0) is int;
+    }
+
+    function validStockMovement(d) {
+      return d.variantId is string
+        && d.locationId is string
+        && d.delta is int && d.delta != 0
+        && d.reason in ['sale', 'restock', 'adjustment', 'return', 'transfer', 'damage']
+        && optionalString(d, 'orderId')
+        && optionalString(d, 'note');
+    }
+
+    function validOrder(d) {
+      return d.channel in ['square', 'etsy', 'website', 'market', 'wholesale', 'other']
+        && d.status in ['open', 'paid', 'shipped', 'completed', 'cancelled', 'refunded']
+        && isCurrency(d.currency)
+        && d.total is int
+        && optionalMoney(d, 'subtotal')
+        && optionalMoney(d, 'discount')
+        && optionalMoney(d, 'shipping')
+        && optionalMoney(d, 'tax')
+        && optionalMoney(d, 'fees')
+        && d.placedAt is timestamp
+        && optionalString(d, 'customerId');
+    }
+
+    function validOrderLine(d) {
+      return isText(d.name, 300)
+        && d.quantity is int && d.quantity > 0
+        && d.unitPrice is int
+        && optionalMoney(d, 'discount')
+        && optionalString(d, 'variantId');
+    }
+
+    function validCustomer(d) {
+      return isText(d.name, 200)
+        && optionalString(d, 'email')
+        && optionalString(d, 'phone')
+        && optionalString(d, 'notes')
+        && d.get('tags', []) is list;
+    }
+
+    function validTransaction(d) {
+      return d.type in ['income', 'expense', 'fee', 'payout', 'refund']
+        && d.amount is int
+        && isCurrency(d.currency)
+        && isDay(d.date)
+        && optionalString(d, 'description')
+        && optionalString(d, 'categoryId')
+        && optionalString(d, 'orderId');
+    }
+
+    function validCategory(d) {
+      return isText(d.name, 100) && d.kind in ['income', 'expense'];
+    }
+
+    function validPartner(d) {
+      return isText(d.name, 200)
+        && d.type in ['sponsor', 'charity', 'wholesaler', 'collaborator', 'supplier', 'other']
+        && optionalString(d, 'contactName')
+        && optionalString(d, 'contactEmail')
+        && optionalString(d, 'notes');
+    }
+
+    function validPartnership(d) {
+      return d.partnerId is string
+        && isText(d.title, 200)
+        && d.status in ['proposed', 'active', 'completed', 'cancelled']
+        && optionalMoney(d, 'value')
+        && (!('value' in d) || isCurrency(d.currency))
+        && optionalString(d, 'terms')
+        && optionalDay(d, 'startsOn')
+        && optionalDay(d, 'endsOn');
+    }
+
+    // businessId is repeated on each deliverable so the "what is due across all
+    // partnerships" collection group query can be secured.
+    function validDeliverable(d, b) {
+      return d.businessId == b
+        && isText(d.title, 300)
+        && d.owedBy in ['us', 'partner']
+        && d.done is bool
+        && isDay(d.dueOn);
+    }
+
+    function validSocialPost(d) {
+      return d.platform in ['instagram', 'facebook', 'tiktok', 'pinterest', 'other']
+        && d.status in ['idea', 'draft', 'scheduled', 'published']
+        && d.caption is string && d.caption.size() <= 5000
+        && (!('scheduledFor' in d) || d.scheduledFor is timestamp)
+        && d.get('assetIds', []) is list
+        && optionalString(d, 'campaignId');
+    }
+
+    function validCampaign(d) {
+      return isText(d.name, 200)
+        && optionalDay(d, 'startsOn')
+        && optionalDay(d, 'endsOn');
+    }
+
+    function validMediaAsset(d, b) {
+      return d.storagePath is string
+        && d.storagePath.matches('^businesses/' + b + '/.+')
+        && d.type in ['image', 'video', 'document']
+        && d.get('tags', []) is list
+        && optionalString(d, 'usageRights');
+    }
+
+    function validBrand(d) {
+      return d.get('colors', {}) is map
+        && d.get('fonts', {}) is map
+        && d.get('logoAssetIds', []) is list
+        && optionalString(d, 'voice');
+    }
+
+    function validLegalDoc(d, b) {
+      return isText(d.title, 300)
+        && d.type in ['contract', 'license', 'permit', 'insurance', 'tax', 'policy', 'other']
+        && (!('storagePath' in d) || d.storagePath.matches('^businesses/' + b + '/legal/.+'))
+        && optionalDay(d, 'effectiveOn')
+        && optionalDay(d, 'expiresOn')
+        && d.get('reminderDays', 0) is int
+        && d.get('parties', []) is list;
+    }
+
+    function validLayout(l) {
+      return l is list && l.size() <= 40;
+    }
+
+    // Rules cannot loop over a list, so the shape of each widget entry
+    // ({widgetId, x, y, w, h}) is enforced by the zod schema in the app; here we
+    // cap the size and lock down the top-level keys.
+    function validDashboard(d) {
+      return d.keys().hasOnly(['layouts', 'settings', 'updatedAt'])
+        && d.layouts is map
+        && d.layouts.keys().hasOnly(['lg', 'md', 'sm'])
+        && validLayout(d.layouts.get('lg', []))
+        && validLayout(d.layouts.get('md', []))
+        && validLayout(d.layouts.get('sm', []))
+        && d.get('settings', {}) is map
+        && d.get('settings', {}).size() <= 40
+        && d.updatedAt == request.time;
+    }
+
+    function validMember(d) {
+      return d.role in ['owner', 'staff', 'viewer']
+        && optionalString(d, 'displayName')
+        && optionalString(d, 'email');
+    }
+
+    function validBusiness(d) {
+      return isText(d.name, 200)
+        && isCurrency(d.currency)
+        && isText(d.timezone, 64)
+        && d.ownerUid is string
+        && d.get('assistant', {}) is map;
+    }
+
+    function validUser(d) {
+      return optionalString(d, 'displayName')
+        && optionalString(d, 'lastBusinessId')
+        && d.get('preferences', {}) is map
+        && d.get('preferences', {}).get('theme', 'system') in ['system', 'light', 'dark'];
+    }
+
+    // =================================================================== users
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && uid() == userId;
+      allow create, update: if isSignedIn() && uid() == userId && validUser(incoming());
+      allow delete: if false;
+
+      // Mirror of the user's roles, written by the server when membership changes.
+      match /memberships/{businessId} {
+        allow read: if isSignedIn() && uid() == userId;
+        allow write: if false;
+      }
+    }
+
+    // Collection group read for "what is due across every partnership".
+    // Queries must filter on businessId; the rule then checks membership of it.
+    match /{path=**}/deliverables/{deliverableId} {
+      allow read: if isMember(resource.data.businessId);
+    }
+
+    // ============================================================== businesses
+
+    match /businesses/{b} {
+      // The creator can read the root before their member document exists.
+      allow read: if isMember(b) || (isSignedIn() && resource.data.ownerUid == uid());
+      allow create: if isSignedIn()
+        && incoming().ownerUid == uid()
+        && validBusiness(incoming())
+        && stampedCreate();
+      allow update: if isOwner(b)
+        && validBusiness(incoming())
+        && stampedUpdate()
+        && !changedKeys().hasAny(['ownerUid']);
+      allow delete: if false;
+
+      // ------------------------------------------------------------- members
+
+      match /members/{memberId} {
+        allow read: if isMember(b);
+
+        // An owner adds people; or the creator of a new business adds
+        // themselves as its first owner.
+        allow create: if validMember(incoming()) && stampedCreate() && (
+          isOwner(b)
+          || (isSignedIn() && memberId == uid() && incoming().role == 'owner' && primaryOwnerAfter(b) == uid())
+        );
+        allow update: if isOwner(b)
+          && validMember(incoming())
+          && stampedUpdate()
+          && (memberId != primaryOwner(b) || incoming().role == 'owner');
+        allow delete: if isOwner(b) && memberId != primaryOwner(b);
+      }
+
+      // ---------------------------------------------------------- dashboards
+
+      match /dashboards/{userId} {
+        allow read: if uid() == userId && isMember(b);
+        allow create, update: if uid() == userId && isMember(b) && validDashboard(incoming());
+        allow delete: if uid() == userId && isMember(b);
+      }
+
+      // ---------------------------------------------------- operational data
+      // Read: any member. Write: staff and owner. Hard delete: owner only
+      // (staff soft-delete by setting deletedAt).
+
+      match /products/{productId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validProduct(incoming());
+        allow update: if isStaff(b) && validUpdate() && validProduct(incoming());
+        allow delete: if isOwner(b);
+
+        match /variants/{variantId} {
+          allow read: if isMember(b);
+          allow create: if isStaff(b) && validCreate() && validVariant(incoming());
+          allow update: if isStaff(b) && validUpdate() && validVariant(incoming());
+          allow delete: if isOwner(b);
+        }
+      }
+
+      match /locations/{locationId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validLocation(incoming());
+        allow update: if isStaff(b) && validUpdate() && validLocation(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /stockLevels/{levelId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validStockLevel(incoming(), levelId);
+        allow update: if isStaff(b) && validUpdate() && validStockLevel(incoming(), levelId);
+        allow delete: if isOwner(b);
+      }
+
+      // Append-only ledger.
+      match /stockMovements/{movementId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validStockMovement(incoming());
+        allow update, delete: if false;
+      }
+
+      match /orders/{orderId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validOrder(incoming());
+        allow update: if isStaff(b) && validUpdate() && validOrder(incoming());
+        allow delete: if isOwner(b);
+
+        match /lines/{lineId} {
+          allow read: if isMember(b);
+          allow create: if isStaff(b) && validCreate() && validOrderLine(incoming());
+          allow update: if isStaff(b) && validUpdate() && validOrderLine(incoming());
+          allow delete: if isOwner(b);
+        }
+      }
+
+      // Lifetime totals are computed by the server from orders.
+      match /customers/{customerId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validCustomer(incoming())
+          && !incoming().keys().hasAny(['lifetimeSpend', 'orderCount']);
+        allow update: if isStaff(b) && validUpdate() && validCustomer(incoming())
+          && !changedKeys().hasAny(['lifetimeSpend', 'orderCount']);
+        allow delete: if isOwner(b);
+      }
+
+      match /partners/{partnerId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validPartner(incoming());
+        allow update: if isStaff(b) && validUpdate() && validPartner(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /partnerships/{partnershipId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validPartnership(incoming());
+        allow update: if isStaff(b) && validUpdate() && validPartnership(incoming());
+        allow delete: if isOwner(b);
+
+        match /deliverables/{deliverableId} {
+          allow read: if isMember(b);
+          allow create: if isStaff(b) && validCreate() && validDeliverable(incoming(), b);
+          allow update: if isStaff(b) && validUpdate() && validDeliverable(incoming(), b);
+          allow delete: if isOwner(b);
+        }
+      }
+
+      // Engagement metrics come from the platform sync.
+      match /socialPosts/{postId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validSocialPost(incoming())
+          && !incoming().keys().hasAny(['metrics']);
+        allow update: if isStaff(b) && validUpdate() && validSocialPost(incoming())
+          && !changedKeys().hasAny(['metrics']);
+        allow delete: if isOwner(b);
+      }
+
+      match /campaigns/{campaignId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validCampaign(incoming());
+        allow update: if isStaff(b) && validUpdate() && validCampaign(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /mediaAssets/{assetId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validMediaAsset(incoming(), b);
+        allow update: if isStaff(b) && validUpdate() && validMediaAsset(incoming(), b);
+        allow delete: if isOwner(b);
+      }
+
+      // Single document: brand/profile.
+      match /brand/{docId} {
+        allow read: if isMember(b);
+        allow create: if docId == 'profile' && isStaff(b) && stampedCreate() && validBrand(incoming());
+        allow update: if docId == 'profile' && isStaff(b) && stampedUpdate() && validBrand(incoming());
+        allow delete: if false;
+      }
+
+      // ------------------------------------------------- money and legal
+      // Hidden from viewers. Staff may record transactions; only the owner
+      // edits or removes them.
+
+      match /transactions/{transactionId} {
+        allow read: if isStaff(b);
+        allow create: if isStaff(b) && validCreate() && validTransaction(incoming());
+        allow update: if isOwner(b) && validUpdate() && validTransaction(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /categories/{categoryId} {
+        allow read: if isStaff(b);
+        allow create: if isOwner(b) && stampedCreate() && validCategory(incoming());
+        allow update: if isOwner(b) && stampedUpdate() && validCategory(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /legalDocs/{docId} {
+        allow read: if isStaff(b);
+        allow create: if isOwner(b) && stampedCreate() && validLegalDoc(incoming(), b);
+        allow update: if isOwner(b) && stampedUpdate() && validLegalDoc(incoming(), b);
+        allow delete: if isOwner(b);
+      }
+
+      // -------------------------------------------------------- server only
+
+      // Status only. OAuth tokens live in Secret Manager, never here.
+      match /connections/{provider} {
+        allow read: if isMember(b);
+        allow write: if false;
+      }
+
+      match /syncRuns/{runId} {
+        allow read: if isMember(b);
+        allow write: if false;
+      }
+
+      match /stats/{statId} {
+        allow read: if isMember(b);
+        allow write: if false;
+      }
+
+      match /auditLog/{entryId} {
+        allow read: if isOwner(b);
+        allow write: if false;
+      }
+
+      // A thread belongs to one person. ownerUid is copied onto every message
+      // by the server so messages need no extra lookup. List queries must
+      // filter on ownerUid.
+      match /assistantThreads/{threadId} {
+        allow read: if isMember(b) && resource.data.ownerUid == uid();
+        allow write: if false;
+
+        match /messages/{messageId} {
+          allow read: if isMember(b) && resource.data.ownerUid == uid();
+          allow write: if false;
+        }
+      }
+    }
+
+    // ============================================================ default deny
+    // Anything not matched above is denied. Stated explicitly so it is obvious.
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -14,3 +14,7 @@ ui-debug.log
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 .DS_Store
+
+# Emulator output
+firebase-export-*/
+*.log

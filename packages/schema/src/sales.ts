@@ -1,0 +1,78 @@
+import { z } from "zod";
+import { audit, currency, day, money, synced, timestamp } from "./common";
+
+export const CHANNELS = ["square", "etsy", "website", "market", "wholesale", "other"] as const;
+export const ORDER_STATUSES = ["open", "paid", "shipped", "completed", "cancelled", "refunded"] as const;
+
+/** businesses/{b}/orders/{orderId} */
+export const order = z.object({
+  channel: z.enum(CHANNELS),
+  status: z.enum(ORDER_STATUSES),
+  currency,
+  subtotal: money.optional(),
+  discount: money.optional(),
+  shipping: money.optional(),
+  tax: money.optional(),
+  fees: money.optional(),
+  total: money,
+  placedAt: timestamp,
+  customerId: z.string().optional(),
+  customerName: z.string().optional(),
+  fulfilment: z
+    .object({ carrier: z.string().optional(), trackingNumber: z.string().optional(), shippedAt: timestamp.optional() })
+    .optional(),
+  ...synced,
+  ...audit,
+});
+export type Order = z.infer<typeof order>;
+
+/** businesses/{b}/orders/{orderId}/lines/{lineId} */
+export const orderLine = z.object({
+  name: z.string().min(1).max(300),
+  variantId: z.string().optional(),
+  quantity: z.number().int().positive(),
+  unitPrice: money,
+  discount: money.optional(),
+  ...synced,
+  ...audit,
+});
+export type OrderLine = z.infer<typeof orderLine>;
+
+/** businesses/{b}/customers/{customerId} */
+export const customer = z.object({
+  name: z.string().min(1).max(200),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+  notes: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  /** Server-written totals. */
+  lifetimeSpend: money.optional(),
+  orderCount: z.number().int().optional(),
+  ...synced,
+  ...audit,
+});
+export type Customer = z.infer<typeof customer>;
+
+export const TRANSACTION_TYPES = ["income", "expense", "fee", "payout", "refund"] as const;
+
+/** businesses/{b}/transactions/{transactionId} */
+export const transaction = z.object({
+  type: z.enum(TRANSACTION_TYPES),
+  amount: money,
+  currency,
+  date: day,
+  description: z.string().optional(),
+  categoryId: z.string().optional(),
+  orderId: z.string().optional(),
+  ...synced,
+  ...audit,
+});
+export type Transaction = z.infer<typeof transaction>;
+
+/** businesses/{b}/categories/{categoryId} */
+export const category = z.object({
+  name: z.string().min(1).max(100),
+  kind: z.enum(["income", "expense"]),
+  ...audit,
+});
+export type Category = z.infer<typeof category>;
