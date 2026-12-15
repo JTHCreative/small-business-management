@@ -322,7 +322,8 @@ service cloud.firestore {
       return optionalString(d, 'displayName')
         && optionalString(d, 'lastBusinessId')
         && d.get('preferences', {}) is map
-        && d.get('preferences', {}).get('theme', 'system') in ['system', 'light', 'dark'];
+        && d.get('preferences', {}).get('theme', 'system') in ['system', 'light', 'dark']
+        && d.get('preferences', {}).get('font', 'modern') in ['modern', 'classic', 'friendly'];
     }
 
     // =================================================================== users

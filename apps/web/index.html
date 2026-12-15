@@ -13,6 +13,9 @@
         try { pref = localStorage.getItem("sbm-theme") || "system"; } catch (e) {}
         var dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        var font = "modern";
+        try { font = localStorage.getItem("sbm-font") || "modern"; } catch (e) {}
+        document.documentElement.dataset.font = font;
       })();
     </script>
   </head>

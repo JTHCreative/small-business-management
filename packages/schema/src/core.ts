@@ -2,6 +2,9 @@ import { z } from "zod";
 import { audit, currency, timestamp } from "./common";
 
 export const THEMES = ["system", "light", "dark"] as const;
+/** modern: Inter throughout. classic: Garamond for words, Inter for figures. friendly: DM Sans. */
+export const FONTS = ["modern", "classic", "friendly"] as const;
+export type FontChoice = (typeof FONTS)[number];
 export const ROLES = ["owner", "staff", "viewer"] as const;
 export const role = z.enum(ROLES);
 export type Role = z.infer<typeof role>;
@@ -10,7 +13,7 @@ export type Role = z.infer<typeof role>;
 export const user = z.object({
   displayName: z.string().optional(),
   lastBusinessId: z.string().optional(),
-  preferences: z.object({ theme: z.enum(THEMES).default("system") }).default({}),
+  preferences: z.object({ theme: z.enum(THEMES).default("system"), font: z.enum(FONTS).default("modern") }).default({}),
 });
 export type User = z.infer<typeof user>;
 

@@ -17,7 +17,7 @@ Nothing is deployed; everything runs on local emulators.
 | Document | What it is |
 |---|---|
 | [docs/PLAN.md](docs/PLAN.md) | Product plan: stack, user experience, data design, connectors, assistant, build order |
-| [docs/design-system.md](docs/design-system.md) | j+k adventures design tokens, light theme and proposed dark theme |
+| [docs/design-system.md](docs/design-system.md) | Design tokens, light and dark themes, and the font choices |
 | [docs/assistant.md](docs/assistant.md) | How the assistant works, how to give it an API key, and its cost controls |
 | [docs/data-model.md](docs/data-model.md) | Collections, roles, indexes and how to run the emulators and tests |
 | [docs/prompts/firestore-agent-prompt.md](docs/prompts/firestore-agent-prompt.md) | Ready-to-paste prompt for agents that set up Firestore, rules, indexes and emulators |

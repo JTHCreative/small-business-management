@@ -63,7 +63,8 @@ A grid of widgets the user arranges.
 
 ### Look and feel
 
-j+k adventures design system with light and dark modes. See
+A modern, dense look in light and dark modes, built on the j+k adventures
+colours, with a choice of fonts per person. See
 [design-system.md](design-system.md).
 
 ## Data design
@@ -123,5 +124,4 @@ Platform tokens are held server-side only.
 
 ## Open items
 
-- Owner sign-off on the dark palette.
 - Firebase project to be created or nominated.

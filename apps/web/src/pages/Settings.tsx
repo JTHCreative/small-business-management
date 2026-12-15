@@ -8,7 +8,7 @@ import { money, monthKey } from "../lib/format";
 import { parseCount } from "../lib/money";
 import { explain } from "../ui/bits";
 import { useBusiness } from "../business/BusinessProvider";
-import { useTheme, type ThemePref } from "../theme/ThemeProvider";
+import { useTheme, type FontChoice, type ThemePref } from "../theme/ThemeProvider";
 import { titleCase } from "../lib/format";
 
 const THEMES: { value: ThemePref; label: string; icon: typeof Sun }[] = [
@@ -17,10 +17,16 @@ const THEMES: { value: ThemePref; label: string; icon: typeof Sun }[] = [
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
+const FONT_CHOICES: { value: FontChoice; label: string; note: string; heading: string; figures: string }[] = [
+  { value: "modern", label: "Modern", note: "Inter throughout", heading: "var(--font-sans)", figures: "var(--font-sans)" },
+  { value: "classic", label: "Classic", note: "Garamond with Inter figures", heading: "var(--font-serif)", figures: "var(--font-sans)" },
+  { value: "friendly", label: "Friendly", note: "DM Sans throughout", heading: "var(--font-friendly)", figures: "var(--font-friendly)" },
+];
+
 export function Settings() {
   const user = useUser();
   const { signOut } = useAuth();
-  const { pref, setPref } = useTheme();
+  const { pref, setPref, font, setFont } = useTheme();
   const { businessId, role, memberships, switchBusiness } = useBusiness();
 
   return (
@@ -33,6 +39,16 @@ export function Settings() {
           {THEMES.map(({ value, label, icon: Icon }) => (
             <button key={value} role="radio" aria-checked={pref === value} className={pref === value ? "on" : ""} onClick={() => setPref(value)}>
               <Icon size={16} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        <h2>Font</h2>
+        <div className="font-options" role="radiogroup" aria-label="Font">
+          {FONT_CHOICES.map((f) => (
+            <button key={f.value} type="button" role="radio" aria-checked={font === f.value} className={`font-option${font === f.value ? " on" : ""}`} onClick={() => setFont(f.value)}>
+              <span className="sample" style={{ fontFamily: f.heading }}>{f.label}</span>
+              <span className="sample-fig" style={{ fontFamily: f.figures }}>$1,372.92 · 30 orders</span>
+              <small>{f.note}</small>
             </button>
           ))}
         </div>

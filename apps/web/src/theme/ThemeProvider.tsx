@@ -1,27 +1,36 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { FONTS, THEMES, type FontChoice } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { useAuth } from "../auth/AuthProvider";
 
-export type ThemePref = "system" | "light" | "dark";
-const KEY = "sbm-theme";
-const isPref = (v: unknown): v is ThemePref => v === "system" || v === "light" || v === "dark";
+export type ThemePref = (typeof THEMES)[number];
+export type { FontChoice };
+const THEME_KEY = "sbm-theme";
+const FONT_KEY = "sbm-font";
+const isTheme = (v: unknown): v is ThemePref => THEMES.includes(v as ThemePref);
+const isFont = (v: unknown): v is FontChoice => FONTS.includes(v as FontChoice);
 
-type ThemeState = { pref: ThemePref; resolved: "light" | "dark"; setPref(p: ThemePref): void };
+type ThemeState = {
+  pref: ThemePref; resolved: "light" | "dark"; setPref(p: ThemePref): void;
+  font: FontChoice; setFont(f: FontChoice): void;
+};
 const Ctx = createContext<ThemeState | null>(null);
 
-function readLocal(): ThemePref {
+function readLocal<T>(key: string, ok: (v: unknown) => v is T, fallback: T): T {
   try {
-    const v = localStorage.getItem(KEY);
-    return isPref(v) ? v : "system";
+    const v = localStorage.getItem(key);
+    return ok(v) ? v : fallback;
   } catch {
-    return "system";
+    return fallback;
   }
 }
 
+/** Appearance: light or dark, and which typeface. Both follow the person between devices. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [pref, setPrefState] = useState<ThemePref>(readLocal);
+  const [pref, setPrefState] = useState<ThemePref>(() => readLocal(THEME_KEY, isTheme, "system"));
+  const [font, setFontState] = useState<FontChoice>(() => readLocal(FONT_KEY, isFont, "modern"));
   const [systemDark, setSystemDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
 
   // Follow the device while the preference is "system".
@@ -32,32 +41,32 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener("change", on);
   }, []);
 
-  // The saved profile wins over this device's local copy, so the choice follows the person.
+  // The saved profile wins over this device's local copy, so the choices follow the person.
   useEffect(() => {
     if (!user) return;
     let current = true;
     getDoc(doc(db, "users", user.uid)).then((snap) => {
-      const saved = snap.get("preferences.theme");
-      if (current && isPref(saved)) {
-        setPrefState(saved);
-        localStorage.setItem(KEY, saved);
-      }
-    }).catch(() => { /* keep the local preference */ });
+      if (!current) return;
+      const theme = snap.get("preferences.theme");
+      const savedFont = snap.get("preferences.font");
+      if (isTheme(theme)) { setPrefState(theme); localStorage.setItem(THEME_KEY, theme); }
+      if (isFont(savedFont)) { setFontState(savedFont); localStorage.setItem(FONT_KEY, savedFont); }
+    }).catch(() => { /* keep the local preferences */ });
     return () => { current = false; };
   }, [user]);
 
   const resolved = pref === "system" ? (systemDark ? "dark" : "light") : pref;
   useEffect(() => { document.documentElement.dataset.theme = resolved; }, [resolved]);
+  useEffect(() => { document.documentElement.dataset.font = font; }, [font]);
 
-  const setPref = useCallback((p: ThemePref) => {
-    setPrefState(p);
-    localStorage.setItem(KEY, p);
-    if (user) {
-      setDoc(doc(db, "users", user.uid), { preferences: { theme: p } }, { merge: true }).catch(() => { /* local copy still applies */ });
-    }
+  const save = useCallback((preferences: { theme?: ThemePref; font?: FontChoice }) => {
+    if (user) setDoc(doc(db, "users", user.uid), { preferences }, { merge: true }).catch(() => { /* the local copy still applies */ });
   }, [user]);
 
-  const value = useMemo(() => ({ pref, resolved, setPref }), [pref, resolved, setPref]);
+  const setPref = useCallback((p: ThemePref) => { setPrefState(p); localStorage.setItem(THEME_KEY, p); save({ theme: p }); }, [save]);
+  const setFont = useCallback((f: FontChoice) => { setFontState(f); localStorage.setItem(FONT_KEY, f); save({ font: f }); }, [save]);
+
+  const value = useMemo(() => ({ pref, resolved, setPref, font, setFont }), [pref, resolved, setPref, font, setFont]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
