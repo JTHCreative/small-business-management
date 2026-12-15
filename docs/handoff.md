@@ -74,7 +74,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Luna (own server, Messages API) | Done, on main | `9908829` |
 | Modern design, three font choices | Done, on main | `3dabbdd` |
 | Clients, Partners, Social, Brand & Media, Legal | Done, on main | `d001221` |
-| Prepare for a live project | Done, **on the branch only** | `ba7834d` |
+| Prepare for a live project | Done, on main | `ba7834d` |
 
 Tests at last run: 44 app unit, 55 security rule, 36 server function, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
@@ -92,20 +92,17 @@ folder and are gone; the checks they made are described in each commit).
 | Functions | `onOrderWritten`, `onTransactionWritten`, `onMemberWritten`, `onBusinessWritten`, `askAssistant` |
 | Function secret | `ANTHROPIC_API_KEY` |
 | Cloud environment | "Justin Claude" (personal) |
-| Branch with unmerged work | `claude/ecstatic-knuth-7ary1d` |
 
 ## Next steps
 
-1. **Merge the branch into `main`** once the owner approves (one commit ahead,
-   plus this file).
-2. **Go live**, following [going-live.md](going-live.md). Where it stopped: the
+1. **Go live**, following [going-live.md](going-live.md). Where it stopped: the
    owner had been sent a Firebase sign-in link and had not yet signed in. No
    project exists. Still to decide with the owner: a new project or an
    existing one, its name and id, and the database region. The owner must
    upgrade the project to the Blaze plan themselves.
-3. **First real Luna conversation**, once the key is set: compare answers with
+2. **First real Luna conversation**, once the key is set: compare answers with
    the screens and the cost with the estimate in Settings.
-4. Then, in the owner's order of preference: Square connector (build step 4),
+3. Then, in the owner's order of preference: Square connector (build step 4),
    Etsy (7), Meta (8), phone and Windows apps (10).
 
 Smaller gaps, none blocking: media on social posts, Luna looking up clients,
