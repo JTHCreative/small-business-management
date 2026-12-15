@@ -14,7 +14,7 @@ export const NAV: NavItem[] = [
   { path: "/partners", label: "Partners", icon: Handshake },
   { path: "/social", label: "Social", icon: CalendarDays },
   { path: "/brand", label: "Brand & Media", icon: Palette },
-  { path: "/legal", label: "Legal", icon: Scale },
+  { path: "/legal", label: "Legal", icon: Scale, minRole: "staff" },
   { path: "/connections", label: "Connections", icon: Plug },
   { path: "/settings", label: "Settings", icon: Settings },
 ];

@@ -10,7 +10,7 @@
  */
 import { FieldValue, Timestamp, type DocumentData, type Firestore } from "firebase-admin/firestore";
 import {
-  dailyStatId, entriesForOrder, feeEntryId, incomeEntryId, localDay, monthOf, monthStatId, summarize,
+  dailyStatId, entriesForOrder, feeEntryId, incomeEntryId, isSale, localDay, monthOf, monthStatId, summarize,
   type DerivedEntry, type LedgerEntry, type OrderForLedger,
 } from "@sbm/schema";
 
@@ -90,4 +90,29 @@ async function recomputeRange(
     const totals = summarize(snap.docs.map((d) => d.data() as LedgerEntry));
     tx.set(statRef, { period, key, currency, ...totals, updatedAt: FieldValue.serverTimestamp() });
   });
+}
+
+/**
+ * Recompute how many sales a client has and what they have spent, from their
+ * orders. Recomputed, not incremented, so a repeated event cannot double count.
+ */
+export async function syncCustomerTotals(db: Firestore, businessId: string, customerId: string): Promise<void> {
+  const ref = db.doc(`businesses/${businessId}/customers/${customerId}`);
+  await db.runTransaction(async (tx) => {
+    const [customer, orders] = await Promise.all([
+      tx.get(ref),
+      tx.get(db.collection(`businesses/${businessId}/orders`).where("customerId", "==", customerId)),
+    ]);
+    if (!customer.exists) return;
+    const sales = orders.docs.filter((o) => !o.get("deletedAt") && isSale(o.get("status")));
+    const lifetimeSpend = sales.reduce((n, o) => n + ((o.get("total") as number) ?? 0), 0);
+    if (customer.get("lifetimeSpend") === lifetimeSpend && customer.get("orderCount") === sales.length) return;
+    tx.update(ref, { lifetimeSpend, orderCount: sales.length });
+  });
+}
+
+/** The clients whose totals an order change can affect: who it belonged to, and who it belongs to now. */
+export function affectedCustomers(before: DocumentData | undefined, after: DocumentData | undefined): string[] {
+  const ids = [before?.customerId, after?.customerId].filter((id): id is string => typeof id === "string" && id.length > 0 && !id.includes("/"));
+  return [...new Set(ids)];
 }

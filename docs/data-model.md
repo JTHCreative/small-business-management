@@ -159,6 +159,10 @@ Amounts are always positive; the entry's type says which way the money moved.
 "Kept" is sales minus refunds, platform fees and expenses. Payouts are the
 business's own money moving between accounts and are not counted.
 
+When an order changes, the server also recomputes the order count and
+lifetime spend of the client it is linked to (`customerId`), counting only
+sales.
+
 Both functions are safe to run twice for the same event.
 
 ## Queries and indexes
@@ -183,7 +187,9 @@ Composite indexes are in
 | Chat messages | `messages` where `ownerUid ==` order by `createdAt` | `ownerUid, createdAt` |
 | Money ledger | `transactions` where `date >=`, `date <=` order by `date desc` (optionally `type ==`) | automatic, or `type, date desc` |
 | Money totals | `stats` by document id range (`daily_YYYY-MM-*`, `month_YYYY-*`) | automatic |
-| Legal renewals | `legalDocs` order by `expiresOn` | automatic single-field index |
+| Client history | `orders` where `customerId ==` order by `placedAt desc` | `customerId, placedAt desc` |
+| All deliverables | collection group `deliverables` where `businessId ==` order by `dueOn` | `businessId, dueOn` (group) |
+| Legal documents | `legalDocs` (all, sorted in the app so documents with no expiry are included) | none |
 
 Three query rules follow from the security rules:
 
@@ -225,7 +231,10 @@ Limits: images 15 MB, documents 25 MB, video 200 MB. Anything else is refused.
   by hand as refund entries.
 - **Profit per product is not computed.** It needs each item's cost recorded
   at the time of sale, which order lines do not yet carry.
-- **Customer lifetime totals** are not yet maintained by the server.
+- **Media files are never deleted from storage by the app.** Removing a file from the library hides it; an owner can clear storage by hand.
+- **Thumbnails are the original image.** There is no resizing yet, so a library of very large photos loads slowly.
+- **Scheduled posts are reminders.** Nothing is published to a platform until the Meta connector exists.
+- **Legal reminders show in the app only.** No email or push notification is sent.
 - **The assistant** is covered in [assistant.md](assistant.md).
 - **SKU uniqueness** is checked by the app against the loaded catalogue, not
   enforced by the rules.

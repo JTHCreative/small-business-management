@@ -55,6 +55,8 @@ export function useOrder(businessId: string, orderId: string) {
 
 export type NewOrder = {
   channel: Channel; status: "open" | "paid" | "completed"; currency: string; customerName?: string; notes?: string;
+  /** A saved client this sale belongs to, so it shows in their history and totals. */
+  customerId?: string;
   lines: LineInput[]; discount?: number; shipping?: number; tax?: number;
   /** Where the stock comes from. Omit to record the sale without touching stock. */
   locationId?: string;
@@ -84,7 +86,7 @@ export async function createManualOrder(businessId: string, uid: string, input: 
 
     tx.set(ref(businessId, "orders", orderId), {
       channel: input.channel, status: input.status, currency: input.currency, ...totals, fees: 0,
-      placedAt: onCreate(uid).createdAt, ...compact({ customerName: input.customerName, notes: input.notes }), ...onCreate(uid),
+      placedAt: onCreate(uid).createdAt, ...compact({ customerName: input.customerName, customerId: input.customerId, notes: input.notes }), ...onCreate(uid),
     });
     input.lines.forEach((l, i) => {
       tx.set(ref(businessId, "orders", orderId, "lines", String(i + 1)), {

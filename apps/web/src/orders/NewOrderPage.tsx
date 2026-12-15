@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
+import { useCustomers } from "../data/clients";
 import { useCatalog, type CatalogRow } from "../data/inventory";
 import { MANUAL_CHANNELS, computeTotals, createManualOrder, type Channel, type LineInput } from "../data/orders";
 import { money, titleCase } from "../lib/format";
@@ -38,6 +39,9 @@ function NewOrderForm({ rows, locations }: { rows: CatalogRow[]; locations: { id
   const [channel, setChannel] = useState<Channel>("market");
   const [paid, setPaid] = useState<"completed" | "paid" | "open">("completed");
   const [customerName, setCustomer] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const saved = useCustomers(businessId);
+  const clients = saved.status === "ready" ? saved.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const [locationId, setLocation] = useState(locations[0]?.id ?? "");
   const [lines, setLines] = useState<DraftLine[]>([blank()]);
   const [discount, setDiscount] = useState("");
@@ -91,7 +95,7 @@ function NewOrderForm({ rows, locations }: { rows: CatalogRow[]; locations: { id
         return { name: p.l.name.trim(), quantity: p.quantity, unitPrice: p.unitPrice, ...(row ? { variantId: row.variant.id, productId: row.product.id } : {}) };
       });
       const id = await createManualOrder(businessId, user.uid, {
-        channel, status: paid, currency: cur, customerName: customerName.trim(), notes: notes.trim(), lines: input,
+        channel, status: paid, currency: cur, customerName: customerName.trim(), customerId: customerId || undefined, notes: notes.trim(), lines: input,
         discount: extras.discount!, shipping: extras.shipping!, tax: extras.tax!, locationId: locationId || undefined,
       });
       navigate(`/orders/${id}`, { replace: true });
@@ -149,6 +153,14 @@ function NewOrderForm({ rows, locations }: { rows: CatalogRow[]; locations: { id
               <option value="open">Not paid yet</option>
             </select>
           </Field>
+          {clients.length > 0 && (
+            <Field label="Saved client" hint="Optional. Adds this sale to their history.">
+              <select value={customerId} onChange={(e) => { setCustomerId(e.target.value); const c = clients.find((x) => x.id === e.target.value); if (c) setCustomer(c.name); }}>
+                <option value="">Not a saved client</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Customer" hint="Optional"><input value={customerName} onChange={(e) => setCustomer(e.target.value)} maxLength={200} /></Field>
           <Field label="Take stock from" hint={locationId ? undefined : "Stock won't be changed"}>
             <select value={locationId} onChange={(e) => setLocation(e.target.value)}>

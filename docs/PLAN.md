@@ -118,8 +118,8 @@ Platform tokens are held server-side only.
 5. Money (done, except profit per product, which needs the cost of each item recorded at the time of sale)
 6. Luna (done, running in the business's own Cloud Functions; untested against the real Claude API until a key is added)
 7. Etsy connector
-8. Social and Meta connector
-9. Clients, Partners, Legal, Brand & Media
+8. Social planner (done) and Meta connector (waiting on a Meta developer app)
+9. Clients, Partners, Legal, Brand & Media (done)
 10. Android, iOS and Windows packaging
 
 ## Open items

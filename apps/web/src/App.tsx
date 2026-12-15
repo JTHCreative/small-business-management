@@ -3,7 +3,12 @@ import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { SignIn } from "./auth/SignIn";
 import type { ReactNode } from "react";
 import { BusinessProvider, hasRole, useBusiness } from "./business/BusinessProvider";
+import { BrandPage } from "./brand/BrandPage";
+import { ClientPage, ClientsPage } from "./clients/ClientsPage";
 import { Home } from "./home/Home";
+import { LegalPage } from "./legal/LegalPage";
+import { PartnerPage, PartnersPage } from "./partners/PartnersPage";
+import { SocialPage } from "./social/SocialPage";
 import { InventoryPage } from "./inventory/InventoryPage";
 import { MoneyPage } from "./money/MoneyPage";
 import { NewProductPage } from "./inventory/NewProductPage";
@@ -35,6 +40,13 @@ function Gate() {
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/new" element={<StaffOnly to="/orders"><NewOrderPage /></StaffOnly>} />
           <Route path="orders/:orderId" element={<OrderPage />} />
+          <Route path="clients" element={<ClientsPage />} />
+          <Route path="clients/:clientId" element={<ClientPage />} />
+          <Route path="partners" element={<PartnersPage />} />
+          <Route path="partners/:partnerId" element={<PartnerPage />} />
+          <Route path="social" element={<SocialPage />} />
+          <Route path="brand" element={<BrandPage />} />
+          <Route path="legal" element={<StaffOnly to="/"><LegalPage /></StaffOnly>} />
           <Route path="money" element={<StaffOnly to="/"><MoneyPage /></StaffOnly>} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="inventory/new" element={<StaffOnly to="/inventory"><NewProductPage /></StaffOnly>} />

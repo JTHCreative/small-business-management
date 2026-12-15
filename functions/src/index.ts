@@ -7,7 +7,7 @@ import { defineSecret } from "firebase-functions/params";
 import { AskError, handleAsk } from "./luna/ask";
 import { practiceModel } from "./luna/practice";
 import { claudeModel, type Model } from "./luna/run";
-import { affectedDays, recompute, syncOrderEntries } from "./ledger";
+import { affectedCustomers, affectedDays, recompute, syncCustomerTotals, syncOrderEntries } from "./ledger";
 
 initializeApp();
 const db = getFirestore();
@@ -15,7 +15,12 @@ const db = getFirestore();
 /** An order was created, changed or removed: keep its income and fee entries in step. */
 export const onOrderWritten = onDocumentWritten("businesses/{businessId}/orders/{orderId}", async (event) => {
   const { businessId, orderId } = event.params;
-  await syncOrderEntries(db, businessId, orderId, event.data?.after.data());
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  await Promise.all([
+    syncOrderEntries(db, businessId, orderId, after),
+    ...affectedCustomers(before, after).map((id) => syncCustomerTotals(db, businessId, id)),
+  ]);
 });
 
 /** A ledger entry was created, changed or removed: recompute the totals it feeds. */

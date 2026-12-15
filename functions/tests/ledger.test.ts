@@ -104,6 +104,25 @@ describe("ledger functions", () => {
     expect(m).toMatchObject({ orderCount: 25 });
   });
 
+  it("a client's order count and spend follow their orders", async () => {
+    const client = async () => (await db.doc(`${root}/customers/c1`).get()).data();
+    await db.doc(`${root}/customers/c1`).set({ name: "Avery Alder", ...audit });
+    await db.doc(`${root}/customers/c2`).set({ name: "Blake Birch", ...audit });
+    await db.doc(`${root}/orders/k1`).set(order({ total: 1000, customerId: "c1", placedAt: at("2026-09-01T18:00:00Z") }));
+    await db.doc(`${root}/orders/k2`).set(order({ total: 2500, customerId: "c1", placedAt: at("2026-09-02T18:00:00Z") }));
+    await db.doc(`${root}/orders/k3`).set(order({ total: 400, customerId: "c1", status: "open", placedAt: at("2026-09-03T18:00:00Z") }));
+    await settle(client, (c) => c?.lifetimeSpend === 3500 && c?.orderCount === 2, "two paid orders counted, the unpaid one not");
+    await db.doc(`${root}/orders/k2`).update({ status: "cancelled" });
+    await settle(client, (c) => c?.lifetimeSpend === 1000 && c?.orderCount === 1, "cancelled order removed");
+    await db.doc(`${root}/orders/k1`).update({ customerId: "c2" });
+    await settle(client, (c) => c?.lifetimeSpend === 0 && c?.orderCount === 0, "order moved away from the first client");
+    await settle(async () => (await db.doc(`${root}/customers/c2`).get()).data(), (c) => c?.lifetimeSpend === 1000 && c?.orderCount === 1, "and onto the second");
+    // An order pointing at a client that does not exist is ignored, not created.
+    await db.doc(`${root}/orders/k4`).set(order({ total: 100, customerId: "ghost", placedAt: at("2026-09-04T18:00:00Z") }));
+    await new Promise((r) => setTimeout(r, 1200));
+    expect((await db.doc(`${root}/customers/ghost`).get()).exists).toBe(false);
+  });
+
   it("books stay separate between businesses", async () => {
     const other = `${B}-other`;
     await db.doc(`businesses/${other}`).set({ name: "Other", currency: "EUR", timezone: "UTC", ownerUid: "t", ...audit });

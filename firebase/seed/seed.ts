@@ -284,8 +284,7 @@ async function seedPinShop() {
     colors: { surface: "#f9f9f7", ink: "#3a3532", accent: "#bf5249", honey: "#e9a75f", link: "#10407b" },
     fonts: { serif: "EB Garamond" }, voice: "Warm, lowercase, a little playful.", ...audit,
   });
-  await put(`${root}/mediaAssets/logo`, S.mediaAsset,
-    { storagePath: `businesses/${PIN}/brand/logo.png`, type: "image", tags: ["logo"], ...audit });
+  // No sample media: a library entry needs a real file behind it, and the seed uploads none.
   await put(`${root}/legalDocs/sellers-permit`, S.legalDoc, {
     title: "Seller's permit", type: "permit", parties: ["Sample Pin Shop"], effectiveOn: "2025-07-01",
     expiresOn: "2027-06-30", reminderDays: 60, ...audit,

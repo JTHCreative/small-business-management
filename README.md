@@ -8,8 +8,9 @@ assistant.
 The first business on the platform is j+k adventures, whose assistant is Luna.
 
 **Status:** data layer and app shell built: sign-in, navigation, light and dark themes, and a customizable Home
-dashboard, plus working Orders, Inventory and Money screens, all on sample data, with server functions that keep
-the books and an assistant (Luna) that answers questions about the business. The remaining sections are placeholders.
+dashboard, plus working Orders, Inventory, Money, Clients, Partners, Social, Brand & Media and Legal screens, all on
+sample data, with server functions that keep
+the books and an assistant (Luna) that answers questions about the business. Only Connections is still a placeholder.
 Nothing is deployed; everything runs on local emulators.
 
 ## Where to start

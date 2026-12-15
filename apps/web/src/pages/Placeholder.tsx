@@ -17,16 +17,6 @@ export function Placeholder({ title, step, summary, items }: Props) {
 }
 
 export const SECTIONS: (Props & { path: string })[] = [
-  { path: "clients", title: "Clients", step: 9, summary: "The people who buy from you.",
-    items: ["Customer list with purchase history", "Notes and tags", "Wholesale contacts"] },
-  { path: "partners", title: "Partners", step: 9, summary: "Sponsorships and partnerships, and what each side owes.",
-    items: ["Partner directory", "Agreements with terms and dates", "Deliverables and deadlines"] },
-  { path: "social", title: "Social", step: 8, summary: "Plan what goes out and when.",
-    items: ["Content calendar", "Drafts and scheduled posts", "Performance once Meta is connected"] },
-  { path: "brand", title: "Brand & Media", step: 9, summary: "Your logos, photos and brand rules in one place.",
-    items: ["Logo and photo library", "Colours and fonts", "Templates"] },
-  { path: "legal", title: "Legal", step: 9, summary: "Contracts, licences and permits, with renewal reminders.",
-    items: ["Document library", "Effective and expiry dates", "Reminders before renewals"] },
   { path: "connections", title: "Connections", step: 4, summary: "Link the platforms you already use.",
     items: ["Square, starting in step 4", "Etsy, in step 7", "Meta, in step 8", "Sync status and errors"] },
 ];
