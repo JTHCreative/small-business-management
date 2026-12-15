@@ -9,7 +9,7 @@ The first business on the platform is j+k adventures, whose assistant is Luna.
 
 **Status:** data layer and app shell built: sign-in, navigation, light and dark themes, and a customizable Home
 dashboard, plus working Orders, Inventory and Money screens, all on sample data, with server functions that keep
-the books. The remaining sections are placeholders.
+the books and an assistant (Luna) that answers questions about the business. The remaining sections are placeholders.
 Nothing is deployed; everything runs on local emulators.
 
 ## Where to start
@@ -18,6 +18,7 @@ Nothing is deployed; everything runs on local emulators.
 |---|---|
 | [docs/PLAN.md](docs/PLAN.md) | Product plan: stack, user experience, data design, connectors, assistant, build order |
 | [docs/design-system.md](docs/design-system.md) | j+k adventures design tokens, light theme and proposed dark theme |
+| [docs/assistant.md](docs/assistant.md) | How the assistant works, how to give it an API key, and its cost controls |
 | [docs/data-model.md](docs/data-model.md) | Collections, roles, indexes and how to run the emulators and tests |
 | [docs/prompts/firestore-agent-prompt.md](docs/prompts/firestore-agent-prompt.md) | Ready-to-paste prompt for agents that set up Firestore, rules, indexes and emulators |
 
@@ -25,7 +26,7 @@ Nothing is deployed; everything runs on local emulators.
 
 ```
 apps/web/     React + TypeScript app (to be wrapped by Capacitor and Tauri)
-functions/    Cloud Functions: bookkeeping today; connectors and assistant tools later
+functions/    Cloud Functions: bookkeeping and the assistant; connectors later
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data
 packages/     Shared code; packages/schema defines every document shape
 design/       Design tokens shared by every screen

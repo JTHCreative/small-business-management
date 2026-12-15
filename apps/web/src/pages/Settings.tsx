@@ -1,5 +1,12 @@
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ASSISTANT_DEFAULT_MONTHLY_LIMIT, estimateAssistantCostCents } from "@sbm/schema";
 import { useAuth, useUser } from "../auth/AuthProvider";
+import { hasRole } from "../business/BusinessProvider";
+import { setMonthlyLimit, useUsage } from "../data/assistant";
+import { money, monthKey } from "../lib/format";
+import { parseCount } from "../lib/money";
+import { explain } from "../ui/bits";
 import { useBusiness } from "../business/BusinessProvider";
 import { useTheme, type ThemePref } from "../theme/ThemeProvider";
 import { titleCase } from "../lib/format";
@@ -47,6 +54,8 @@ export function Settings() {
         <p className="muted small">Your role: {titleCase(role)}</p>
       </div>
 
+      {hasRole(role, "owner") && <AssistantCard />}
+
       <div className="card">
         <h2>Account</h2>
         <p>{user.displayName || user.email}</p>
@@ -54,5 +63,48 @@ export function Settings() {
         <button className="btn" onClick={() => signOut()}>Sign out</button>
       </div>
     </section>
+  );
+}
+
+function AssistantCard() {
+  const user = useUser();
+  const { businessId, business } = useBusiness();
+  const name = business.assistant?.name || "The assistant";
+  const usage = useUsage(businessId, monthKey());
+  const saved = business.assistant?.monthlyQuestionLimit ?? ASSISTANT_DEFAULT_MONTHLY_LIMIT;
+  const [value, setValue] = useState(String(saved));
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const u = usage.status === "ready" ? usage.data : null;
+  const asked = u?.questions ?? 0;
+  const parsed = parseCount(value);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (parsed === null || parsed > 100000) { setError("Enter a whole number, 0 to 100,000."); return; }
+    setState("saving");
+    setError(null);
+    try { await setMonthlyLimit(businessId, user.uid, parsed); setState("saved"); }
+    catch (err) { setError(explain(err, "Couldn't save. Try again.")); setState("idle"); }
+  }
+
+  return (
+    <div className="card">
+      <h2>{name}</h2>
+      <dl className="facts">
+        <div><dt>Questions this month</dt><dd className="num">{usage.status === "loading" ? "…" : asked}</dd></div>
+        <div><dt>Estimated cost</dt><dd className="num">{u ? money(estimateAssistantCostCents(u), "USD") : money(0, "USD")}</dd></div>
+      </dl>
+      <p className="muted small">The cost is an estimate from the amount of text read and written, at published prices. Your Anthropic account shows the real charge.</p>
+      <form className="inline-form" onSubmit={submit}>
+        <label className="field"><span>Monthly question limit</span>
+          <input inputMode="numeric" value={value} onChange={(e) => { setValue(e.target.value); setState("idle"); setError(null); }} />
+        </label>
+        <button className="btn" disabled={state === "saving" || parsed === saved}>{state === "saving" ? "Saving…" : "Save limit"}</button>
+        {state === "saved" && <span className="muted small" role="status">Saved</span>}
+      </form>
+      <p className="muted small">Once the limit is reached, {name} stops answering until next month. Set it to 0 to switch {name} off.</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </div>
   );
 }

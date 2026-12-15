@@ -108,6 +108,12 @@ describe("3. viewer", () => {
   it("cannot read the audit log", async () => {
     await assertFails(getDoc(doc(as(VIEWER_A), inA("auditLog/a1"))));
   });
+  it("only the owner sees what the assistant has cost", async () => {
+    await assertFails(getDoc(doc(as(VIEWER_A), inA("assistantUsage/2026-12"))));
+    await assertFails(getDoc(doc(as(STAFF_A), inA("assistantUsage/2026-12"))));
+    await assertSucceeds(getDoc(doc(as(OWNER_A), inA("assistantUsage/2026-12"))));
+    await assertFails(getDoc(doc(as(OWNER_A), inB("assistantUsage/2026-12"))));
+  });
 });
 
 describe("4. staff", () => {

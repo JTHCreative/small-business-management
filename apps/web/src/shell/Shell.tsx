@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Ellipsis, Moon, Sun, X } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { NAV } from "./nav";
+import { AssistantContext } from "./AssistantContext";
 import { AssistantPanel } from "./AssistantPanel";
 
 export function Shell() {
@@ -13,14 +14,20 @@ export function Shell() {
   const SECONDARY = nav.filter((n) => !n.primary);
   const { resolved, setPref } = useTheme();
   const location = useLocation();
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const assistantName = business.assistant?.name || "Assistant";
+  // undefined: closed. A string (possibly empty) is the question to start with.
+  const [assistantOpen, setAssistantOpen] = useState<{ question: string; n: number } | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const openAssistant = useCallback((question = "") => setAssistantOpen((cur) => ({ question, n: (cur?.n ?? 0) + 1 })), []);
+  const closeAssistant = useCallback(() => setAssistantOpen(null), []);
+  const controls = useMemo(() => ({ name: assistantName, open: openAssistant }), [assistantName, openAssistant]);
 
   useEffect(() => { setMoreOpen(false); }, [location.pathname]);
   const inMore = SECONDARY.some((n) => location.pathname.startsWith(n.path));
 
   return (
+    <AssistantContext.Provider value={controls}>
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
 
@@ -80,11 +87,14 @@ export function Shell() {
       )}
 
       {!assistantOpen && (
-        <button className="assistant-fab" onClick={() => setAssistantOpen(true)} aria-label={`Chat with ${assistantName}`} title={`Chat with ${assistantName}`}>
+        <button className="assistant-fab" onClick={() => openAssistant()} aria-label={`Chat with ${assistantName}`} title={`Chat with ${assistantName}`}>
           <span className="luna-chip"><img src="/luna.svg" alt="" /></span>
         </button>
       )}
-      {assistantOpen && <AssistantPanel name={assistantName} onClose={() => setAssistantOpen(false)} />}
+      {assistantOpen && (
+        <AssistantPanel key={assistantOpen.question ? assistantOpen.n : "chat"} name={assistantName} initialQuestion={assistantOpen.question || undefined} onClose={closeAssistant} />
+      )}
     </div>
+    </AssistantContext.Provider>
   );
 }

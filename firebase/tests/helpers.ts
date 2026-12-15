@@ -66,6 +66,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
       await put(`${root}/connections/square`, { status: "connected", updatedAt: fixed });
       await put(`${root}/syncRuns/r1`, { provider: "square", status: "succeeded", startedAt: fixed });
       await put(`${root}/stats/daily_2026-12-01`, { period: "daily", key: "2026-12-01", revenue: 1200 });
+      await put(`${root}/assistantUsage/2026-12`, { month: "2026-12", questions: 3, inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0, updatedAt: fixed });
       await put(`${root}/auditLog/a1`, { actor: owner, action: "create", path: "orders/o1", at: fixed });
       await put(`${root}/dashboards/${owner}`, { layouts: { lg: [{ widgetId: "orders", x: 0, y: 0, w: 4, h: 2 }] }, updatedAt: fixed });
       await put(`${root}/assistantThreads/th_${owner}`, { ownerUid: owner, title: "Sales", createdAt: fixed, lastActivityAt: fixed });
@@ -87,7 +88,7 @@ export const OPERATIONAL = [
   "partnerships/ps1/deliverables/d1", "socialPosts/sp1", "campaigns/ca1", "mediaAssets/ma1", "brand/profile",
 ];
 export const RESTRICTED = ["transactions/t1", "categories/cat1", "legalDocs/ld1"];
-export const SERVER_ONLY = ["connections/square", "syncRuns/r1", "stats/daily_2026-12-01", "auditLog/a1"];
+export const SERVER_ONLY = ["connections/square", "syncRuns/r1", "stats/daily_2026-12-01", "auditLog/a1", "assistantUsage/2026-12"];
 /** Readable by staff and owner only. */
 export const STAFF_READ = ["transactions/t1", "categories/cat1", "legalDocs/ld1", "stats/daily_2026-12-01"];
 export const ROOT_AND_MEMBERS = ["", `members/${OWNER_B}`];

@@ -17,7 +17,7 @@ screen offers the sample accounts.
 src/auth/       sign-in and the current user
 src/business/   which business is open, and the person's role in it
 src/theme/      light / dark / match device, saved to the user's profile
-src/shell/      sidebar, phone tab bar, top bar, assistant button and panel
+src/shell/      sidebar, phone tab bar, top bar, and the assistant's chat panel
 src/home/       the customizable dashboard
 src/orders/     orders inbox, order detail, new order
 src/money/      totals, sales chart, ledger, entries, categories, CSV export

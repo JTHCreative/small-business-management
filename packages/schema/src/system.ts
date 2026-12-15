@@ -38,13 +38,47 @@ export const assistantThread = z.object({
 });
 export type AssistantThread = z.infer<typeof assistantThread>;
 
+export const ASSISTANT_STATUSES = ["thinking", "writing", "done", "error"] as const;
+
+/** Longest question the assistant accepts, in characters. */
+export const ASSISTANT_MAX_QUESTION = 2000;
+/** Questions a business may ask per calendar month unless its own limit says otherwise. */
+export const ASSISTANT_DEFAULT_MONTHLY_LIMIT = 300;
+
+/** businesses/{b}/assistantUsage/{YYYY-MM}: what the assistant cost this business this month. Server-written. */
+export const assistantUsage = z.object({
+  month: z.string(),
+  questions: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  cacheReadTokens: z.number().int(),
+  cacheWriteTokens: z.number().int(),
+  updatedAt: timestamp,
+});
+export type AssistantUsage = z.infer<typeof assistantUsage>;
+
+/**
+ * Rough cost in US cents, from published per-token prices for the model the
+ * assistant uses. An estimate for the owner's benefit, not a bill.
+ */
+export function estimateAssistantCostCents(u: Pick<AssistantUsage, "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens">): number {
+  const perMillion = { input: 400, output: 2000, cacheRead: 20, cacheWrite: 500 }; // cents per million tokens
+  return Math.round((u.inputTokens * perMillion.input + u.outputTokens * perMillion.output
+    + u.cacheReadTokens * perMillion.cacheRead + u.cacheWriteTokens * perMillion.cacheWrite) / 1_000_000);
+}
+
 /** businesses/{b}/assistantThreads/{threadId}/messages/{messageId} */
 export const assistantMessage = z.object({
   /** Copied from the thread so read rules need no extra lookup. */
   ownerUid: z.string(),
   role: z.enum(["user", "assistant"]),
   text: z.string(),
+  /** Assistant messages only. The reply is written into `text` as it arrives. */
+  status: z.enum(ASSISTANT_STATUSES).optional(),
+  /** Short notes on what was looked up, e.g. "Checked December's money". */
   toolSummaries: z.array(z.string()).optional(),
+  /** Set with status "error": why there is no answer, in words a person can act on. */
+  error: z.string().optional(),
   createdAt: timestamp,
 });
 export type AssistantMessage = z.infer<typeof assistantMessage>;

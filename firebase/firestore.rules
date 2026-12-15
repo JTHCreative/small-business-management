@@ -558,6 +558,12 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // What the assistant has cost this business each month. Owner eyes only.
+      match /assistantUsage/{month} {
+        allow read: if isOwner(b);
+        allow write: if false;
+      }
+
       // A thread belongs to one person. ownerUid is copied onto every message
       // by the server so messages need no extra lookup. List queries must
       // filter on ownerUid.

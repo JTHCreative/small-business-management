@@ -34,6 +34,8 @@ export const business = z.object({
       name: z.string().optional(),
       avatarPath: z.string().optional(),
       tone: z.string().optional(),
+      /** Questions allowed per calendar month. Owner-set; defaults to ASSISTANT_DEFAULT_MONTHLY_LIMIT. */
+      monthlyQuestionLimit: z.number().int().min(0).optional(),
     })
     .default({}),
   ...audit,

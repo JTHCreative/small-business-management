@@ -21,3 +21,6 @@ firebase-export-*/
 
 # Built functions bundle
 functions/lib/
+
+# Local secrets for the functions emulator
+.secret.local

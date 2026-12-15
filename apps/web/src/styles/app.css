@@ -189,7 +189,27 @@ button, input, select { font: inherit; color: inherit; }
 .assistant-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .assistant-body { flex: 1; overflow-y: auto; padding: var(--space-4); display: grid; gap: var(--space-3); align-content: start; }
 .bubble { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-sunken); justify-self: start; }
-.assistant-input { display: flex; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line); }
+.assistant-input { display: flex; align-items: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line); }
+.assistant-input textarea { flex: 1; min-height: 44px; max-height: 120px; padding: 10px var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); resize: none; field-sizing: content; }
+.assistant-input .send { width: 44px; min-height: 44px; padding: 0; flex: none; }
+.assistant-error { margin: 0 var(--space-3) var(--space-2); color: var(--status-critical); font-size: 0.9rem; }
+.bubble { max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.mine { justify-self: end; background: var(--ink); color: var(--surface); }
+.bubble-error { border: 1px solid var(--status-critical); background: transparent; }
+.reply { display: grid; gap: var(--space-2); justify-items: start; }
+.lookups { color: var(--ink-muted); font-size: 0.82rem; }
+.suggestions { display: grid; gap: var(--space-2); justify-items: start; }
+.thread { width: 100%; text-align: left; padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--line); background: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li:first-child > .thread { border-top: 0; }
+.thread.on { font-weight: 600; }
+.thread:hover { text-decoration: underline; }
+.thinking { display: inline-flex; gap: 5px; align-items: center; min-height: 1.45em; }
+.thinking span { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-muted); animation: pulse 1.2s infinite ease-in-out; }
+.thinking span:nth-child(2) { animation-delay: 0.15s; }
+.thinking span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.inline-form .field { flex: 0 1 220px; }
+.inline-form { align-items: flex-end; }
 
 /* ------------------------------------------------------------------ phone */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-end; }
@@ -215,6 +235,8 @@ button, input, select { font: inherit; color: inherit; }
   }
   .tab.active { color: var(--accent-text); font-weight: 600; }
   .assistant-fab, .assistant-panel { right: var(--space-4); bottom: calc(var(--space-4) + var(--tabbar-h)); }
+  /* On a phone the chat takes the whole screen above the tab bar. */
+  .assistant-panel { left: var(--space-2); right: var(--space-2); top: var(--space-2); bottom: calc(var(--space-2) + var(--tabbar-h)); width: auto; height: auto; }
   .assistant-fab .luna-chip { width: 52px; height: 52px; }
   .page-head .toolbar { width: 100%; }
   .toolbar .btn { flex: 1; padding: 0 var(--space-3); }

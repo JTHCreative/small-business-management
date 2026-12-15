@@ -96,10 +96,11 @@ Platform tokens are held server-side only.
 - Persona is per business: name, avatar and tone are settings. j+k adventures
   uses Luna with her Aussie sticker avatar
   ([`design/assets/luna.svg`](../design/assets/luna.svg)).
-- Runs on Claude Managed Agents with custom tools answered by Cloud Functions.
-  Managed Agents is in beta, bills session runtime on top of tokens and keeps
-  session history until deleted. Fallback: Messages API loop hosted in a Cloud
-  Function.
+- Runs in the business's own Cloud Functions on the Claude Messages API, with
+  chat history in Firestore under the app's security rules. (The original plan
+  named Claude Managed Agents; the owner chose their own server at build time
+  because Luna only looks things up and needs no hosted workspace.) See
+  [assistant.md](assistant.md).
 - Tools are narrow, read-only lookups scoped server-side to the caller's
   business: sales summary, top products, stock levels, expenses by category,
   cash flow, upcoming deadlines.
@@ -114,7 +115,7 @@ Platform tokens are held server-side only.
 3. Inventory and Orders (done)
 4. Square connector
 5. Money (done, except profit per product, which needs the cost of each item recorded at the time of sale)
-6. Luna
+6. Luna (done, running in the business's own Cloud Functions; untested against the real Claude API until a key is added)
 7. Etsy connector
 8. Social and Meta connector
 9. Clients, Partners, Legal, Brand & Media

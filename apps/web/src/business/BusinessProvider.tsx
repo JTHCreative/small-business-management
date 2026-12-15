@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDocs } from "firebase/firestore";
+import { useLiveDoc } from "../data/useLive";
 import type { Business, Role } from "@sbm/schema";
 import { auth, db } from "../lib/firebase";
 import { useUser } from "../auth/AuthProvider";
@@ -35,11 +36,8 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const list = memberships.status === "ready" ? memberships.data : [];
   const current = list.find((m) => m.businessId === chosen) ?? list[0];
 
-  const business = useAsync(async () => {
-    if (!current) return null;
-    const snap = await getDoc(doc(db, "businesses", current.businessId));
-    return snap.data() as Business | undefined;
-  }, [current?.businessId]);
+  // Live, so a change to the business's settings (its name, the assistant's limit) shows everywhere at once.
+  const business = useLiveDoc<Business>(() => doc(db, "businesses", current?.businessId ?? "-"), [current?.businessId]);
 
   const switchBusiness = useCallback((id: string) => {
     localStorage.setItem(lastKey(user.uid), id);

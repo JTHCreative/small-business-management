@@ -89,6 +89,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `…/syncRuns/{id}` | `syncRun` | members | server only |
 | `…/stats/{id}` | `stat` | staff | server only |
 | `…/auditLog/{id}` | `auditEntry` | owner | server only |
+| `…/assistantUsage/{YYYY-MM}` | `assistantUsage` | owner | server only |
 | `…/assistantThreads/{id}` | `assistantThread` | thread owner | server only |
 | `…/assistantThreads/{id}/messages/{id}` | `assistantMessage` | thread owner | server only |
 
@@ -225,5 +226,6 @@ Limits: images 15 MB, documents 25 MB, video 200 MB. Anything else is refused.
 - **Profit per product is not computed.** It needs each item's cost recorded
   at the time of sale, which order lines do not yet carry.
 - **Customer lifetime totals** are not yet maintained by the server.
+- **The assistant** is covered in [assistant.md](assistant.md).
 - **SKU uniqueness** is checked by the app against the loaded catalogue, not
   enforced by the rules.
