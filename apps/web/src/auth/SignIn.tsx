@@ -21,7 +21,8 @@ function friendly(error: unknown): string {
 }
 
 export function SignIn() {
-  const { signIn } = useAuth();
+  const { signIn, resetPassword } = useAuth();
+  const [notice, setNotice] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,6 +37,18 @@ export function SignIn() {
     } catch (err) {
       setError(friendly(err));
       setBusy(false);
+    }
+  }
+
+  async function forgot() {
+    setError(null);
+    setNotice(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError("Enter your email address above first."); return; }
+    try {
+      await resetPassword(email.trim());
+      setNotice("If that address has an account, a reset link is on its way.");
+    } catch {
+      setError("Couldn't send the reset email. Try again in a moment.");
     }
   }
 
@@ -56,7 +69,9 @@ export function SignIn() {
         </label>
 
         {error && <p className="form-error" role="alert">{error}</p>}
+        {notice && <p className="muted small" role="status">{notice}</p>}
         <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button type="button" className="linklike" style={{ justifySelf: "center" }} onClick={forgot} disabled={busy}>Forgot your password?</button>
 
         {usingEmulators && (
           <div className="signin-samples">

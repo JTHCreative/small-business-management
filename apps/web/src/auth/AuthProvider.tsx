@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut as fbSignOut, type User } from "firebase/auth";
+import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut as fbSignOut, type User } from "firebase/auth";
 import { auth } from "../lib/firebase";
 
 type AuthState = {
@@ -7,6 +7,8 @@ type AuthState = {
   user: User | null | undefined;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Email a reset link. Resolves whether or not the address has an account, so it cannot be used to find out who does. */
+  resetPassword(email: string): Promise<void>;
 };
 
 const Ctx = createContext<AuthState | null>(null);
@@ -18,6 +20,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     signIn: async (email, password) => { await signInWithEmailAndPassword(auth, email, password); },
     signOut: () => fbSignOut(auth),
+    resetPassword: async (email) => {
+      try { await sendPasswordResetEmail(auth, email); }
+      catch (e) { if ((e as { code?: string }).code !== "auth/user-not-found") throw e; }
+    },
   }), [user]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

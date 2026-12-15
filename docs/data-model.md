@@ -110,6 +110,10 @@ last owner" rule is enforced: rules cannot count documents, so instead one
 owner is made permanent. Other owners can be added and removed freely.
 Transferring primary ownership is a server-side operation.
 
+`users/{uid}/memberships/{b}` is a server-written copy of each person's roles,
+kept by a function whenever a `members` record changes. The app reads it to
+know which businesses to offer; it grants nothing by itself.
+
 Creating a business: a signed-in user writes the business document with
 `ownerUid` set to themselves and their own `owner` member document, either in
 one batch or one after the other.

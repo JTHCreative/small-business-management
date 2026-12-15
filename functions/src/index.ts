@@ -6,6 +6,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { AskError, handleAsk } from "./luna/ask";
 import { practiceModel } from "./luna/practice";
+import { syncBusinessName, syncMembership } from "./members";
 import { claudeModel, type Model } from "./luna/run";
 import { affectedCustomers, affectedDays, recompute, syncCustomerTotals, syncOrderEntries } from "./ledger";
 
@@ -26,6 +27,16 @@ export const onOrderWritten = onDocumentWritten("businesses/{businessId}/orders/
 /** A ledger entry was created, changed or removed: recompute the totals it feeds. */
 export const onTransactionWritten = onDocumentWritten("businesses/{businessId}/transactions/{transactionId}", async (event) => {
   await recompute(db, event.params.businessId, affectedDays(event.data?.before.data(), event.data?.after.data()));
+});
+
+/** Someone joined, left or changed role: update the list of businesses the app offers them. */
+export const onMemberWritten = onDocumentWritten("businesses/{businessId}/members/{uid}", async (event) => {
+  await syncMembership(db, event.params.businessId, event.params.uid, event.data?.after.data());
+});
+
+/** A business was renamed: carry the new name to its members' lists. */
+export const onBusinessWritten = onDocumentWritten("businesses/{businessId}", async (event) => {
+  await syncBusinessName(db, event.params.businessId, event.data?.before.data(), event.data?.after.data());
 });
 
 /** The Claude API key. Stored in Secret Manager when deployed; never in the repo or the app. */

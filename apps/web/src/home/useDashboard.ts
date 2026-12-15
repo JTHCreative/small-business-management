@@ -7,6 +7,8 @@ type State = { status: "loading" } | { status: "error" } | { status: "ready"; la
 
 /** One person's Home layout for one business, kept live so other devices stay in step. */
 export function useDashboard(businessId: string, uid: string, sizeOf: SizeLookup, defaultIds: string[]) {
+  // Which widgets a person may see depends on their role; if that changes, lay the dashboard out again.
+  const allowedKey = defaultIds.join(",");
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
@@ -20,9 +22,8 @@ export function useDashboard(businessId: string, uid: string, sizeOf: SizeLookup
       }),
       () => setState({ status: "error" }),
     );
-    // sizeOf and defaultIds change only with role, which changes with businessId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [businessId, uid]);
+  }, [businessId, uid, allowedKey]);
 
   const save = useCallback(
     (layouts: Layouts) =>

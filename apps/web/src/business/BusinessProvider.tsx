@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { collection, doc, getDocs } from "firebase/firestore";
-import { useLiveDoc } from "../data/useLive";
+import { collection, doc } from "firebase/firestore";
+import { useLiveDoc, useLiveQuery } from "../data/useLive";
+import { CreateBusiness } from "./CreateBusiness";
 import type { Business, Role } from "@sbm/schema";
 import { auth, db } from "../lib/firebase";
 import { useUser } from "../auth/AuthProvider";
-import { useAsync } from "../lib/useAsync";
 
 export type MembershipEntry = { businessId: string; businessName: string; role: Role };
 
@@ -26,18 +26,19 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const user = useUser();
   const [chosen, setChosen] = useState<string | null>(() => localStorage.getItem(lastKey(user.uid)));
 
-  const memberships = useAsync(async () => {
-    const snap = await getDocs(collection(db, "users", user.uid, "memberships"));
-    return snap.docs
-      .map((d) => ({ businessId: d.id, businessName: String(d.get("businessName") ?? d.id), role: d.get("role") as Role }))
-      .sort((a, b) => a.businessName.localeCompare(b.businessName));
-  }, [user.uid]);
+  // Live: the server adds an entry here moments after someone creates or joins a business.
+  const memberships = useLiveQuery<{ businessName?: string; role: Role }>(() => collection(db, "users", user.uid, "memberships"), [user.uid]);
 
-  const list = memberships.status === "ready" ? memberships.data : [];
+  const list = useMemo(() => (memberships.status === "ready"
+    // An entry without a role is not usable; ignore it until the server has written it in full.
+    ? memberships.data.filter((m) => m.role in RANK).map((m) => ({ businessId: m.id, businessName: m.businessName || m.id, role: m.role })).sort((a, b) => a.businessName.localeCompare(b.businessName))
+    : []), [memberships]);
   const current = list.find((m) => m.businessId === chosen) ?? list[0];
 
   // Live, so a change to the business's settings (its name, the assistant's limit) shows everywhere at once.
-  const business = useLiveDoc<Business>(() => doc(db, "businesses", current?.businessId ?? "-"), [current?.businessId]);
+  // With no business yet there is nothing to load; watch the person's own profile instead, which they may always read.
+  const business = useLiveDoc<Business>(
+    () => (current ? doc(db, "businesses", current.businessId) : doc(db, "users", user.uid)), [current?.businessId, user.uid]);
 
   const switchBusiness = useCallback((id: string) => {
     localStorage.setItem(lastKey(user.uid), id);
@@ -66,13 +67,10 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, business, switchBusiness]);
 
-  if (memberships.status === "error" || business.status === "error") {
-    return <FullPage title="Couldn't load your business" body="Check your connection and reload the page." />;
-  }
+  if (memberships.status === "error") return <FullPage title="Couldn't load your account" body="Check your connection and reload the page." signOut />;
   if (memberships.status === "loading") return <FullPage title="Loading…" />;
-  if (!current) {
-    return <FullPage title="No business yet" body="This account isn't a member of any business. Ask an owner to add you." signOut />;
-  }
+  if (!current) return <CreateBusiness />;
+  if (business.status === "error") return <FullPage title="Couldn't load your business" body="Check your connection and reload the page." signOut />;
   if (!value) return <FullPage title="Loading…" />;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -123,6 +123,26 @@ describe("ledger functions", () => {
     expect((await db.doc(`${root}/customers/ghost`).get()).exists).toBe(false);
   });
 
+  it("a person's list of businesses follows their membership", async () => {
+    const mirror = async () => (await db.doc(`users/newbie/memberships/${B}`).get()).data();
+    // Creating a business must not leave a half-written entry (one with no role) for anyone.
+    const fresh = `${B}-fresh`;
+    await db.doc(`businesses/${fresh}`).set({ name: "Fresh", currency: "USD", timezone: "UTC", ownerUid: "newbie", ...audit });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect((await db.doc(`users/newbie/memberships/${fresh}`).get()).exists).toBe(false);
+    await db.doc(`businesses/${fresh}/members/newbie`).set({ role: "owner", ...audit });
+    expect(await settle(async () => (await db.doc(`users/newbie/memberships/${fresh}`).get()).data(), Boolean, "first owner listed")).toMatchObject({ role: "owner", businessName: "Fresh" });
+
+    await db.doc(`${root}/members/newbie`).set({ role: "staff", ...audit });
+    expect(await settle(mirror, Boolean, "membership listed")).toMatchObject({ role: "staff", businessName: "Ledger test" });
+    await db.doc(`${root}/members/newbie`).update({ role: "owner" });
+    await settle(mirror, (m) => m?.role === "owner", "role change carried over");
+    await db.doc(root).update({ name: "Renamed Shop" });
+    expect(await settle(mirror, (m) => m?.businessName === "Renamed Shop", "rename carried over")).toMatchObject({ role: "owner" });
+    await db.doc(`${root}/members/newbie`).delete();
+    await settle(mirror, (m) => m === undefined, "removed when they leave");
+  });
+
   it("books stay separate between businesses", async () => {
     const other = `${B}-other`;
     await db.doc(`businesses/${other}`).set({ name: "Other", currency: "EUR", timezone: "UTC", ownerUid: "t", ...audit });
