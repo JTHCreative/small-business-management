@@ -98,8 +98,11 @@ folder and are gone; the checks they made are described in each commit).
 1. **Go live**, following [going-live.md](going-live.md). Where it stopped: the
    owner had been sent a Firebase sign-in link and had not yet signed in. No
    project exists. Still to decide with the owner: a new project or an
-   existing one, its name and id, and the database region. The owner must
-   upgrade the project to the Blaze plan themselves.
+   existing one, and its name and id. Decided: the **Blaze plan** (the owner
+   considered the free plan and chose Blaze so Luna, file uploads and the server
+   bookkeeping work as built), with a budget alert at about $5, Firestore in
+   `nam5` and the storage bucket in `us-central1`. The owner upgrades the
+   project to Blaze themselves; it needs their payment card.
 2. **First real Luna conversation**, once the key is set: compare answers with
    the screens and the cost with the estimate in Settings.
 3. Then, in the owner's order of preference: Square connector (build step 4),

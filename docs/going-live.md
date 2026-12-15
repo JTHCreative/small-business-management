@@ -9,7 +9,7 @@ done. They take the app to a real Firebase project.
 |---|---|---|
 | A Firebase project | Somewhere real for the data, files and sign-ins to live | Owner creates it, or approves its creation |
 | The Blaze (pay-as-you-go) plan | Cloud Functions and file storage are not available on the free plan | Owner, in the Firebase console: it needs a payment card |
-| A budget alert | So a surprise bill cannot happen quietly | Owner, in Google Cloud Billing |
+| A budget alert, at about $5 | Blaze has no hard spending cap; an alert warns but does not stop charges | Owner, in Google Cloud Billing |
 | Email/password sign-in turned on | How people log in | Console, Authentication |
 | A Firestore database and a storage bucket, with a region | Where data is kept. The region cannot be changed later | Console |
 | A web app registered in the project | Gives the app its connection settings | Can be scripted |
