@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { Ellipsis, Moon, Sun, X } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { useBusiness } from "../business/BusinessProvider";
+import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useTheme } from "../theme/ThemeProvider";
-import { NAV, PRIMARY, SECONDARY } from "./nav";
+import { NAV } from "./nav";
 import { AssistantPanel } from "./AssistantPanel";
 
 export function Shell() {
-  const { business } = useBusiness();
+  const { business, role } = useBusiness();
+  const nav = NAV.filter((n) => !n.minRole || hasRole(role, n.minRole));
+  const PRIMARY = nav.filter((n) => n.primary);
+  const SECONDARY = nav.filter((n) => !n.primary);
   const { resolved, setPref } = useTheme();
   const location = useLocation();
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -24,7 +27,7 @@ export function Shell() {
       <aside className="sidebar" aria-label="Sections">
         <div className="brandmark">{business.name}</div>
         <nav>
-          {NAV.map(({ path, label, icon: Icon }) => (
+          {nav.map(({ path, label, icon: Icon }) => (
             <NavLink key={path} to={path} end={path === "/"} className="navlink">
               <Icon size={18} aria-hidden /> <span>{label}</span>
             </NavLink>
@@ -49,7 +52,7 @@ export function Shell() {
         <Outlet />
       </main>
 
-      <nav className="tabbar" aria-label="Sections">
+      <nav className="tabbar" aria-label="Sections" style={{ gridTemplateColumns: `repeat(${PRIMARY.length + 1}, 1fr)` }}>
         {PRIMARY.map(({ path, label, icon: Icon }) => (
           <NavLink key={path} to={path} end={path === "/"} className="tab">
             <Icon size={20} aria-hidden /> <span>{label}</span>

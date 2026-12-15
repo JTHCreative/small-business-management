@@ -20,6 +20,7 @@ src/theme/      light / dark / match device, saved to the user's profile
 src/shell/      sidebar, phone tab bar, top bar, assistant button and panel
 src/home/       the customizable dashboard
 src/orders/     orders inbox, order detail, new order
+src/money/      totals, sales chart, ledger, entries, categories, CSV export
 src/inventory/  product list, product detail, new product, stock adjustment
 src/data/       every read and write to Firestore; screens never call Firestore directly
 src/ui/         small shared pieces: dialog, form field, filters

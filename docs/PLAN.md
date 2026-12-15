@@ -113,7 +113,7 @@ Platform tokens are held server-side only.
 2. Design system and app shell (navigation, themes, Home grid) (done)
 3. Inventory and Orders (done)
 4. Square connector
-5. Money
+5. Money (done, except profit per product, which needs the cost of each item recorded at the time of sale)
 6. Luna
 7. Etsy connector
 8. Social and Meta connector

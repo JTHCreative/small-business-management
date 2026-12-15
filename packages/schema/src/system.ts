@@ -55,10 +55,12 @@ export const stat = z.object({
   key: z.string(),
   currency: z.string(),
   revenue: z.number().int(),
+  refunds: z.number().int().default(0),
   fees: z.number().int(),
   expenses: z.number().int(),
   orderCount: z.number().int(),
   byChannel: z.record(z.string(), z.object({ revenue: z.number().int(), orderCount: z.number().int() })),
+  expensesByCategory: z.record(z.string(), z.number().int()).default({}),
   updatedAt: timestamp,
 });
 export type Stat = z.infer<typeof stat>;

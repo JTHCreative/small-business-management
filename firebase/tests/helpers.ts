@@ -53,6 +53,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
       await put(`${root}/orders/o1/lines/ln1`, { name: "Pin", quantity: 1, unitPrice: 1200, ...sys });
       await put(`${root}/customers/c1`, { name: "Sam Sample", lifetimeSpend: 1200, orderCount: 1, ...sys });
       await put(`${root}/transactions/t1`, { type: "income", amount: 1200, currency: "USD", date: "2026-12-01", ...sys });
+      await put(`${root}/transactions/income-o1`, { type: "income", amount: 1200, currency: "USD", date: "2026-12-01", orderId: "o1", channel: "market", auto: true, ...sys });
       await put(`${root}/categories/cat1`, { name: "Sales", kind: "income", ...sys });
       await put(`${root}/partners/pa1`, { name: "Local Shelter", type: "charity", ...sys });
       await put(`${root}/partnerships/ps1`, { partnerId: "pa1", title: "December giving", status: "active", ...sys });
@@ -87,4 +88,6 @@ export const OPERATIONAL = [
 ];
 export const RESTRICTED = ["transactions/t1", "categories/cat1", "legalDocs/ld1"];
 export const SERVER_ONLY = ["connections/square", "syncRuns/r1", "stats/daily_2026-12-01", "auditLog/a1"];
+/** Readable by staff and owner only. */
+export const STAFF_READ = ["transactions/t1", "categories/cat1", "legalDocs/ld1", "stats/daily_2026-12-01"];
 export const ROOT_AND_MEMBERS = ["", `members/${OWNER_B}`];

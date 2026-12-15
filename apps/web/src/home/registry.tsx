@@ -20,9 +20,9 @@ export type WidgetDef = WidgetSize & {
  */
 export const WIDGETS: WidgetDef[] = [
   { id: "orders-to-ship", title: "Orders to ship", description: "Paid orders waiting to go out", minRole: "viewer", w: 4, h: 3, minW: 3, minH: 2, Component: OrdersToShip },
-  { id: "cash-snapshot", title: "Cash snapshot", description: "Sales, fees and expenses this month", minRole: "viewer", w: 4, h: 3, minW: 3, minH: 3, Component: CashSnapshot },
+  { id: "cash-snapshot", title: "Cash snapshot", description: "Sales, fees and expenses this month", minRole: "staff", w: 4, h: 3, minW: 3, minH: 3, Component: CashSnapshot },
   { id: "low-stock", title: "Low stock", description: "Items at or below their reorder point", minRole: "viewer", w: 4, h: 3, minW: 3, minH: 2, Component: LowStock },
-  { id: "sales-by-channel", title: "Sales by channel", description: "Where this month's sales came from", minRole: "viewer", w: 8, h: 3, minW: 4, minH: 2, Component: SalesByChannel },
+  { id: "sales-by-channel", title: "Sales by channel", description: "Where this month's sales came from", minRole: "staff", w: 8, h: 3, minW: 4, minH: 2, Component: SalesByChannel },
   { id: "assistant-note", title: "Daily note", description: "A short summary from your assistant", minRole: "viewer", w: 4, h: 3, minW: 3, minH: 2, Component: AssistantNote },
   { id: "upcoming-posts", title: "Upcoming posts", description: "Scheduled social posts", minRole: "viewer", w: 6, h: 3, minW: 3, minH: 2, Component: UpcomingPosts },
   { id: "partner-deadlines", title: "Partner deadlines", description: "Open deliverables, soonest first", minRole: "viewer", w: 6, h: 3, minW: 3, minH: 2, Component: PartnerDeadlines },

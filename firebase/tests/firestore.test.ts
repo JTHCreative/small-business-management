@@ -5,7 +5,7 @@ import {
   Timestamp, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 import {
-  A, B, OPERATIONAL, OWNER_A, OWNER_B, RESTRICTED, SERVER_ONLY, STAFF_A, STRANGER, VIEWER_A,
+  A, B, OPERATIONAL, OWNER_A, OWNER_B, RESTRICTED, SERVER_ONLY, STAFF_A, STAFF_READ, STRANGER, VIEWER_A,
   createEnv, restamp, seedFixtures, stamp,
 } from "./helpers";
 
@@ -99,8 +99,9 @@ describe("3. viewer", () => {
     await assertFails(setDoc(doc(db, inA("stockMovements/x")),
       { variantId: "v1", locationId: "l1", delta: -1, reason: "sale", ...stamp(VIEWER_A) }));
   });
-  it("cannot read transactions, categories or legal docs", async () => {
-    for (const p of RESTRICTED) await assertFails(getDoc(doc(as(VIEWER_A), inA(p))));
+  it("cannot read transactions, categories, legal docs or financial totals", async () => {
+    for (const p of STAFF_READ) await assertFails(getDoc(doc(as(VIEWER_A), inA(p))));
+    await assertFails(getDocs(collection(as(VIEWER_A), inA("stats"))));
     await assertFails(getDocs(collection(as(VIEWER_A), inA("transactions"))));
     await assertFails(getDocs(collection(as(VIEWER_A), inA("legalDocs"))));
   });
@@ -231,9 +232,21 @@ describe("6. server-only collections", () => {
       await assertFails(setDoc(doc(db, `users/${who}/memberships/${B}`), { role: "owner" }));
     });
   }
-  it("members can read connection status and stats", async () => {
+  it("members can read connection status; staff can read financial totals", async () => {
     await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("connections/square"))));
-    await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("stats/daily_2026-12-01"))));
+    await assertSucceeds(getDoc(doc(as(STAFF_A), inA("stats/daily_2026-12-01"))));
+  });
+  it("entries the server derives from orders cannot be forged, edited or deleted", async () => {
+    const tx = { type: "income", amount: 500, currency: "USD", date: "2026-12-02" };
+    await assertFails(setDoc(doc(as(STAFF_A), inA("transactions/x1")), { ...tx, auto: true, ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(OWNER_A), inA("transactions/x2")), { ...tx, channel: "etsy", ...stamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(as(OWNER_A), inA("transactions/income-o1")), { amount: 1, ...restamp(OWNER_A) }));
+    await assertFails(deleteDoc(doc(as(OWNER_A), inA("transactions/income-o1"))));
+    await assertFails(updateDoc(doc(as(OWNER_A), inA("transactions/t1")), { auto: true, ...restamp(OWNER_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("transactions/x3")), { ...tx, amount: -500, ...stamp(STAFF_A) }));
+    // Ordinary entries still work.
+    await assertSucceeds(updateDoc(doc(as(OWNER_A), inA("transactions/t1")), { amount: 1300, ...restamp(OWNER_A) }));
+    await assertSucceeds(deleteDoc(doc(as(OWNER_A), inA("transactions/t1"))));
   });
 });
 

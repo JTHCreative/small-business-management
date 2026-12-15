@@ -158,7 +158,8 @@ async function seedPinShop() {
     { source: "manual", channel: "market", feeRate: 0, feeFixed: 0 },
   ] as const;
   const STATUSES = ["paid", "paid", "shipped", "completed", "completed", "open"] as const;
-  const daily = new Map<string, { revenue: number; fees: number; orderCount: number; byChannel: Record<string, { revenue: number; orderCount: number }> }>();
+  // Every ledger entry written below, so the totals can be computed exactly as the server computes them.
+  const ledger: (S.LedgerEntry & { date: string })[] = [];
 
   for (let i = 1; i <= 36; i++) {
     const src = SOURCES[i % 3];
@@ -185,31 +186,27 @@ async function seedPinShop() {
     const fees = Math.round(total * src.feeRate) + src.feeFixed;
     const customer = customers[Math.floor(r() * customers.length)];
 
+    const status = STATUSES[i % STATUSES.length];
     await put(`${root}/orders/${id}`, S.order, {
-      channel: src.channel, status: STATUSES[i % STATUSES.length], currency: "USD",
+      channel: src.channel, status, currency: "USD",
       subtotal, discount: 0, shipping, tax, fees, total, placedAt,
       customerId: customer.id, customerName: customer.name, ...sync, ...at,
     });
     for (const [n, line] of lines.entries()) await put(`${root}/orders/${id}/lines/${n + 1}`, S.orderLine, line);
 
-    await put(`${root}/transactions/income-${id}`, S.transaction, {
-      type: "income", amount: total, currency: "USD", date, description: `Order ${id}`,
-      categoryId: "sales", orderId: id, ...sync, ...at,
-    });
-    if (fees > 0) {
-      await put(`${root}/transactions/fee-${id}`, S.transaction, {
-        type: "fee", amount: fees, currency: "USD", date, description: `${src.channel} fee`,
-        categoryId: "platform-fees", orderId: id, ...sync, ...at,
-      });
+    // The same rule the server applies: only paid, shipped or completed orders are sales.
+    const derived = S.entriesForOrder(id, { status, total, fees, currency: "USD", channel: src.channel }, date);
+    for (const e of [derived.income, derived.fee]) {
+      if (!e) continue;
+      const entryId = e.type === "income" ? S.incomeEntryId(id) : S.feeEntryId(id);
+      await put(`${root}/transactions/${entryId}`, S.transaction, { ...e, auto: true, ...at });
+      ledger.push(e);
     }
 
-    const c = spend.get(customer.id) ?? { total: 0, count: 0 };
-    spend.set(customer.id, { total: c.total + total, count: c.count + 1 });
-    const d = daily.get(date) ?? { revenue: 0, fees: 0, orderCount: 0, byChannel: {} };
-    d.revenue += total; d.fees += fees; d.orderCount++;
-    const ch = (d.byChannel[src.channel] ??= { revenue: 0, orderCount: 0 });
-    ch.revenue += total; ch.orderCount++;
-    daily.set(date, d);
+    if (derived.income) {
+      const c = spend.get(customer.id) ?? { total: 0, count: 0 };
+      spend.set(customer.id, { total: c.total + total, count: c.count + 1 });
+    }
   }
 
   for (const c of customers) {
@@ -226,30 +223,25 @@ async function seedPinShop() {
     ["2026-12-08", "materials", "Backing cards", 9200],
     ["2026-12-11", "shipping", "Postage top-up", 15000],
   ] as const;
-  const expenseByDay = new Map<string, number>();
   for (const [i, [date, categoryId, description, amount]] of expenses.entries()) {
-    await put(`${root}/transactions/expense-${i + 1}`, S.transaction, {
-      type: "expense", amount, currency: "USD", date, description, categoryId, ...audit,
-    });
-    expenseByDay.set(date, (expenseByDay.get(date) ?? 0) + amount);
+    const e = { type: "expense" as const, amount, currency: "USD", date, description, categoryId };
+    await put(`${root}/transactions/expense-${i + 1}`, S.transaction, { ...e, ...audit });
+    ledger.push(e);
   }
 
-  // Pre-computed aggregates the Home widgets read.
-  const month = { revenue: 0, fees: 0, expenses: 0, orderCount: 0, byChannel: {} as Record<string, { revenue: number; orderCount: number }> };
-  for (let dayNum = 1; dayNum <= 14; dayNum++) {
-    const date = `2026-12-${String(dayNum).padStart(2, "0")}`;
-    const d = daily.get(date) ?? { revenue: 0, fees: 0, orderCount: 0, byChannel: {} };
-    const dayExpenses = expenseByDay.get(date) ?? 0;
-    await put(`${root}/stats/daily_${date}`, S.stat, {
-      period: "daily", key: date, currency: "USD", ...d, expenses: dayExpenses, updatedAt: EPOCH,
+  // Pre-computed totals. With the functions emulator running, the server
+  // recomputes these from the entries above and arrives at the same numbers.
+  const days = [...new Set(ledger.map((e) => e.date))].sort();
+  for (const day of days) {
+    await put(`${root}/stats/${S.dailyStatId(day)}`, S.stat, {
+      period: "daily", key: day, currency: "USD", ...S.summarize(ledger.filter((e) => e.date === day)), updatedAt: EPOCH,
     });
-    month.revenue += d.revenue; month.fees += d.fees; month.expenses += dayExpenses; month.orderCount += d.orderCount;
-    for (const [k, v] of Object.entries(d.byChannel)) {
-      const m = (month.byChannel[k] ??= { revenue: 0, orderCount: 0 });
-      m.revenue += v.revenue; m.orderCount += v.orderCount;
-    }
   }
-  await put(`${root}/stats/month_2026-12`, S.stat, { period: "month", key: "2026-12", currency: "USD", ...month, updatedAt: EPOCH });
+  for (const month of [...new Set(days.map(S.monthOf))]) {
+    await put(`${root}/stats/${S.monthStatId(month)}`, S.stat, {
+      period: "month", key: month, currency: "USD", ...S.summarize(ledger.filter((e) => S.monthOf(e.date) === month)), updatedAt: EPOCH,
+    });
+  }
 
   await put(`${root}/partners/shelter`, S.partner, {
     name: "Example Animal Shelter", type: "charity", contactName: "Robin Rescue",
@@ -337,8 +329,11 @@ async function seedTeaCart() {
     placedAt: ts("2026-12-05T11:00:00-05:00"), ...audit,
   });
   await put(`${root}/orders/manual-001/lines/1`, S.orderLine, { name: "Oolong, 50g tin", quantity: 1, unitPrice: 1800, ...audit });
-  await put(`${root}/transactions/income-manual-001`, S.transaction,
-    { type: "income", amount: 1800, currency: "USD", date: "2026-12-05", orderId: "manual-001", ...audit });
+  const teaSale = S.entriesForOrder("manual-001", { status: "completed", total: 1800, currency: "USD", channel: "market" }, "2026-12-05").income!;
+  await put(`${root}/transactions/${S.incomeEntryId("manual-001")}`, S.transaction, { ...teaSale, auto: true, ...audit });
+  for (const [id, period, key] of [[S.dailyStatId("2026-12-05"), "daily", "2026-12-05"], [S.monthStatId("2026-12"), "month", "2026-12"]] as const) {
+    await put(`${root}/stats/${id}`, S.stat, { period, key, currency: "USD", ...S.summarize([teaSale]), updatedAt: EPOCH });
+  }
   await put(`${root}/partnerships/placeholder`, S.partnership, { partnerId: "none", title: "Farmers market slot", status: "proposed", ...audit });
   await put(`${root}/partnerships/placeholder/deliverables/apply`, S.deliverable,
     { businessId: TEA, title: "Submit application", owedBy: "us", done: false, dueOn: "2027-01-20", ...audit });

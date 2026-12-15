@@ -4,16 +4,19 @@
   "workspaces": [
     "packages/*",
     "firebase",
+    "functions",
     "apps/*"
   ],
   "scripts": {
-    "emulators": "firebase emulators:start",
+    "emulators": "npm run build:functions && firebase emulators:start",
     "seed": "npm run seed -w firebase",
     "dev": "concurrently -n emulators,seed \"npm run emulators\" \"wait-on tcp:127.0.0.1:8080 tcp:127.0.0.1:9099 && npm run seed\"",
     "test": "firebase emulators:exec --only auth,firestore,storage \"npm test -w firebase\"",
-    "typecheck": "tsc -p packages/schema --noEmit && tsc -p firebase --noEmit && tsc -p apps/web --noEmit",
+    "typecheck": "tsc -p packages/schema --noEmit && tsc -p firebase --noEmit && tsc -p functions --noEmit && tsc -p apps/web --noEmit",
     "web": "npm run dev -w @sbm/web",
-    "build": "npm run build -w @sbm/web"
+    "build": "npm run build -w @sbm/web",
+    "build:functions": "npm run build -w @sbm/functions",
+    "test:functions": "npm run build:functions && firebase emulators:exec --only firestore,functions \"npm test -w @sbm/functions\""
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

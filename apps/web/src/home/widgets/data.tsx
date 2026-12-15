@@ -1,5 +1,7 @@
 import { AlertTriangle, CircleAlert } from "lucide-react";
-import { collection, collectionGroup, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { collection, collectionGroup, doc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { kept as keptOf } from "@sbm/schema";
+import { useLiveDoc } from "../../data/useLive";
 import type { Deliverable, LegalDoc, Order, SocialPost, Stat, StockLevel } from "@sbm/schema";
 import { db } from "../../lib/firebase";
 import { useBusiness } from "../../business/BusinessProvider";
@@ -36,10 +38,8 @@ export function OrdersToShip() {
 function useMonthStat() {
   const { businessId } = useBusiness();
   const key = monthKey();
-  const state = useAsync(async () => {
-    const snap = await getDoc(doc(db, "businesses", businessId, "stats", `month_${key}`));
-    return (snap.data() as Stat | undefined) ?? null;
-  }, [businessId, key]);
+  // Live, so a sale recorded a moment ago shows up without a reload.
+  const state = useLiveDoc<Stat>(() => doc(db, "businesses", businessId, "stats", `month_${key}`), [businessId, key]);
   return { state, label: parseDay(`${key}-01`).toLocaleDateString(undefined, { month: "long" }) };
 }
 
@@ -49,7 +49,7 @@ export function CashSnapshot() {
     <WidgetData state={state} isEmpty={(s) => s === null} empty={`No sales recorded for ${label} yet.`}>
       {(s) => {
         const stat = s!;
-        const kept = stat.revenue - stat.fees - stat.expenses;
+        const kept = keptOf({ ...stat, refunds: stat.refunds ?? 0 });
         const fmt = (n: number) => money(n, stat.currency, { whole: true });
         return (
           <>
@@ -59,7 +59,7 @@ export function CashSnapshot() {
               <div className="tile"><dt>Fees</dt><dd className="num">{fmt(stat.fees)}</dd></div>
               <div className="tile"><dt>Expenses</dt><dd className="num">{fmt(stat.expenses)}</dd></div>
             </dl>
-            <p className="widget-foot">Kept = sales minus fees and expenses, month to date.</p>
+            <p className="widget-foot">Kept = sales minus refunds, fees and expenses, month to date.</p>
           </>
         );
       }}

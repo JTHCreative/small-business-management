@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, currency, day, money, synced, timestamp } from "./common";
 
 export const CHANNELS = ["square", "etsy", "website", "market", "wholesale", "other"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const ORDER_STATUSES = ["open", "paid", "shipped", "completed", "cancelled", "refunded"] as const;
 
 /** businesses/{b}/orders/{orderId} */
@@ -65,6 +66,10 @@ export const transaction = z.object({
   description: z.string().optional(),
   categoryId: z.string().optional(),
   orderId: z.string().optional(),
+  /** Sales channel, copied from the order onto entries the server derives from it. */
+  channel: z.string().optional(),
+  /** True on entries the server keeps in step with an order. People cannot create, edit or delete these. */
+  auto: z.boolean().optional(),
   ...synced,
   ...audit,
 });

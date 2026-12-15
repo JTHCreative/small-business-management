@@ -312,3 +312,50 @@ textarea { width: 100%; padding: var(--space-2) var(--space-3); font: inherit; c
   .table-plain th, .table-plain td { padding: var(--space-2) var(--space-3); }
   .page-head .btn-primary { flex: none; }
 }
+
+/* ------------------------------------------------------------------ money */
+.period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.period-nav { display: flex; align-items: center; gap: var(--space-1); }
+.period-nav strong { min-width: 9.5em; text-align: center; font-size: 1.1rem; }
+.icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.tiles-wide { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); width: 100%; }
+.tiles-wide .tile-hero { grid-column: auto; }
+.tiles-wide .tile dd { font-size: 1.25rem; }
+.tiles-wide .tile-hero dd { font-size: 2rem; }
+.tile small { display: block; font-size: 0.82rem; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-4); }
+.split > .card { padding: var(--space-5); display: grid; gap: var(--space-3); align-content: start; }
+.ledger-head { margin-top: var(--space-4); }
+.ledger-head h2 { font-size: 1.3rem; font-weight: 500; }
+.btn-danger { color: var(--status-critical); border-color: var(--status-critical); }
+.table .narrow { width: 1%; white-space: nowrap; }
+.inline-form select { min-height: 40px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
+.inline-form { flex-wrap: wrap; }
+.page > .card > .chart, .page > .card > .bars, .page > .card > div, .page > .card > .tiles { justify-self: stretch; }
+
+.chart { margin: 0; display: grid; gap: var(--space-2); }
+.chart-readout { min-height: 1.6em; }
+.chart-body { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 200px auto; gap: var(--space-2) var(--space-3); }
+.chart-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; color: var(--ink-muted); font-size: 0.78rem; line-height: 1; }
+.chart-axis span:first-child { transform: translateY(-40%); }
+.chart-axis span:last-child { transform: translateY(40%); }
+.chart-plot { position: relative; display: flex; align-items: stretch; }
+.chart-grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.chart-grid span { height: 1px; background: var(--line); }
+.chart-grid span:last-child { background: var(--line-strong); }
+/* The slot is the hover target: full height and wider than the column it holds. */
+.chart-slot { flex: 1; min-width: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border: 0; background: transparent; cursor: default; }
+.chart-slot.on { background: var(--surface-sunken); }
+.chart-col { display: block; width: 100%; max-width: 24px; min-height: 0; background: var(--data-1); border-radius: 4px 4px 0 0; }
+.chart-slot.on .chart-col { filter: brightness(1.2); }
+.chart-labels { grid-column: 2; display: flex; color: var(--ink-muted); font-family: var(--font-data); font-size: 0.78rem; }
+.chart-labels span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: visible; }
+.chart-table summary { cursor: pointer; color: var(--link); font-size: 0.9rem; width: fit-content; }
+.chart-table table { margin-top: var(--space-2); }
+
+@media (max-width: 760px) {
+  .table:not(.table-plain) td[data-label="What"] { grid-column: 1; grid-row: 1; font-size: 1.05rem; }
+  .table:not(.table-plain) td[data-label="Type"], .table:not(.table-plain) td[data-label="Category"] { grid-column: 1; color: var(--ink-muted); font-size: 0.88rem; }
+  .table:not(.table-plain) td[data-label="Action"] { grid-column: 2; grid-row: 2; justify-self: end; }
+  .chart-body { grid-template-rows: 160px auto; }
+}

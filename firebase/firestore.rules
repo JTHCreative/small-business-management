@@ -205,7 +205,9 @@ service cloud.firestore {
         && d.amount is int
         && isCurrency(d.currency)
         && isDay(d.date)
+        && d.amount >= 0
         && optionalString(d, 'description')
+        && d.get('description', '').size() <= 500
         && optionalString(d, 'categoryId')
         && optionalString(d, 'orderId');
     }
@@ -506,11 +508,16 @@ service cloud.firestore {
       // Hidden from viewers. Staff may record transactions; only the owner
       // edits or removes them.
 
+      // Entries marked auto are kept in step with an order by the server; nobody
+      // edits those by hand, and nobody can mark their own entry auto.
       match /transactions/{transactionId} {
         allow read: if isStaff(b);
-        allow create: if isStaff(b) && validCreate() && validTransaction(incoming());
-        allow update: if isOwner(b) && validUpdate() && validTransaction(incoming());
-        allow delete: if isOwner(b);
+        allow create: if isStaff(b) && validCreate() && validTransaction(incoming())
+          && !incoming().keys().hasAny(['auto', 'channel']);
+        allow update: if isOwner(b) && validUpdate() && validTransaction(incoming())
+          && resource.data.get('auto', false) != true
+          && !changedKeys().hasAny(['auto', 'channel']);
+        allow delete: if isOwner(b) && resource.data.get('auto', false) != true;
       }
 
       match /categories/{categoryId} {
@@ -540,8 +547,9 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Financial totals: hidden from viewers, like the transactions they summarise.
       match /stats/{statId} {
-        allow read: if isMember(b);
+        allow read: if isStaff(b);
         allow write: if false;
       }
 

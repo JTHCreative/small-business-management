@@ -17,8 +17,6 @@ export function Placeholder({ title, step, summary, items }: Props) {
 }
 
 export const SECTIONS: (Props & { path: string })[] = [
-  { path: "money", title: "Money", step: 5, summary: "Income, costs and what's left over.",
-    items: ["Income, expenses and platform fees", "Profit per product", "Exports for tax time"] },
   { path: "clients", title: "Clients", step: 9, summary: "The people who buy from you.",
     items: ["Customer list with purchase history", "Notes and tags", "Wholesale contacts"] },
   { path: "partners", title: "Partners", step: 9, summary: "Sponsorships and partnerships, and what each side owes.",

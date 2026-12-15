@@ -26,6 +26,7 @@ npm test
 ```
 
 `npm test` starts its own emulators, runs every rule test and shuts down.
+`npm run test:functions` does the same for the bookkeeping functions.
 
 The project id is `demo-sbm`. The `demo-` prefix tells the Firebase tools this
 is not a real project, so nothing can reach a live one.
@@ -81,12 +82,12 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `…/campaigns/{id}` | `campaign` | members | staff |
 | `…/mediaAssets/{id}` | `mediaAsset` | members | staff |
 | `…/brand/profile` | `brand` | members | staff |
-| `…/transactions/{id}` | `transaction` | staff | staff create; owner edit, delete |
+| `…/transactions/{id}` | `transaction` | staff | staff create; owner edit, delete. Entries marked `auto` are server only |
 | `…/categories/{id}` | `category` | staff | owner |
 | `…/legalDocs/{id}` | `legalDoc` | staff | owner |
 | `…/connections/{provider}` | `connection` | members | server only |
 | `…/syncRuns/{id}` | `syncRun` | members | server only |
-| `…/stats/{id}` | `stat` | members | server only |
+| `…/stats/{id}` | `stat` | staff | server only |
 | `…/auditLog/{id}` | `auditEntry` | owner | server only |
 | `…/assistantThreads/{id}` | `assistantThread` | thread owner | server only |
 | `…/assistantThreads/{id}/messages/{id}` | `assistantMessage` | thread owner | server only |
@@ -138,6 +139,27 @@ needs no extra lookup.
 - **Synced orders** (Square, Etsy) are read-only for status in the app; only
   team notes can be edited. Their status belongs to the platform.
 
+## How the books are kept
+
+Two Cloud Functions in [`functions/src`](../functions/src) do the bookkeeping,
+using rules shared with the app in
+[`packages/schema/src/ledger.ts`](../packages/schema/src/ledger.ts).
+
+1. **When an order changes**, its ledger entries are made to match it. A paid,
+   shipped or completed order has one income entry (`income-{orderId}`) and,
+   if the platform charged a fee, one fee entry (`fee-{orderId}`). An unpaid,
+   cancelled, refunded or deleted order has neither. These entries carry
+   `auto: true`; nobody can create, edit or delete them by hand.
+2. **When a ledger entry changes**, the totals for its day and month
+   (`stats/daily_YYYY-MM-DD`, `stats/month_YYYY-MM`) are recomputed from the
+   entries, inside a transaction.
+
+Amounts are always positive; the entry's type says which way the money moved.
+"Kept" is sales minus refunds, platform fees and expenses. Payouts are the
+business's own money moving between accounts and are not counted.
+
+Both functions are safe to run twice for the same event.
+
 ## Queries and indexes
 
 Composite indexes are in
@@ -158,6 +180,8 @@ Composite indexes are in
 | Partner deadlines | collection group `deliverables` where `businessId ==`, `done ==` order by `dueOn` | `businessId, done, dueOn` (group) |
 | My assistant chats | `assistantThreads` where `ownerUid ==` order by `lastActivityAt desc` | `ownerUid, lastActivityAt desc` |
 | Chat messages | `messages` where `ownerUid ==` order by `createdAt` | `ownerUid, createdAt` |
+| Money ledger | `transactions` where `date >=`, `date <=` order by `date desc` (optionally `type ==`) | automatic, or `type, date desc` |
+| Money totals | `stats` by document id range (`daily_YYYY-MM-*`, `month_YYYY-*`) | automatic |
 | Legal renewals | `legalDocs` order by `expiresOn` | automatic single-field index |
 
 Three query rules follow from the security rules:
@@ -190,10 +214,16 @@ Limits: images 15 MB, documents 25 MB, video 200 MB. Anything else is refused.
   level and writes its `stockMovements` entry in one transaction, but the rules
   do not force that pairing. Once Cloud Functions exist, quantity changes
   should go through a function so it cannot be skipped.
-- **Orders entered by hand do not update `stats` or `transactions`.** Those are
-  server-written, so the Home cash widgets and Money will not reflect a manual
-  sale until the functions that compute them exist (build step 5).
+- **Totals are recomputed, not incremented.** Each change to a ledger entry
+  re-reads that day's and that month's entries. This is simple and cannot
+  drift, but a month with many thousands of entries would make each change
+  slower and cost more reads; revisit if a business gets that large.
+- **An order's sale date is the day it was placed**, in the business's time
+  zone, even if it was paid later.
+- **Refunded orders drop out of sales** entirely; partial refunds are recorded
+  by hand as refund entries.
+- **Profit per product is not computed.** It needs each item's cost recorded
+  at the time of sale, which order lines do not yet carry.
+- **Customer lifetime totals** are not yet maintained by the server.
 - **SKU uniqueness** is checked by the app against the loaded catalogue, not
   enforced by the rules.
-- **Functions emulator** is not configured because there is no functions code
-  yet; add it to `firebase.json` when `functions/` gets a package.

@@ -8,7 +8,8 @@ assistant.
 The first business on the platform is j+k adventures, whose assistant is Luna.
 
 **Status:** data layer and app shell built: sign-in, navigation, light and dark themes, and a customizable Home
-dashboard, plus working Orders and Inventory screens, all on sample data. The remaining sections are placeholders.
+dashboard, plus working Orders, Inventory and Money screens, all on sample data, with server functions that keep
+the books. The remaining sections are placeholders.
 Nothing is deployed; everything runs on local emulators.
 
 ## Where to start
@@ -24,7 +25,7 @@ Nothing is deployed; everything runs on local emulators.
 
 ```
 apps/web/     React + TypeScript app (to be wrapped by Capacitor and Tauri)
-functions/    Cloud Functions: connectors, aggregates, assistant tools
+functions/    Cloud Functions: bookkeeping today; connectors and assistant tools later
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data
 packages/     Shared code; packages/schema defines every document shape
 design/       Design tokens shared by every screen
@@ -38,6 +39,7 @@ npm install
 npm run dev    # emulators + sample data, emulator UI at http://127.0.0.1:4000
 npm run web    # in a second terminal: the app at http://127.0.0.1:5173
 npm test       # security rule tests
+npm run test:functions   # server bookkeeping tests
 npm test -w @sbm/web   # app unit tests
 ```
 
