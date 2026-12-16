@@ -64,6 +64,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 |---|---|---|---|
 | `users/{uid}` | `user` | self | self |
 | `users/{uid}/memberships/{b}` | `membership` | self | server only |
+| `allowedEmails/{email}` | none (`note` only) | own address only | console / Admin SDK only |
 | `businesses/{b}` | `business` | members | owner (`ownerUid` fixed) |
 | `…/members/{uid}` | `member` | members | owner |
 | `…/dashboards/{uid}` | `dashboard` | that user | that user |
@@ -118,6 +119,16 @@ Creating a business: a signed-in user writes the business document with
 `ownerUid` set to themselves and their own `owner` member document, either in
 one batch or one after the other.
 
+**Guest list.** Only a person whose sign-in address is on the guest list, and
+confirmed (`email_verified`), may create a business. The list is
+`allowedEmails/{address in lower case}`, written from the console or the Admin
+SDK. Anyone can get an account (Google sign-in creates one automatically, and
+the public API key allows email sign-up), but with no business and no
+membership they reach nothing. The app's `StartGate` screen shows "invite-only"
+or "confirm your email" instead of the setup form; the rules enforce it.
+Sample data lists `olive.owner@`, `tao.owner@` and `new.owner@example.com`;
+`outsider@example.com` is not listed.
+
 ## Document reads inside rules
 
 Each rule evaluation is allowed a limited number of extra document reads.
@@ -126,6 +137,7 @@ Each rule evaluation is allowed a limited number of extra document reads.
 |---|---|
 | Everything except the rows below | 1 (the caller's member document) |
 | Member create, update, delete | 2 (member document, business document) |
+| Business create | 1 (guest list entry) |
 | Storage requests | 1 (member document, cross-service) |
 | `users/*`, default deny | 0 |
 

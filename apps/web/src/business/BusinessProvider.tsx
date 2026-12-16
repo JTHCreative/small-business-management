@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { collection, doc } from "firebase/firestore";
 import { useLiveDoc, useLiveQuery } from "../data/useLive";
-import { CreateBusiness } from "./CreateBusiness";
+import { StartGate } from "./StartGate";
 import type { Business, Role } from "@sbm/schema";
 import { auth, db } from "../lib/firebase";
 import { useUser } from "../auth/AuthProvider";
@@ -69,7 +69,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
 
   if (memberships.status === "error") return <FullPage title="Couldn't load your account" body="Check your connection and reload the page." signOut />;
   if (memberships.status === "loading") return <FullPage title="Loading…" />;
-  if (!current) return <CreateBusiness />;
+  if (!current) return <StartGate />;
   if (business.status === "error") return <FullPage title="Couldn't load your business" body="Check your connection and reload the page." signOut />;
   if (!value) return <FullPage title="Loading…" />;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

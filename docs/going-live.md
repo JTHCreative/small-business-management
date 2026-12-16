@@ -41,6 +41,10 @@ done. They take the app to a real Firebase project.
 
 ## Why there is no public sign-up
 
+(Since 2026-12-16: Google sign-in is on the sign-in page, and a guest list
+decides who may set up a business. See "Guest list" in
+[data-model.md](data-model.md). The reasoning below still holds.)
+
 Anyone who can create an account can create a business, and each business can
 ask the assistant up to its monthly limit, which is charged to the owner's
 Anthropic account. Until billing and plans exist, accounts are created by hand

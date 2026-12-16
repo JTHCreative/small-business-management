@@ -70,6 +70,22 @@ async function seedPeople() {
   }
 }
 
+// Who may set up a business. Sample owners are listed; "new.owner" is listed
+// but has no business yet, and "outsider" can sign in but is not listed.
+async function seedGuestList() {
+  const extra = [
+    { uid: "user-new-owner", email: "new.owner@example.com", name: "Nia New" },
+    { uid: "user-outsider", email: "outsider@example.com", name: "Otto Outsider" },
+  ];
+  for (const p of extra) {
+    const props = { email: p.email, displayName: p.name, password: PASSWORD, emailVerified: true };
+    try { await auth.updateUser(p.uid, props); } catch { await auth.createUser({ uid: p.uid, ...props }); }
+  }
+  for (const email of [OLIVE.email, TAO.email, "new.owner@example.com"]) {
+    await db.doc(`allowedEmails/${email}`).set({ note: "sample guest" });
+  }
+}
+
 async function seedMembers(b: string, businessName: string, members: [typeof PEOPLE[number], S.Role][]) {
   for (const [p, role] of members) {
     await put(`businesses/${b}/members/${p.uid}`, S.member, { role, displayName: p.name, email: p.email, ...audit });
@@ -339,6 +355,7 @@ async function seedTeaCart() {
 }
 
 await seedPeople();
+await seedGuestList();
 await seedPinShop();
 await seedTeaCart();
 console.log(`Seeded ${written} documents and ${PEOPLE.length} sign-ins into ${PROJECT_ID} (emulator).`);

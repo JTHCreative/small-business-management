@@ -74,6 +74,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
       await put(`users/${owner}`, { preferences: { theme: "system" } });
       await put(`users/${owner}/memberships/${b}`, { role: "owner", businessName: `Business ${b}`, updatedAt: fixed });
     }
+    await put("allowedEmails/listed@example.com", { note: "test guest" });
     await put(`businesses/${A}/members/${STAFF_A}`, { role: "staff", ...sys });
     await put(`businesses/${A}/members/${VIEWER_A}`, { role: "viewer", ...sys });
     await put(`businesses/${A}/dashboards/${STAFF_A}`, { layouts: { lg: [] }, updatedAt: fixed });

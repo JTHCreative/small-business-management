@@ -1,11 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut as fbSignOut, type User } from "firebase/auth";
+import {
+  GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, type User,
+} from "firebase/auth";
 import { auth } from "../lib/firebase";
 
 type AuthState = {
   /** undefined while the saved session is being restored. */
   user: User | null | undefined;
   signIn(email: string, password: string): Promise<void>;
+  /** Opens Google's sign-in window. A Google account the project has not seen gets a new, empty account. */
+  signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
   /** Email a reset link. Resolves whether or not the address has an account, so it cannot be used to find out who does. */
   resetPassword(email: string): Promise<void>;
@@ -19,6 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => ({
     user,
     signIn: async (email, password) => { await signInWithEmailAndPassword(auth, email, password); },
+    signInWithGoogle: async () => {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithPopup(auth, provider);
+    },
     signOut: () => fbSignOut(auth),
     resetPassword: async (email) => {
       try { await sendPasswordResetEmail(auth, email); }

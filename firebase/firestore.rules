@@ -326,6 +326,33 @@ service cloud.firestore {
         && d.get('preferences', {}).get('font', 'modern') in ['modern', 'classic', 'friendly'];
     }
 
+    // ============================================================= guest list
+
+    // Only people on the guest list may set up a business. One document per
+    // address, id = the address in lower case, written from the console or the
+    // Admin SDK only. Anyone can create an account (Google sign-in does so
+    // automatically), but without a business or a membership they reach nothing.
+    function signInEmail() {
+      return request.auth.token.get('email', '').lower();
+    }
+
+    function emailConfirmed() {
+      return request.auth.token.get('email_verified', false) == true;
+    }
+
+    function canStartBusiness() {
+      return isSignedIn()
+        && emailConfirmed()
+        && signInEmail() != ''
+        && exists(/databases/$(database)/documents/allowedEmails/$(signInEmail()));
+    }
+
+    match /allowedEmails/{email} {
+      // A person may ask only about their own address, so the list stays private.
+      allow get: if isSignedIn() && signInEmail() != '' && email == signInEmail();
+      allow list, write: if false;
+    }
+
     // =================================================================== users
 
     match /users/{userId} {
@@ -351,7 +378,7 @@ service cloud.firestore {
     match /businesses/{b} {
       // The creator can read the root before their member document exists.
       allow read: if isMember(b) || (isSignedIn() && resource.data.ownerUid == uid());
-      allow create: if isSignedIn()
+      allow create: if canStartBusiness()
         && incoming().ownerUid == uid()
         && validBusiness(incoming())
         && stampedCreate();

@@ -11,6 +11,10 @@ import {
 
 let env: RulesTestEnvironment;
 const as = (uid: string) => env.authenticatedContext(uid).firestore();
+/** Signed in with an email address, confirmed unless said otherwise. */
+const withEmail = (uid: string, email: string, verified = true) =>
+  env.authenticatedContext(uid, { email, email_verified: verified }).firestore();
+const LISTED = "listed@example.com";
 const anon = () => env.unauthenticatedContext().firestore();
 const inA = (p: string) => (p ? `businesses/${A}/${p}` : `businesses/${A}`);
 const inB = (p: string) => (p ? `businesses/${B}/${p}` : `businesses/${B}`);
@@ -200,8 +204,8 @@ describe("5. owner and membership", () => {
     await assertFails(deleteDoc(doc(as(STAFF_A), inA(`members/${OWNER_A}`))));
     await assertFails(updateDoc(doc(as(STAFF_A), inA(`members/${OWNER_A}`)), { role: "viewer", ...restamp(STAFF_A) }));
   });
-  it("a new user can create a business and become its first owner", async () => {
-    const db = as(STRANGER);
+  it("a new user on the guest list can create a business and become its first owner", async () => {
+    const db = withEmail(STRANGER, LISTED);
     const batch = writeBatch(db);
     batch.set(doc(db, "businesses/fresh"),
       { name: "Fresh", currency: "USD", timezone: "UTC", ownerUid: STRANGER, ...stamp(STRANGER) });
@@ -219,6 +223,40 @@ describe("5. owner and membership", () => {
   it("nobody can create a business owned by someone else", async () => {
     await assertFails(setDoc(doc(as(STRANGER), "businesses/fake"),
       { name: "Fake", currency: "USD", timezone: "UTC", ownerUid: OWNER_A, ...stamp(STRANGER) }));
+  });
+});
+
+describe("5b. guest list", () => {
+  const fresh = (uid: string) => ({ name: "Fresh", currency: "USD", timezone: "UTC", ownerUid: uid, ...stamp(uid) });
+  const startBusiness = (db: ReturnType<typeof as>, uid: string) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "businesses/fresh"), fresh(uid));
+    batch.set(doc(db, `businesses/fresh/members/${uid}`), { role: "owner", ...stamp(uid) });
+    return batch.commit();
+  };
+
+  it("an address not on the list cannot create a business", async () => {
+    await assertFails(startBusiness(withEmail(STRANGER, "someone.else@example.com"), STRANGER));
+  });
+  it("an account with no email address cannot create a business", async () => {
+    await assertFails(startBusiness(as(STRANGER), STRANGER));
+  });
+  it("a listed address that is not confirmed cannot create a business", async () => {
+    await assertFails(startBusiness(withEmail(STRANGER, LISTED, false), STRANGER));
+  });
+  it("the check ignores capital letters in the address", async () => {
+    await assertSucceeds(startBusiness(withEmail(STRANGER, "Listed@Example.com"), STRANGER));
+  });
+  it("a person can look up their own address, and only their own", async () => {
+    await assertSucceeds(getDoc(doc(withEmail(STRANGER, LISTED), `allowedEmails/${LISTED}`)));
+    await assertSucceeds(getDoc(doc(withEmail(STRANGER, "someone.else@example.com"), "allowedEmails/someone.else@example.com")));
+    await assertFails(getDoc(doc(withEmail(STRANGER, "someone.else@example.com"), `allowedEmails/${LISTED}`)));
+    await assertFails(getDoc(doc(anon(), `allowedEmails/${LISTED}`)));
+  });
+  it("nobody can read the whole list or add themselves to it", async () => {
+    await assertFails(getDocs(collection(withEmail(OWNER_A, LISTED), "allowedEmails")));
+    await assertFails(setDoc(doc(withEmail(STRANGER, "someone.else@example.com"), "allowedEmails/someone.else@example.com"), { note: "me" }));
+    await assertFails(deleteDoc(doc(withEmail(OWNER_A, LISTED), `allowedEmails/${LISTED}`)));
   });
 });
 
