@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-sbm"
+    "default": "demo-sbm",
+    "live": "small-business-manager-e879e"
   }
 }
