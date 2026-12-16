@@ -1,5 +1,9 @@
 # Going live
 
+Status: done on 2026-12-16 for `small-business-manager-e879e`. See the
+ledger and lessons in [handoff.md](handoff.md) for what differed from the plan
+below (secret set in the browser, a Storage permission, a dependency fix).
+
 Everything in this repository runs on local emulators until these steps are
 done. They take the app to a real Firebase project.
 
@@ -25,7 +29,8 @@ done. They take the app to a real Firebase project.
 4. Register a web app and put its settings in `apps/web/.env.production`
    (see `apps/web/.env.example`). These values identify the project; they are
    not secrets.
-5. Set the assistant's key: `firebase functions:secrets:set ANTHROPIC_API_KEY --project live`.
+5. Set the assistant's key: `firebase functions:secrets:set ANTHROPIC_API_KEY --project live`,
+   or create the secret by hand in Google Cloud Secret Manager.
 6. Deploy, rules and indexes first:
    `firebase deploy --only firestore,storage --project live`, then
    `--only functions`, then `--only hosting`.
