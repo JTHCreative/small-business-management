@@ -75,6 +75,10 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 - **Cloud Build installs `functions/package.json` from npm.** List only real npm
   packages there; in-repo packages (`@sbm/schema`) are bundled by esbuild and
   must not be listed. Rehearse by installing the package in an empty folder.
+- **Google sign-in cannot be tried from a session**: the popup needs
+  `apis.google.com`, which the network allowlist blocks. Everything after the
+  popup is tested with emulator-made Google accounts (`accounts:signInWithIdp`
+  with an unsigned token).
 - **The owner sets secrets in Secret Manager in the browser**
   (console.cloud.google.com/security/secret-manager), since they cannot type
   into the session's terminal. Check a secret exists by listing versions;
@@ -95,8 +99,9 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Clients, Partners, Social, Brand & Media, Legal | Done, on main | `d001221` |
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
+| Google sign-in and guest list (rules and app deployed live) | Done, on branch `claude/pensive-cerf-2hvcz4` | `ed7c06b` |
 
-Tests at last run (2026-12-16): 44 app unit, 55 security rule, 36 server
+Tests at last run (2026-12-16): 47 app unit, 61 security rule, 36 server
 function, all passing, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
 folder and are gone; the checks they made are described in each commit).
@@ -122,9 +127,17 @@ folder and are gone; the checks they made are described in each commit).
 | Key renewal | New key at Anthropic, add it as a new version of the same secret, then redeploy functions (`--only functions --project live`) |
 | Code-copy cleanup | Artifact Registry `gcf-artifacts`, us-central1: images older than 1 day deleted |
 | Extra IAM grant | Storage service agent: `roles/firebaserules.firestoreServiceAgent` |
+| Live guest list | `allowedEmails/`: the owner's main address only. Add or remove entries in the Firestore console (id = address in lower case, field `note`) |
+| Owner's live account | Created in the console as email/password; address not yet confirmed on 2026-12-16 (confirm via the app's link, or sign in with Google using the same address) |
 
 ## Next steps
 
+0. **Finish Google sign-in and the second login.** The owner switches Google
+   on (Firebase console, Authentication, Sign-in method). The owner's second
+   address must join their business, not start one: after it has signed in
+   once, add `businesses/{b}/members/{uid}` with role `owner` (Admin SDK or
+   console; the `onMemberWritten` function writes the mirror). Do not put the
+   second address on the guest list. Team invitations would replace this.
 1. **First checks on the live app**, done by the owner in a browser (a
    session cannot open `web.app`): sign in, set up the business, add a product,
    record a sale and see it reach Money, upload a file in Brand & Media.
@@ -132,7 +145,8 @@ folder and are gone; the checks they made are described in each commit).
    functions had run on real data yet, and no upload had been tried.
 2. **First real Luna conversation**: compare answers with the screens and the
    cost with the estimate in Settings and the Anthropic Console.
-3. (Merged into main on 2026-12-16.)
+3. Go-live merged into main on 2026-12-16. The Google sign-in work is on the
+   session branch until the owner says to merge.
 4. Housekeeping: the owner should set a budget alert in Google Cloud Billing
    and a monthly spend limit at Anthropic if not done; upgrade
    `firebase-functions` from 6.x (breaking changes, plan it separately);
