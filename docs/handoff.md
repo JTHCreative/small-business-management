@@ -99,7 +99,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Clients, Partners, Social, Brand & Media, Legal | Done, on main | `d001221` |
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
-| Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on branch `claude/pensive-cerf-2hvcz4` | `ed7c06b` |
+| Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
 
 Tests at last run (2026-12-16): 47 app unit, 61 security rule, 36 server
 function, all passing, plus
@@ -142,8 +142,7 @@ folder and are gone; the checks they made are described in each commit).
    file upload, Luna.
 2. **First real Luna conversation**: compare answers with the screens and the
    cost with the estimate in Settings and the Anthropic Console.
-3. Go-live merged into main on 2026-12-16. The Google sign-in work is on the
-   session branch until the owner says to merge.
+3. Go-live and the Google sign-in work were merged into main on 2026-12-16.
 4. Housekeeping: the owner should set a budget alert in Google Cloud Billing
    and a monthly spend limit at Anthropic if not done; upgrade
    `firebase-functions` from 6.x (breaking changes, plan it separately);
