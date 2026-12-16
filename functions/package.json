@@ -17,7 +17,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@sbm/schema": "*",
     "esbuild": "^0.25.0",
     "vitest": "^3.0.0"
   }
