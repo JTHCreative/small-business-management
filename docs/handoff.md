@@ -99,7 +99,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Clients, Partners, Social, Brand & Media, Legal | Done, on main | `d001221` |
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
-| Google sign-in and guest list (rules and app deployed live) | Done, on branch `claude/pensive-cerf-2hvcz4` | `ed7c06b` |
+| Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on branch `claude/pensive-cerf-2hvcz4` | `ed7c06b` |
 
 Tests at last run (2026-12-16): 47 app unit, 61 security rule, 36 server
 function, all passing, plus
@@ -128,21 +128,18 @@ folder and are gone; the checks they made are described in each commit).
 | Code-copy cleanup | Artifact Registry `gcf-artifacts`, us-central1: images older than 1 day deleted |
 | Extra IAM grant | Storage service agent: `roles/firebaserules.firestoreServiceAgent` |
 | Live guest list | `allowedEmails/`: the owner's main address only. Add or remove entries in the Firestore console (id = address in lower case, field `note`) |
-| Owner's live account | Created in the console as email/password; address not yet confirmed on 2026-12-16 (confirm via the app's link, or sign in with Google using the same address) |
+| Live business | `j-k-adventures-uurdfe` "J+K Adventures", created 2026-12-16 |
+| Live owners | Primary: the owner's main Gmail (uid `hMGvlm…`). Second owner: `ourjkadventures@gmail.com` (uid `k9f56V…`), member record written by Admin API with `createdBy: system:admin` |
+| Sign-in methods | Both accounts sign in with Google. The main account's password sign-in was replaced by Google when it first used Google (unconfirmed password accounts are taken over); "Forgot your password?" restores a password |
 
 ## Next steps
 
-0. **Finish Google sign-in and the second login.** The owner switches Google
-   on (Firebase console, Authentication, Sign-in method). The owner's second
-   address must join their business, not start one: after it has signed in
-   once, add `businesses/{b}/members/{uid}` with role `owner` (Admin SDK or
-   console; the `onMemberWritten` function writes the mirror). Do not put the
-   second address on the guest list. Team invitations would replace this.
 1. **First checks on the live app**, done by the owner in a browser (a
    session cannot open `web.app`): sign in, set up the business, add a product,
    record a sale and see it reach Money, upload a file in Brand & Media.
-   One account existed in Authentication at deploy time. None of the live
-   functions had run on real data yet, and no upload had been tried.
+   Done so far: sign-in with Google, business set up, and `onMemberWritten`
+   ran live (mirror written in seconds). Not yet: a sale reaching Money, a
+   file upload, Luna.
 2. **First real Luna conversation**: compare answers with the screens and the
    cost with the estimate in Settings and the Anthropic Console.
 3. Go-live merged into main on 2026-12-16. The Google sign-in work is on the
