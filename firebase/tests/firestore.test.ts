@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import {
-  addDoc, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc,
+  addDoc, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc,
   Timestamp, updateDoc, where, writeBatch,
 } from "firebase/firestore";
 import {
@@ -274,6 +274,21 @@ describe("5c. changing orders by hand", () => {
   });
   it("hand changes cannot touch what marks an order as synced", async () => {
     await assertFails(updateDoc(doc(as(STAFF_A), sq()), { source: "manual", statusSetByHand: true, ...restamp(STAFF_A) }));
+  });
+});
+
+describe("5d. merging duplicate orders", () => {
+  it("staff can merge, undo and dismiss; viewers cannot", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { mergedInto: "square_sq1", mergeKind: "hand", ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/square_sq1")), { mergedFrom: ["o1"], ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { mergedInto: deleteField(), mergeKind: deleteField(), notDuplicateOf: ["square_sq1"], ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("orders/o1")), { mergedInto: "square_sq1", ...restamp(VIEWER_A) }));
+  });
+  it("merge fields must be the right kind", async () => {
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { mergedInto: 5, ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { mergeKind: "magic", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { mergedFrom: "o2", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { inPerson: "yes", ...restamp(STAFF_A) }));
   });
 });
 

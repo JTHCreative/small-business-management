@@ -29,6 +29,17 @@ export const order = z.object({
   clientSetByHand: z.boolean().optional(),
   /** Asks the next sync to read this order from its platform again (set by "Follow Square again"). */
   refetch: z.boolean().optional(),
+  /** This order is a copy of another (the same sale recorded twice); it does not count as a sale, its fee does. */
+  mergedInto: z.string().optional(),
+  mergeKind: z.enum(["auto", "hand"]).optional(),
+  /** Copies merged into this order. */
+  mergedFrom: z.array(z.string()).optional(),
+  /** A likely copy of another order, waiting for a person to merge or dismiss. */
+  possibleDuplicateOf: z.string().optional(),
+  /** Orders a person said are not the same sale: never merged or suggested again. */
+  notDuplicateOf: z.array(z.string()).optional(),
+  /** Etsy: matches the shop's "sold in person" rule (an Etsy copy of a Square sale). */
+  inPerson: z.boolean().optional(),
   ...synced,
   ...audit,
 });

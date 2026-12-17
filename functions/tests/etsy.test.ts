@@ -5,7 +5,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { open } from "../src/square/crypto";
 import { ConnectError } from "../src/square/connect";
 import { cents, isInPerson, mapReceipt, previewRow, receiptStatus, type EtsyReceipt } from "../src/etsy/map";
@@ -40,7 +40,7 @@ function freshWorld(): World {
         created_timestamp: ts("2026-12-12T20:00:00Z"), updated_timestamp: ts("2026-12-12T21:00:00Z"), grandtotal: usd(1200),
         transactions: [{ transaction_id: 9004, title: "Moon pin", quantity: 1, price: usd(1200) }] },
     ],
-    fees: { 1001: 150, 1003: 220 },
+    fees: { 1001: 150, 1002: 20, 1003: 220 },
     tokenForms: [], calls: [], refuseRefresh: false,
   };
 }
@@ -211,8 +211,9 @@ describe("syncing Etsy", () => {
     await connect();
     await startImporting();
     const out = await runEtsySync(db, B, cfg, "test", NOW);
-    expect(out).toMatchObject({ status: "succeeded", counts: { seen: 4, orders: 3, skippedInPerson: 1, customers: 3 } });
-    expect(await get(`${root()}/orders/etsy_1002`)).toBeUndefined();
+    expect(out).toMatchObject({ status: "succeeded", counts: { seen: 4, orders: 4, inPerson: 1, customers: 3 } });
+    // Etsy's copy of an in-person sale is imported and marked (merging is covered below).
+    expect(await get(`${root()}/orders/etsy_1002`)).toMatchObject({ inPerson: true, total: 1500 });
     expect(await get(`${root()}/orders/etsy_1001`)).toMatchObject({ status: "paid", total: 2650, fees: 150, shipping: 250, customerName: "Avery Buyer", customerId: "etsy_buyer_501" });
     expect(await get(`${root()}/orders/etsy_1001/lines/etsy_9001`)).toMatchObject({ name: "Moon pin – Finish: Gold", quantity: 2, unitPrice: 1200, variantId: "v-moon" });
     expect(await get(`${root()}/orders/etsy_1003`)).toMatchObject({ status: "completed", total: 3000, fees: 220 });
@@ -227,8 +228,39 @@ describe("syncing Etsy", () => {
 
     // Again: nothing new, nothing doubled.
     await runEtsySync(db, B, cfg, "test", NOW);
-    expect((await db.collection(`${root()}/orders`).get()).size).toBe(3);
+    expect((await db.collection(`${root()}/orders`).get()).size).toBe(4);
     expect((await db.collection(`${root()}/orders/etsy_1001/lines`).get()).size).toBe(1);
+  });
+
+  it("merges Etsy's copy of an in-person Square sale; suggests weaker look-alikes; remembers 'not the same'", async () => {
+    // The Square sale Etsy copied (1002: $15.00 at 18:00), and an unrelated Square sale with 1001's amount, 4 hours later.
+    const sq = (id: string, total: number, iso: string) => db.doc(`${root()}/orders/${id}`).set({
+      channel: "square", status: "completed", currency: "USD", total, fees: 0, placedAt: Timestamp.fromDate(new Date(iso)), source: "square", externalId: id, ...audit });
+    await sq("square_SQ9", 1500, "2026-12-11T18:03:00Z");
+    await sq("square_SQ10", 2650, "2026-12-10T22:00:00Z");
+    await connect();
+    await startImporting();
+    const out = await runEtsySync(db, B, cfg, "test", NOW);
+    expect(out.counts).toMatchObject({ autoMerged: 1, suggested: 1 });
+
+    expect(await get(`${root()}/orders/etsy_1002`)).toMatchObject({ mergedInto: "square_SQ9", mergeKind: "auto" });
+    expect(await get(`${root()}/orders/square_SQ9`)).toMatchObject({ mergedFrom: ["etsy_1002"] });
+    // The copy is not a second sale; the fee Etsy charged on it still counts.
+    await settle(() => get(`${root()}/transactions/income-square_SQ9`), Boolean, "income for the Square sale");
+    expect(await settle(() => get(`${root()}/transactions/fee-etsy_1002`), Boolean, "Etsy's fee on the copy")).toMatchObject({ amount: 20 });
+    // The copy is saved a moment before it is merged, so its income can appear briefly; it must then be gone.
+    await settle(() => get(`${root()}/transactions/income-etsy_1002`), (v) => v === undefined, "no income for the merged copy");
+
+    // Same amount, 4 hours apart, different items: only suggested, on the lower-ranked copy.
+    expect(await get(`${root()}/orders/etsy_1001`)).toMatchObject({ possibleDuplicateOf: "square_SQ10" });
+    expect((await get(`${root()}/orders/etsy_1001`))?.mergedInto).toBeUndefined();
+
+    // "Not the same": never suggested again, even when Etsy changes the order.
+    await db.doc(`${root()}/orders/etsy_1001`).update({ possibleDuplicateOf: FieldValue.delete(), notDuplicateOf: ["square_SQ10"] });
+    world.receipts[0].updated_timestamp = ts("2026-12-14T10:00:00Z");
+    const again = await runEtsySync(db, B, cfg, "test", NOW);
+    expect(again.counts).toMatchObject({ autoMerged: 0, suggested: 0 });
+    expect((await get(`${root()}/orders/etsy_1001`))?.possibleDuplicateOf).toBeUndefined();
   });
 
   it("keeps orders up to date, keeps hand changes, and re-reads an order handed back", async () => {

@@ -9,6 +9,7 @@
  */
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert, type SyncOutcome } from "../connectors/common";
+import { detectDuplicates } from "../connectors/duplicates";
 import { open, seal } from "../square/crypto";
 import { etsyClient, etsyToken, EtsyError, type EtsyApp, type EtsyClient, type EtsyToken, type Fetch } from "./api";
 import { isInPerson, mapBuyer, mapReceipt, previewRow, updatedAt, type EtsyPayment, type EtsyReceipt, type InPersonRule } from "./map";
@@ -105,7 +106,7 @@ async function fetchPayments(et: EtsyClient, shopId: string, receipts: EtsyRecei
 
 // ------------------------------------------------------------------ one run
 
-export type EtsyCounts = { seen: number; orders: number; skippedInPerson: number; customers: number; previewed: number };
+export type EtsyCounts = { seen: number; orders: number; inPerson: number; customers: number; previewed: number; autoMerged: number; suggested: number };
 
 async function syncOnce(db: Firestore, businessId: string, et: EtsyClient, stored: StoredToken, settings: EtsySettings, now: Date) {
   const root = `businesses/${businessId}`;
@@ -118,7 +119,7 @@ async function syncOnce(db: Firestore, businessId: string, et: EtsyClient, store
     const keys = [...new Set(recent.flatMap((r) => Object.keys(r)))].sort();
     const paymentMethods = Object.fromEntries([...new Set(recent.map((r) => r.payment_method ?? ""))].map((m) => [m || "(none)", recent.filter((r) => (r.payment_method ?? "") === m).length]));
     return {
-      counts: { seen: recent.length, orders: 0, skippedInPerson: 0, customers: 0, previewed: recent.length },
+      counts: { seen: recent.length, orders: 0, inPerson: 0, customers: 0, previewed: recent.length, autoMerged: 0, suggested: 0 },
       record: { mode: "preview", preview: recent.map(previewRow), previewKeys: keys, paymentMethods },
     };
   }
@@ -132,8 +133,9 @@ async function syncOnce(db: Firestore, businessId: string, et: EtsyClient, store
   const again = (await Promise.all(handedBack.ids.filter((id) => !have.has(id)).map((id) => fetchReceipt(et, stored.shopId, id)))).filter((r): r is EtsyReceipt => r !== null);
   const all = [...changed, ...again];
 
-  const inPerson = all.filter((r) => isInPerson(r, settings.inPersonRule));
-  const receipts = all.filter((r) => !isInPerson(r, settings.inPersonRule));
+  // Etsy's copies of in-person Square sales are imported, marked, and merged into their Square twin below.
+  const inPersonIds = new Set(all.filter((r) => isInPerson(r, settings.inPersonRule)).map((r) => r.receipt_id));
+  const receipts = all;
   const payments = await fetchPayments(et, stored.shopId, receipts);
 
   // Link items to products the app already has, by SKU.
@@ -142,7 +144,11 @@ async function syncOnce(db: Firestore, businessId: string, et: EtsyClient, store
 
   const buyers = new Map(receipts.map(mapBuyer).filter((b): b is NonNullable<typeof b> => b !== null).map((b) => [b.id, b]));
   await upsert(db, `${root}/customers`, [...buyers.values()], at, ETSY_ACTOR);
-  const mapped = receipts.map((r) => mapReceipt(r, currency, payments.get(r.receipt_id) ?? [], variantBySku));
+  const mapped = receipts.map((r) => {
+    const m = mapReceipt(r, currency, payments.get(r.receipt_id) ?? [], variantBySku);
+    if (inPersonIds.has(r.receipt_id)) m.data.inPerson = true;
+    return m;
+  });
   await upsert(db, `${root}/orders`, mapped.map(({ id, data }) => ({ id, data })), at, ETSY_ACTOR, handSetOrderFields);
   await handedBack.clear();
   for (const o of mapped) {
@@ -150,10 +156,12 @@ async function syncOnce(db: Firestore, businessId: string, et: EtsyClient, store
     await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)), "etsy");
   }
 
+  const dupes = await detectDuplicates(db, businessId, mapped.map((o) => o.id), ETSY_ACTOR);
+
   const newest = Math.max(0, ...changed.map(updatedAt));
   if (newest && (!stored.cursor || newest > stored.cursor)) await db.doc(etsyTokenPath(businessId)).update({ cursor: newest });
   return {
-    counts: { seen: all.length, orders: mapped.length, skippedInPerson: inPerson.length, customers: buyers.size, previewed: 0 },
+    counts: { seen: all.length, orders: mapped.length, inPerson: inPersonIds.size, customers: buyers.size, previewed: 0, ...dupes },
     record: { mode: "import" },
   };
 }

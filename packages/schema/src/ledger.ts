@@ -99,7 +99,7 @@ export function addTotals(list: Iterable<Partial<Totals>>): Totals {
 export const kept = (t: Pick<Totals, "revenue" | "refunds" | "fees" | "expenses">) =>
   t.revenue - (t.refunds ?? 0) - t.fees - t.expenses;
 
-export type OrderForLedger = { status: OrderStatus; total: number; fees?: number; currency: string; channel: string; deletedAt?: unknown };
+export type OrderForLedger = { status: OrderStatus; total: number; fees?: number; currency: string; channel: string; deletedAt?: unknown; mergedInto?: string };
 export type DerivedEntry = { type: "income" | "fee"; amount: number; currency: string; date: string; categoryId: string; orderId: string; channel: string; description: string };
 
 /**
@@ -110,7 +110,8 @@ export function entriesForOrder(orderId: string, order: OrderForLedger, day: str
   if (order.deletedAt || !isSale(order.status)) return { income: null, fee: null };
   const base = { currency: order.currency, date: day, orderId, channel: order.channel };
   return {
-    income: { ...base, type: "income", amount: order.total, categoryId: "sales", description: `Order ${orderId}` },
+    // A merged copy of a sale recorded elsewhere is not a second sale, but its own fee was still charged.
+    income: order.mergedInto ? null : { ...base, type: "income", amount: order.total, categoryId: "sales", description: `Order ${orderId}` },
     fee: order.fees && order.fees > 0
       ? { ...base, type: "fee", amount: order.fees, categoryId: "platform-fees", description: `${order.channel} fee` }
       : null,

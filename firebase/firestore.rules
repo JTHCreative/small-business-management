@@ -184,7 +184,13 @@ service cloud.firestore {
         && d.get('notes', '').size() <= 5000
         && d.get('statusSetByHand', false) is bool
         && d.get('clientSetByHand', false) is bool
-        && d.get('refetch', false) is bool;
+        && d.get('refetch', false) is bool
+        && optionalString(d, 'mergedInto')
+        && d.get('mergeKind', 'hand') in ['auto', 'hand']
+        && d.get('mergedFrom', []) is list
+        && optionalString(d, 'possibleDuplicateOf')
+        && d.get('notDuplicateOf', []) is list
+        && d.get('inPerson', false) is bool;
     }
 
     function validOrderLine(d) {

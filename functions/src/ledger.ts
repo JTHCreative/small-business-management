@@ -104,7 +104,7 @@ export async function syncCustomerTotals(db: Firestore, businessId: string, cust
       tx.get(db.collection(`businesses/${businessId}/orders`).where("customerId", "==", customerId)),
     ]);
     if (!customer.exists) return;
-    const sales = orders.docs.filter((o) => !o.get("deletedAt") && isSale(o.get("status")));
+    const sales = orders.docs.filter((o) => !o.get("deletedAt") && !o.get("mergedInto") && isSale(o.get("status")));
     const lifetimeSpend = sales.reduce((n, o) => n + ((o.get("total") as number) ?? 0), 0);
     if (customer.get("lifetimeSpend") === lifetimeSpend && customer.get("orderCount") === sales.length) return;
     tx.update(ref, { lifetimeSpend, orderCount: sales.length });

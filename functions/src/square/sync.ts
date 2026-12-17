@@ -7,6 +7,7 @@
  * after the sale). Orders feed Money through the existing ledger functions.
  */
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
+import { detectDuplicates } from "../connectors/duplicates";
 import { handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert as save, type Item, type SyncOutcome as Outcome } from "../connectors/common";
 import { allPages, obtainToken, squareClient, SquareError, type Fetch, type SquareClient, type SquareEnv } from "./api";
 import { open, seal } from "./crypto";
@@ -159,7 +160,7 @@ async function fetchCustomers(sq: SquareClient, ids: string[]): Promise<Map<stri
 
 // ------------------------------------------------------------------ one run
 
-export type SyncCounts = { locations: number; products: number; variants: number; archived: number; stock: number; orders: number; customers: number };
+export type SyncCounts = { locations: number; products: number; variants: number; archived: number; stock: number; orders: number; customers: number; autoMerged: number; suggested: number };
 
 async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, stored: StoredToken, now: Date): Promise<SyncCounts> {
   const root = `businesses/${businessId}`;
@@ -212,6 +213,8 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
     await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)), "square");
   }
 
+  const dupes = await detectDuplicates(db, businessId, mapped.map((o) => o.id), SQUARE_ACTOR);
+
   const newest = changed.map((o) => o.updated_at).filter((s): s is string => Boolean(s)).sort().pop();
   if (newest && (!stored.ordersCursor || newest > stored.ordersCursor)) {
     await db.doc(tokenPath(businessId)).update({ ordersCursor: newest });
@@ -219,6 +222,7 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
   return {
     locations: locations.length, products: catalog.products.length, variants: catalog.variants.length, archived: gone.length,
     stock: counts.length, orders: mapped.length, customers: new Set([...customers.values()].map((c) => c.id)).size, // Square may return one merged profile for several old ids
+    ...dupes,
   };
 }
 
