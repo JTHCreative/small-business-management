@@ -13,6 +13,8 @@ export const connection = z
     scopes: z.array(z.string()).optional(),
     lastSyncAt: timestamp.optional(),
     lastError: z.string().optional(),
+    /** Etsy: "preview" while looking before importing, "import" once importing is on. */
+    mode: z.enum(["preview", "import"]).optional(),
     updatedAt: timestamp,
   })
   .strict();
@@ -26,6 +28,8 @@ export const syncRun = z.object({
   status: z.enum(["running", "succeeded", "failed"]),
   counts: z.record(z.string(), z.number().int()).optional(),
   errors: z.array(z.string()).optional(),
+  reason: z.string().optional(),
+  mode: z.enum(["preview", "import"]).optional(),
 });
 export type SyncRun = z.infer<typeof syncRun>;
 

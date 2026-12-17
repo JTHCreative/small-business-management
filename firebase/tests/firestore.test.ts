@@ -426,7 +426,7 @@ describe("default deny", () => {
     await assertFails(getDocs(collection(as(OWNER_A), "users")));
   });
   it("connector internals are closed even to owners", async () => {
-    for (const path of ["oauthStates/s1", "syncRequests/r1", "squareMerchants/M1", inA("tokens/square")]) {
+    for (const path of ["oauthStates/s1", "syncRequests/r1", "squareMerchants/M1", inA("tokens/square"), "etsyShops/777", inA("tokens/etsy"), inA("connectorSettings/etsy")]) {
       await assertFails(getDoc(doc(as(OWNER_A), path)));
       await assertFails(setDoc(doc(as(OWNER_A), path), { businessId: A }));
     }

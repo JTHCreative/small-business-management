@@ -12,6 +12,8 @@ import { claudeModel, type Model } from "./luna/run";
 import { affectedCustomers, affectedDays, recompute, syncCustomerTotals, syncOrderEntries } from "./ledger";
 import { configured, ConnectError, disconnect, finishConnect, handleWebhook, requestNightly, requestSync, startConnect } from "./square/connect";
 import { runSquareSync, type SquareConfig } from "./square/sync";
+import { disconnectEtsy, etsyConfigured, finishEtsyConnect, handleEtsyWebhook, requestEtsyChecks, requestEtsySync, startEtsyConnect } from "./etsy/connect";
+import { runEtsySync, type EtsyConfig } from "./etsy/sync";
 
 initializeApp();
 const db = getFirestore();
@@ -134,14 +136,70 @@ export const squareSyncNow = onCall((request) =>
 export const squareDisconnect = onCall({ secrets: SQUARE_SECRETS }, (request) =>
   asCallable(() => disconnect(db, squareConfig(), businessIdOf(request.data), request.auth?.uid)));
 
-/** Every sync, whatever asked for it, runs here: one code path. */
-export const onSyncRequested = onDocumentCreated({ document: "syncRequests/{requestId}", secrets: SQUARE_SECRETS, timeoutSeconds: 540, memory: "512MiB" }, async (event) => {
+// ======================================================================= Etsy
+//
+// All three Etsy values are secrets, as the owner asked (the keystring is the
+// app's public id, but it is kept with the others). See docs/connectors.md.
+
+const ETSY_KEYSTRING = defineSecret("ETSY_KEYSTRING");
+const ETSY_SHARED_SECRET = defineSecret("ETSY_SHARED_SECRET");
+/** The webhook subscription's signing secret ("whsec_…"), from Etsy's webhook portal. */
+const ETSY_WEBHOOK_SECRET = defineSecret("ETSY_WEBHOOK_SECRET");
+const ETSY_SECRETS = [ETSY_KEYSTRING, ETSY_SHARED_SECRET, CONNECTOR_TOKEN_KEY];
+
+function etsyConfig(): EtsyConfig {
+  return {
+    keystring: secretValue(ETSY_KEYSTRING).trim(),
+    sharedSecret: secretValue(ETSY_SHARED_SECRET).trim(),
+    tokenKey: secretValue(CONNECTOR_TOKEN_KEY),
+    redirectUri: `${APP_URL.value().replace(/\/$/, "")}/api/etsy/oauth-callback`,
+  };
+}
+
+/** "Connect Etsy": returns Etsy's approval page. Owners only. */
+export const etsyConnect = onCall({ secrets: ETSY_SECRETS }, (request) =>
+  asCallable(() => startEtsyConnect(db, etsyConfig(), businessIdOf(request.data), request.auth?.uid)));
+
+/** Etsy sends the person back here (via Hosting: /api/etsy/oauth-callback). */
+export const etsyOAuthCallback = onRequest({ secrets: ETSY_SECRETS }, async (req, res) => {
+  res.redirect(302, await finishEtsyConnect(db, etsyConfig(), APP_URL.value(), req.query as Record<string, unknown>));
+});
+
+/** Etsy's order notifications (via Hosting: /api/etsy/webhook). */
+export const etsyWebhook = onRequest({ secrets: [ETSY_WEBHOOK_SECRET] }, async (req, res) => {
+  if (req.method !== "POST") { res.status(405).end(); return; }
+  const status = await handleEtsyWebhook(db, secretValue(ETSY_WEBHOOK_SECRET).trim(), {
+    id: req.get("webhook-id") ?? undefined, timestamp: req.get("webhook-timestamp") ?? undefined, signature: req.get("webhook-signature") ?? undefined,
+  }, req.rawBody?.toString("utf8") ?? "");
+  if (status === 401) console.warn("etsy webhook refused: signature did not match");
+  res.status(status).end();
+});
+
+export const etsySyncNow = onCall((request) => asCallable(() => requestEtsySync(db, businessIdOf(request.data), request.auth?.uid)));
+export const etsyDisconnect = onCall((request) => asCallable(() => disconnectEtsy(db, businessIdOf(request.data), request.auth?.uid)));
+
+/** Safety net behind the webhook. */
+export const etsyChecks = onSchedule({ schedule: "every 3 hours", timeZone: "America/Los_Angeles" }, async () => {
+  const n = await requestEtsyChecks(db);
+  console.log(`etsy check requested for ${n} shop(s)`);
+});
+
+// ================================================================ every sync
+
+/** Every sync, whatever asked for it and for whichever platform, runs here. */
+export const onSyncRequested = onDocumentCreated({ document: "syncRequests/{requestId}", secrets: [...SQUARE_SECRETS, ETSY_KEYSTRING, ETSY_SHARED_SECRET], timeoutSeconds: 540, memory: "512MiB" }, async (event) => {
   const request = event.data?.data();
   try {
-    if (request?.provider === "square" && typeof request.businessId === "string") {
+    if (typeof request?.businessId !== "string") return;
+    const reason = String(request.reason ?? "");
+    if (request.provider === "square") {
       const cfg = squareConfig();
-      if (configured(cfg)) await runSquareSync(db, request.businessId, cfg, String(request.reason ?? ""));
+      if (configured(cfg)) await runSquareSync(db, request.businessId, cfg, reason);
       else console.warn("square sync requested but Square is not set up on this server");
+    } else if (request.provider === "etsy") {
+      const cfg = etsyConfig();
+      if (etsyConfigured(cfg)) await runEtsySync(db, request.businessId, cfg, reason);
+      else console.warn("etsy sync requested but Etsy is not set up on this server");
     }
   } finally {
     await event.data?.ref.delete();

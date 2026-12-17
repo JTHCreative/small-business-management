@@ -59,6 +59,20 @@
     ],
     "rewrites": [
       {
+        "source": "/api/etsy/oauth-callback",
+        "function": {
+          "functionId": "etsyOAuthCallback",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/etsy/webhook",
+        "function": {
+          "functionId": "etsyWebhook",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/square/oauth-callback",
         "function": {
           "functionId": "squareOAuthCallback",
