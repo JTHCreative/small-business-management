@@ -110,7 +110,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
-| Square connector, phase 1 (server, Connections page, tests) | Built and tested locally, on branch `claude/pensive-cerf-2hvcz4`; not deployed | `c17593d` and after |
+| Square connector, phase 1 (server, Connections page, tests, sandbox run) | Deployed live 2026-12-17 (functions and hosting); real shop not yet connected. On branch `claude/pensive-cerf-2hvcz4` | `c17593d`…`f153750` |
 
 Tests at last run (2026-12-17): 50 app unit, 62 security rule, 55 server
 function (19 of them Square), all passing, plus a sync against Square's
@@ -139,6 +139,8 @@ folder and are gone; the checks they made are described in each commit).
 | Key renewal | New key at Anthropic, add it as a new version of the same secret, then redeploy functions (`--only functions --project live`) |
 | Code-copy cleanup | Artifact Registry `gcf-artifacts`, us-central1: images older than 1 day deleted |
 | Extra IAM grant | Storage service agent: `roles/firebaserules.firestoreServiceAgent` |
+| Square app | "j+k adventures app" in the Square Developer Dashboard, production application id in `functions/.env.small-business-manager-e879e`; redirect and webhook URLs under `https://small-business-manager-e879e.web.app/api/square/` |
+| Square secrets | `SQUARE_APPLICATION_SECRET`, `SQUARE_WEBHOOK_SIGNATURE_KEY` (owner set them), `CONNECTOR_TOKEN_KEY` (generated into Secret Manager, never shown) |
 | Live guest list | `allowedEmails/`: the owner's main address only. Add or remove entries in the Firestore console (id = address in lower case, field `note`) |
 | Live business | `j-k-adventures-uurdfe` "J+K Adventures", created 2026-12-16 |
 | Live owners | Primary: the owner's main Gmail (uid `hMGvlm…`). Second owner: `ourjkadventures@gmail.com` (uid `k9f56V…`), member record written by Admin API with `createdBy: system:admin` |
@@ -159,10 +161,11 @@ folder and are gone; the checks they made are described in each commit).
    and a monthly spend limit at Anthropic if not done; upgrade
    `firebase-functions` from 6.x (breaking changes, plan it separately);
    consider keyless Claude API access from Google Cloud instead of a stored key.
-5. **Square live.** The owner creates a Square developer app (steps in
-   connectors.md); then secrets, `functions/.env.small-business-manager-e879e`,
-   deploy rules, functions and hosting, and the owner presses Connect Square.
-   Sandbox testing is done (see connectors.md, Tested).
+5. **Square live: connect the real shop.** Everything is deployed; the owner
+   presses Connect Square on the Connections page. Then check the first sync
+   (functions logs, `syncRuns`, Orders and Money against Square), and whether
+   Square keeps its card fee on a refund (connectors.md, Not yet). Merge the
+   branch into main when the owner says so.
 6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply
    for the Etsy app meanwhile.
 
