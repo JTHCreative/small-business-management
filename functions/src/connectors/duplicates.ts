@@ -11,8 +11,15 @@
  */
 import { FieldValue, Timestamp, type DocumentData, type Firestore } from "firebase-admin/firestore";
 
-/** Strong: same amount, this close in time, and the same items (or an in-person copy). */
+/** Strong: same amount, this close in time, and the same items. */
 export const STRONG_WINDOW_MS = 15 * 60 * 1000;
+/**
+ * An in-person copy (Etsy's copy of a Square sale) lands seconds after the sale:
+ * 6 to 8 seconds in the live shop. Pair it with a same-amount sale on another
+ * platform from at most 30 seconds after to 3 minutes before it.
+ */
+export const COPY_AFTER_MAX_MS = 3 * 60 * 1000;
+export const COPY_BEFORE_MAX_MS = 30 * 1000;
 /** Weak: same amount within this long; only ever suggested. */
 export const WEAK_WINDOW_MS = 36 * 3600 * 1000;
 /** Which order counts when two are merged automatically: the platform the sale happened on. */
@@ -23,6 +30,8 @@ export type OrderLite = {
   source: string;
   status: string;
   total: number;
+  /** Shipping included in the total; an in-person copy may leave it out. */
+  shipping?: number;
   placedAt: number; // ms
   /** Item keys with quantities: the known product when linked, else the name, lower-cased. */
   items: string[];
@@ -43,8 +52,21 @@ export function matchKind(a: OrderLite, b: OrderLite): MatchKind | null {
   if (a.status === "cancelled" || b.status === "cancelled") return null;
   if (a.total <= 0 || a.total !== b.total) return null;
   const dt = Math.abs(a.placedAt - b.placedAt);
-  if (dt <= STRONG_WINDOW_MS && (sameItems(a.items, b.items) || a.inPerson || b.inPerson)) return "strong";
+  if (dt <= STRONG_WINDOW_MS && sameItems(a.items, b.items)) return "strong";
   return dt <= WEAK_WINDOW_MS ? "weak" : null;
+}
+
+/**
+ * For an in-person copy and a possible original: how many ms after the
+ * original the copy landed, or null when they cannot be copy and original.
+ */
+export function copyGap(copy: OrderLite, original: OrderLite): number | null {
+  if (!copy.inPerson || original.inPerson) return null;
+  // Etsy copies a Square sale without Square's shipping: $20.12 with $7.00 shipping arrives as $13.12.
+  const withoutShipping = original.shipping ? { ...original, total: original.total - original.shipping } : null;
+  if (matchKind(copy, original) === null && (!withoutShipping || matchKind(copy, withoutShipping) === null)) return null;
+  const gap = copy.placedAt - original.placedAt;
+  return gap >= -COPY_BEFORE_MAX_MS && gap <= COPY_AFTER_MAX_MS ? gap : null;
 }
 
 /** The order that should count: higher-ranked platform; on a tie, the earlier one. */
@@ -68,6 +90,20 @@ export function decide(changed: OrderLite[], pool: OrderLite[]): Decision[] {
   const strongOf = (o: OrderLite) => all.filter((x) => matchKind(o, x) === "strong");
   const out: Decision[] = [];
   const used = new Set<string>();
+
+  // In-person copies first: closest pairs win, one to one. Several identical
+  // sales a minute apart then still each find their own copy.
+  const changedIds = new Set(changed.map((c) => c.id));
+  const pairs = all.filter((c) => c.inPerson).flatMap((c) => all.map((o) => ({ c, o, gap: copyGap(c, o) })))
+    .filter((p): p is { c: OrderLite; o: OrderLite; gap: number } => p.gap !== null && (changedIds.has(p.c.id) || changedIds.has(p.o.id)))
+    .sort((p, q) => Math.abs(p.gap) - Math.abs(q.gap));
+  for (const { c, o } of pairs) {
+    if (used.has(c.id) || used.has(o.id)) continue;
+    const [main, copy] = mainOf(o, c);
+    out.push({ kind: "strong", main: main.id, copy: copy.id });
+    used.add(c.id); used.add(o.id);
+  }
+
   for (const c of changed) {
     if (used.has(c.id)) continue;
     const pairs = all.map((x) => ({ x, kind: matchKind(c, x) })).filter((p): p is { x: OrderLite; kind: MatchKind } => p.kind !== null && !used.has(p.x.id));
@@ -89,7 +125,7 @@ const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : v instanceof
 async function lite(db: Firestore, root: string, id: string, d: DocumentData): Promise<OrderLite> {
   const lines = await db.collection(`${root}/orders/${id}/lines`).get();
   return {
-    id, source: d.source ?? "manual", status: d.status, total: d.total ?? 0, placedAt: ms(d.placedAt),
+    id, source: d.source ?? "manual", status: d.status, total: d.total ?? 0, shipping: d.shipping ?? 0, placedAt: ms(d.placedAt),
     items: lines.docs.map((l) => `${l.get("variantId") ?? String(l.get("name") ?? "").trim().toLowerCase()}×${l.get("quantity") ?? 1}`),
     inPerson: d.inPerson === true, mergedInto: d.mergedInto, notDuplicateOf: d.notDuplicateOf,
   };
@@ -122,9 +158,9 @@ export async function detectDuplicates(db: Firestore, businessId: string, change
   const times = changedSnaps.map((s) => ms(s.get("placedAt")));
   const from = Timestamp.fromMillis(Math.min(...times) - 2 * 24 * 3600 * 1000);
   const to = Timestamp.fromMillis(Math.max(...times) + 2 * 24 * 3600 * 1000);
-  const totals = new Set(changedSnaps.map((s) => s.get("total") as number));
+  const totals = new Set(changedSnaps.flatMap((s) => [s.get("total") as number, (s.get("total") as number) - ((s.get("shipping") as number) ?? 0)]));
   const near = (await db.collection(`${root}/orders`).where("placedAt", ">=", from).where("placedAt", "<=", to).get()).docs
-    .filter((d) => totals.has(d.get("total")) && !d.get("mergedInto"));
+    .filter((d) => (totals.has(d.get("total")) || totals.has(d.get("total") - (d.get("shipping") ?? 0))) && !d.get("mergedInto"));
   const changed = await Promise.all(changedSnaps.map((s) => lite(db, root, s.id, s.data()!)));
   const pool = await Promise.all(near.map((d) => lite(db, root, d.id, d.data())));
 

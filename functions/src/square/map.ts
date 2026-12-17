@@ -70,7 +70,9 @@ export type SqOrder = {
   total_money?: SqMoney;
   total_tax_money?: SqMoney;
   total_discount_money?: SqMoney;
-  net_amounts?: { total_money?: SqMoney; tax_money?: SqMoney; discount_money?: SqMoney };
+  net_amounts?: { total_money?: SqMoney; tax_money?: SqMoney; discount_money?: SqMoney; service_charge_money?: SqMoney };
+  /** Shipping and other charges (e.g. "ground shipping") on website orders. */
+  total_service_charge_money?: SqMoney;
   return_amounts?: { total_money?: SqMoney };
 };
 
@@ -300,6 +302,7 @@ export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbac
       status,
       currency: o.total_money?.currency ?? fallbackCurrency,
       tax: cents(o.net_amounts?.tax_money ?? o.total_tax_money) || undefined,
+      shipping: cents(o.net_amounts?.service_charge_money ?? o.total_service_charge_money) || undefined,
       discount: cents(o.net_amounts?.discount_money ?? o.total_discount_money) || undefined,
       fees: Math.max(0, fees),
       total: Math.max(0, total),

@@ -175,10 +175,16 @@ shop's rule, and **merged** into their Square twin. Matching
 (`functions/src/connectors/duplicates.ts`) runs after every Square or Etsy
 sync over the orders it touched and anything placed within two days:
 
+- **In-person copies first** (`copyGap`): an Etsy order marked `inPerson`
+  pairs with a same-amount sale on another platform placed from 3 minutes
+  before it to 30 seconds after it. The amount may also equal that sale's
+  total minus its shipping (Etsy copies a shipped Square website sale
+  without Square's shipping). Closest pairs win, one to one, so several
+  identical sales a minute apart each get their own copy. Merged
+  automatically.
 - **Strong**: same total, on different platforms, within 15 minutes, and the
-  same items (by linked product, else name) or one is an in-person copy.
-  Merged automatically when it is the one and only strong match on both
-  sides (`mergeKind: "auto"`).
+  same items (by linked product, else name). Merged automatically when it is
+  the one and only strong match on both sides (`mergeKind: "auto"`).
 - **Weak**: same total within 36 hours. Only suggested
   (`possibleDuplicateOf` on the copy); a person presses Merge or Not the same.
 - Never paired: same platform, cancelled, already merged, or a pair a person
@@ -195,6 +201,15 @@ In the app: Merge / Not the same on a suggestion, "Merge with another
 order…" on any order (same amounts listed first; choose which counts),
 Unmerge on either side, merged copies hidden from the Orders list, and a
 "possible duplicates to review" banner fed by its own query.
+
+**Found in the live shop (2026-12-17 look-first run, 37 orders):** Etsy sends
+no field referring to Square, so matching is by amount and time. In-person
+copies are exactly the orders paid `other` with no shipment (26); online sales
+are paid `cc` with a shipment or awaiting one (11). Etsy fills an address in on
+copies, so "no address" cannot be used. Copies landed 6 to 13 seconds after
+their Square sale. A dry run (no writes) paired 25 of 26; the 26th was a
+shipped website sale whose Square total included $7.00 shipping, now handled.
+Square sales now record `shipping` from service charges.
 
 ### Look first, then import
 

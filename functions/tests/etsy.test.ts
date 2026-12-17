@@ -130,6 +130,13 @@ describe("etsy mapping", () => {
     const r = mapReceipt(freshWorld().receipts[2], "USD", [{ amount_fees: usd(220) }]);
     expect(r.data).toMatchObject({ status: "completed", total: 3000, fees: 220, channel: "etsy", source: "etsy", externalId: "1003" });
   });
+  it("the live shop's rule: paid 'other' with no shipment", () => {
+    const live = { paymentMethods: ["other"], noShipments: true };
+    const [online, inPerson] = freshWorld().receipts;
+    expect(isInPerson({ ...inPerson, first_line: "Etsy fills an address in" }, live)).toBe(true);
+    expect(isInPerson({ ...inPerson, shipments: [{}] }, live)).toBe(false);
+    expect(isInPerson({ ...online, payment_method: "cc", shipments: [] }, live)).toBe(false); // online, not shipped yet
+  });
   it("an in-person rule matches only when every condition holds; no rule matches nothing", () => {
     const [online, inPerson] = freshWorld().receipts;
     expect(isInPerson(inPerson, undefined)).toBe(false);
@@ -236,7 +243,7 @@ describe("syncing Etsy", () => {
     // The Square sale Etsy copied (1002: $15.00 at 18:00), and an unrelated Square sale with 1001's amount, 4 hours later.
     const sq = (id: string, total: number, iso: string) => db.doc(`${root()}/orders/${id}`).set({
       channel: "square", status: "completed", currency: "USD", total, fees: 0, placedAt: Timestamp.fromDate(new Date(iso)), source: "square", externalId: id, ...audit });
-    await sq("square_SQ9", 1500, "2026-12-11T18:03:00Z");
+    await sq("square_SQ9", 1500, "2026-12-11T17:59:52Z"); // Etsy's copy lands 8 seconds later, as in the live shop
     await sq("square_SQ10", 2650, "2026-12-10T22:00:00Z");
     await connect();
     await startImporting();

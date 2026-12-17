@@ -194,6 +194,8 @@ describe("square mapping", () => {
       tenders: [{ id: "PAY", amount_money: money(5000) }], line_items: [{ uid: "a", name: "Pin", quantity: "1.6", base_price_money: money(5000) }] };
     const partly = mapOrder(sale, new Map(), "USD", [{ id: "PAY", status: "COMPLETED", refunded_money: money(2000), processing_fee: [{ amount_money: money(150) }] }])!;
     expect(partly.data).toMatchObject({ status: "completed", total: 3000, fees: 150, channel: "square", source: "square", externalId: "P" });
+    const shipped = mapOrder({ ...sale, total_service_charge_money: money(700) }, new Map(), "USD")!;
+    expect(shipped.data).toMatchObject({ shipping: 700 });
     expect(partly.lines[0].data).toMatchObject({ quantity: 2, unitPrice: 5000 });
     const fully = mapOrder(sale, new Map(), "USD", [{ id: "PAY", status: "COMPLETED", refunded_money: money(5000) }])!;
     expect(fully.data).toMatchObject({ status: "refunded", total: 0 });

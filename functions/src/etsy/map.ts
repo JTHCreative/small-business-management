@@ -70,7 +70,7 @@ const hasAddress = (r: EtsyReceipt) => Boolean(text(r.first_line, 200) || text(r
  * not document a marker, so the rule is set per shop after looking at real
  * orders. Every condition given must hold; an empty rule matches nothing.
  */
-export type InPersonRule = { paymentMethods?: string[]; noShippingAddress?: boolean; receiptTypes?: number[] };
+export type InPersonRule = { paymentMethods?: string[]; noShippingAddress?: boolean; noShipments?: boolean; receiptTypes?: number[] };
 
 export function isInPerson(r: EtsyReceipt, rule: InPersonRule | undefined): boolean {
   if (!rule) return false;
@@ -78,6 +78,7 @@ export function isInPerson(r: EtsyReceipt, rule: InPersonRule | undefined): bool
   if (rule.paymentMethods?.length) checks.push(rule.paymentMethods.includes(String(r.payment_method ?? "")));
   if (rule.receiptTypes?.length) checks.push(rule.receiptTypes.includes(Number(r.receipt_type)));
   if (rule.noShippingAddress) checks.push(!hasAddress(r));
+  if (rule.noShipments) checks.push(!(Array.isArray(r.shipments) && r.shipments.length > 0));
   return checks.length > 0 && checks.every(Boolean);
 }
 
