@@ -118,8 +118,8 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
 | Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. On branch | `8aac330`…`e6e36b2` |
-| Etsy connector (server, look-first mode, Connections card, tests) | Built and tested locally, on branch; not deployed | `eb28a8d` and after |
-| Sync summary counts a merged Square profile once | Committed, not deployed (cosmetic: the summary said 5 clients for 3) | see git log |
+| Etsy connector (server, look-first mode, Connections card, tests) | Deployed 2026-12-17 (functions, hosting); `ETSY_WEBHOOK_SECRET` is a placeholder; shop not yet connected. On branch | `eb28a8d`…`8891cc5` |
+| Sync summary counts a merged Square profile once | Live (went out with the Etsy deploy) | `758ecc7` |
 
 Tests at last run (2026-12-17): 52 app unit, 65 security rule, 70 server
 function (20 Square, 14 Etsy), all passing, plus a sync against Square's
