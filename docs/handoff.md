@@ -81,6 +81,11 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
   (request_credential); code sends `Authorization: Bearer proxy-injected` and
   the proxy swaps in the real token. Node's fetch needs `NODE_USE_ENV_PROXY=1`.
   The sandbox holds sample data made on 2026-12-17 (items named "Sandbox …").
+- **Square merges customer profiles**: asking for an old id returns the merged
+  profile under the old id's key. Link and count by the returned profile's id.
+- **To re-read a year of Square orders** (after a mapping change): delete
+  `ordersCursor` from `businesses/{b}/tokens/square` and add a `syncRequests`
+  document; hand-set fields are kept.
 - **Test against the real platform before going live.** The pretend-Square
   tests passed while refunds and fees were wrong; only the sandbox showed it.
 - **Functions settings live in `functions/.env`** (committed, not secret).
@@ -112,7 +117,8 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
-| Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Built and tested locally, on branch; not deployed | `8aac330` and after |
+| Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. On branch | `8aac330`…`e6e36b2` |
+| Sync summary counts a merged Square profile once | Committed, not deployed (cosmetic: the summary said 5 clients for 3) | see git log |
 
 Tests at last run (2026-12-17): 50 app unit, 65 security rule, 56 server
 function (20 of them Square), all passing, plus a sync against Square's

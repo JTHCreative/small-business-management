@@ -265,7 +265,7 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
   }
   return {
     locations: locations.length, products: catalog.products.length, variants: catalog.variants.length, archived: gone.length,
-    stock: counts.length, orders: mapped.length, customers: customers.size,
+    stock: counts.length, orders: mapped.length, customers: new Set([...customers.values()].map((c) => c.id)).size, // Square may return one merged profile for several old ids
   };
 }
 

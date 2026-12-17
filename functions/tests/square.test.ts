@@ -58,6 +58,7 @@ function freshWorld(): World {
       { id: "O3", location_id: "L1", state: "DRAFT", created_at: "2026-12-12T18:00:00Z", updated_at: "2026-12-12T18:00:00Z", total_money: money(500),
         line_items: [{ uid: "li3", name: "Draft", quantity: "1", base_price_money: money(500) }] },
       { id: "O4", location_id: "L1", state: "CANCELED", created_at: "2026-12-12T19:00:00Z", updated_at: "2026-12-12T19:00:00Z", total_money: money(1200),
+        tenders: [{ id: "T4", type: "CARD", amount_money: money(1200) }],
         line_items: [{ uid: "li4", name: "Moon pin", quantity: "1", catalog_object_id: "V1", base_price_money: money(1200) }] },
       { id: "O5", location_id: "L1", state: "COMPLETED", created_at: "2026-12-12T20:00:00Z", updated_at: "2026-12-12T20:00:00Z",
         line_items: [{ uid: "li5", name: "Moon pin", quantity: "1", catalog_object_id: "V1", base_price_money: money(1200) }],
@@ -73,6 +74,7 @@ function freshWorld(): World {
       { id: "T1", order_id: "O1", status: "COMPLETED", amount_money: money(2400), processing_fee: [{ amount_money: money(99) }] },
       { id: "T2", order_id: "O2", status: "APPROVED", amount_money: money(3000), customer_id: "K2" },
       { id: "T5", order_id: "O5", status: "COMPLETED", amount_money: money(1200), customer_id: "K3" },
+      { id: "T4", order_id: "O4", status: "CANCELED", amount_money: money(1200), customer_id: "K1-OLD" },
     ],
     unauthorized: false,
     calls: [],
@@ -114,7 +116,8 @@ const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => 
     case "POST /v2/orders/batch-retrieve":
       return json(200, { orders: world.orders.filter((o) => (body.order_ids as string[]).includes(o.id)) });
     case "POST /v2/customers/bulk-retrieve":
-      return json(200, { responses: Object.fromEntries((body.customer_ids as string[]).map((id) => [id, { customer: world.customers.find((c) => c.id === id) }])) });
+      // Square answers an id it has merged with the merged profile, under the id that was asked for.
+      return json(200, { responses: Object.fromEntries((body.customer_ids as string[]).map((id) => [id, { customer: world.customers.find((c) => c.id === (id === "K1-OLD" ? "K1" : id)) }])) });
   }
   if (key.startsWith("GET /v2/payments/")) {
     const p = world.payments.find((x) => x.id === decodeURIComponent(url.pathname.split("/").pop()!));
@@ -280,7 +283,9 @@ describe("syncing Square", () => {
     expect(await get(`${root()}/customers/square_K3`)).toBeUndefined();
     expect(await get(`${root()}/customers/square_K2`)).toMatchObject({ name: "Robin Payer", source: "square" });
     expect(await get(`${root()}/orders/square_O3`)).toBeUndefined();
-    expect(await get(`${root()}/orders/square_O4`)).toMatchObject({ status: "cancelled" });
+    // Paid with an old, since-merged profile id: linked to the merged client, counted once.
+    expect(await get(`${root()}/orders/square_O4`)).toMatchObject({ status: "cancelled", customerId: "square_K1" });
+    expect(await get(`${root()}/customers/square_K1-OLD`)).toBeUndefined();
     expect(await get(`${root()}/orders/square_O1/lines/square_li1`)).toMatchObject({ name: "Moon pin", quantity: 2, unitPrice: 1200, variantId: "square_V1" });
 
     // The ledger functions, running in the emulator, book the sale and the fee on the Los Angeles day.
