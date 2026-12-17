@@ -78,6 +78,8 @@ export type SqOrder = {
 export type SqPayment = {
   id: string;
   order_id?: string;
+  /** Square often attaches the buyer here rather than to the order. */
+  customer_id?: string;
   status?: string; // APPROVED, PENDING, COMPLETED, CANCELED, FAILED
   amount_money?: SqMoney;
   refunded_money?: SqMoney;
@@ -186,6 +188,19 @@ export function mapCount(c: SqInventoryCount, productIdByVariation: Map<string, 
   };
 }
 
+/**
+ * Square makes a blank profile for every new card it sees ("instant
+ * profiles"). Only profiles with a name become clients here.
+ */
+export function hasName(c: SqCustomer | undefined): c is SqCustomer {
+  return Boolean(c && [c.given_name, c.family_name, c.company_name, c.nickname].some((s) => s?.trim()));
+}
+
+/** The order's buyer: on the order itself, or else on one of its payments. */
+export function buyerId(o: SqOrder, payments: SqPayment[] = []): string | undefined {
+  return o.customer_id ?? payments.find((p) => p.customer_id)?.customer_id;
+}
+
 export function customerName(c: SqCustomer | undefined): string | undefined {
   if (!c) return undefined;
   const person = [c.given_name, c.family_name].map((s) => s?.trim()).filter(Boolean).join(" ");
@@ -275,7 +290,9 @@ export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbac
     ? live.reduce((sum, p) => sum + (p.processing_fee ?? []).reduce((f, x) => f + cents(x.amount_money), 0), 0)
     : (o.tenders ?? []).reduce((sum, t) => sum + Math.max(0, cents(t.processing_fee_money)), 0);
   const placed = o.created_at ?? o.closed_at ?? o.updated_at;
-  const customer = o.customer_id ? customers.get(o.customer_id) : undefined;
+  const buyer = buyerId(o, payments);
+  const customer = buyer ? customers.get(buyer) : undefined;
+  const named = hasName(customer);
   return {
     id: sqId(o.id),
     data: clean({
@@ -287,8 +304,8 @@ export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbac
       fees: Math.max(0, fees),
       total: Math.max(0, total),
       placedAt: placed ? new Date(placed) : new Date(),
-      customerId: o.customer_id ? sqId(o.customer_id) : undefined,
-      customerName: customerName(customer),
+      customerId: named ? sqId(customer.id) : undefined,
+      customerName: named ? customerName(customer) : undefined,
       source: "square",
       externalId: o.id,
     }),

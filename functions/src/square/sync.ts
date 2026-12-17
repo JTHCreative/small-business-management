@@ -6,11 +6,11 @@
  * last run (with a 3-day overlap, because Square fills in card fees a little
  * after the sale). Orders feed Money through the existing ledger functions.
  */
-import { FieldValue, Timestamp, type DocumentReference, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Firestore } from "firebase-admin/firestore";
 import { allPages, obtainToken, squareClient, SquareError, type Fetch, type SquareClient, type SquareEnv } from "./api";
 import { open, seal } from "./crypto";
 import {
-  isReturnOnly, mapCatalog, mapCount, mapCustomer, mapLocation, mapOrder, returnSources, sqId,
+  buyerId, hasName, isReturnOnly, mapCatalog, mapCount, mapCustomer, mapLocation, mapOrder, returnSources, sqId,
   type SqCatalogObject, type SqCustomer, type SqInventoryCount, type SqLocation, type SqOrder, type SqPayment,
 } from "./map";
 
@@ -74,8 +74,10 @@ type Item = { id: string; data: Record<string, unknown> };
 /**
  * Creates or updates synced documents. Audit "created" fields are set only on
  * documents that are new; fields a person added (a reorder point, notes) stay.
+ * `handSet` names fields a person chose on an existing document, which the
+ * sync then leaves alone.
  */
-async function upsert(db: Firestore, collection: string, items: Item[], now: Timestamp): Promise<number> {
+async function upsert(db: Firestore, collection: string, items: Item[], now: Timestamp, handSet?: (existing: DocumentData) => string[]): Promise<number> {
   let written = 0;
   for (let i = 0; i < items.length; i += 300) {
     const chunk = items.slice(i, i + 300);
@@ -85,12 +87,22 @@ async function upsert(db: Firestore, collection: string, items: Item[], now: Tim
     chunk.forEach((it, j) => {
       const stamp = { updatedAt: now, updatedBy: SQUARE_ACTOR, syncedAt: now };
       const created = snaps[j].exists ? {} : { createdAt: now, createdBy: SQUARE_ACTOR };
-      batch.set(refs[j], { ...it.data, ...stamp, ...created }, { merge: true });
+      const data = { ...it.data };
+      if (snaps[j].exists && handSet) for (const k of handSet(snaps[j].data()!)) delete data[k];
+      batch.set(refs[j], { ...data, ...stamp, ...created }, { merge: true });
     });
     await batch.commit();
     written += chunk.length;
   }
   return written;
+}
+
+/** Which Square-owned order fields a person has taken over. */
+export function handSetOrderFields(existing: DocumentData): string[] {
+  return [
+    ...(existing.statusSetByHand === true ? ["status"] : []),
+    ...(existing.clientSetByHand === true ? ["customerId", "customerName"] : []),
+  ];
 }
 
 /** Removes order lines that are no longer on the order in Square. */
@@ -224,15 +236,24 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
   const changed = await fetchOrders(sq, locationIds, since);
   // A refund arrives as a new "return" order; the sale it refunds is fetched again so its total follows.
   const have = new Set(changed.map((o) => o.id));
-  const sources = [...new Set(changed.filter(isReturnOnly).flatMap(returnSources))].filter((id) => !have.has(id));
+  // Orders a person handed back to Square ("Follow Square again") are read again even if Square has not changed them.
+  const handedBack = await db.collection(`${root}/orders`).where("refetch", "==", true).get();
+  const again = handedBack.docs.map((d) => d.get("externalId") as string | undefined).filter((id): id is string => Boolean(id));
+  const sources = [...new Set([...changed.filter(isReturnOnly).flatMap(returnSources), ...again])].filter((id) => !have.has(id));
   const orders = [...changed.filter((o) => !isReturnOnly(o)), ...(await fetchOrdersById(sq, sources))];
   const payments = await fetchPayments(sq, orders);
-  const customerIds = [...new Set(orders.map((o) => o.customer_id).filter((id): id is string => Boolean(id)))];
-  const customers = await fetchCustomers(sq, customerIds);
+  const customerIds = [...new Set(orders.map((o) => buyerId(o, payments.get(o.id))).filter((id): id is string => Boolean(id)))];
+  // Named profiles only: Square's blank card profiles would only add placeholder clients.
+  const customers = new Map([...(await fetchCustomers(sq, customerIds))].filter(([, c]) => hasName(c)));
   await upsert(db, `${root}/customers`, [...customers.values()].map(mapCustomer), at);
 
   const mapped = orders.map((o) => mapOrder(o, customers, currency, payments.get(o.id) ?? [])).filter((o): o is NonNullable<typeof o> => o !== null);
-  await upsert(db, `${root}/orders`, mapped.map(({ id, data }) => ({ id, data })), at);
+  await upsert(db, `${root}/orders`, mapped.map(({ id, data }) => ({ id, data })), at, handSetOrderFields);
+  if (!handedBack.empty) {
+    const batch = db.batch();
+    handedBack.docs.forEach((d) => batch.update(d.ref, { refetch: FieldValue.delete() }));
+    await batch.commit();
+  }
   for (const o of mapped) {
     await upsert(db, `${root}/orders/${o.id}/lines`, o.lines, at);
     await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)));

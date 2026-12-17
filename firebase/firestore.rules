@@ -181,7 +181,10 @@ service cloud.firestore {
         && optionalString(d, 'customerId')
         && optionalString(d, 'customerName')
         && optionalString(d, 'notes')
-        && d.get('notes', '').size() <= 5000;
+        && d.get('notes', '').size() <= 5000
+        && d.get('statusSetByHand', false) is bool
+        && d.get('clientSetByHand', false) is bool
+        && d.get('refetch', false) is bool;
     }
 
     function validOrderLine(d) {

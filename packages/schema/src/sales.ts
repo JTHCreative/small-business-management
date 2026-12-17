@@ -23,6 +23,12 @@ export const order = z.object({
   fulfilment: z
     .object({ carrier: z.string().optional(), trackingNumber: z.string().optional(), shippedAt: timestamp.optional() })
     .optional(),
+  /** On synced orders: a person chose the status here, so syncs leave it alone. */
+  statusSetByHand: z.boolean().optional(),
+  /** On synced orders: a person chose the client here, so syncs leave it alone. */
+  clientSetByHand: z.boolean().optional(),
+  /** Asks the next sync to read this order from its platform again (set by "Follow Square again"). */
+  refetch: z.boolean().optional(),
   ...synced,
   ...audit,
 });

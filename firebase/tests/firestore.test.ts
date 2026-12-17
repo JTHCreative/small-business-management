@@ -260,6 +260,23 @@ describe("5b. guest list", () => {
   });
 });
 
+describe("5c. changing orders by hand", () => {
+  const sq = () => inA("orders/square_sq1");
+  it("staff can set a Square order's status and client by hand", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), sq()), { status: "completed", statusSetByHand: true, ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), sq()), { customerId: "c1", customerName: "Sam Sample", clientSetByHand: true, ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), sq()), { statusSetByHand: false, clientSetByHand: false, refetch: true, ...restamp(STAFF_A) }));
+  });
+  it("viewers cannot, and the markers must be true or false", async () => {
+    await assertFails(updateDoc(doc(as(VIEWER_A), sq()), { status: "completed", statusSetByHand: true, ...restamp(VIEWER_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), sq()), { statusSetByHand: "yes", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), sq()), { refetch: 1, ...restamp(STAFF_A) }));
+  });
+  it("hand changes cannot touch what marks an order as synced", async () => {
+    await assertFails(updateDoc(doc(as(STAFF_A), sq()), { source: "manual", statusSetByHand: true, ...restamp(STAFF_A) }));
+  });
+});
+
 describe("6. server-only collections", () => {
   for (const who of [OWNER_A, STAFF_A, VIEWER_A]) {
     it(`${who} cannot write them`, async () => {

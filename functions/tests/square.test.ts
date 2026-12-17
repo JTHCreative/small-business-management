@@ -59,12 +59,20 @@ function freshWorld(): World {
         line_items: [{ uid: "li3", name: "Draft", quantity: "1", base_price_money: money(500) }] },
       { id: "O4", location_id: "L1", state: "CANCELED", created_at: "2026-12-12T19:00:00Z", updated_at: "2026-12-12T19:00:00Z", total_money: money(1200),
         line_items: [{ uid: "li4", name: "Moon pin", quantity: "1", catalog_object_id: "V1", base_price_money: money(1200) }] },
+      { id: "O5", location_id: "L1", state: "COMPLETED", created_at: "2026-12-12T20:00:00Z", updated_at: "2026-12-12T20:00:00Z",
+        line_items: [{ uid: "li5", name: "Moon pin", quantity: "1", catalog_object_id: "V1", base_price_money: money(1200) }],
+        tenders: [{ id: "T5", type: "CARD", amount_money: money(1200) }], total_money: money(1200) },
     ],
-    customers: [{ id: "K1", given_name: "Casey", family_name: "Sample", email_address: "casey@example.com" }],
+    customers: [
+      { id: "K1", given_name: "Casey", family_name: "Sample", email_address: "casey@example.com" },
+      { id: "K2", given_name: "Robin", family_name: "Payer" },
+      { id: "K3" }, // a blank "instant profile" Square makes from a card tap
+    ],
     // As in Square: fees and refunded amounts live on payments; a tender's id is its payment's id.
     payments: [
       { id: "T1", order_id: "O1", status: "COMPLETED", amount_money: money(2400), processing_fee: [{ amount_money: money(99) }] },
-      { id: "T2", order_id: "O2", status: "APPROVED", amount_money: money(3000) },
+      { id: "T2", order_id: "O2", status: "APPROVED", amount_money: money(3000), customer_id: "K2" },
+      { id: "T5", order_id: "O5", status: "COMPLETED", amount_money: money(1200), customer_id: "K3" },
     ],
     unauthorized: false,
     calls: [],
@@ -259,13 +267,18 @@ describe("syncing Square", () => {
   it("files items, stock, customers and orders, and sales reach Money", async () => {
     await connect();
     const out = await runSquareSync(db, B, cfg, "test", NOW);
-    expect(out).toMatchObject({ ran: true, status: "succeeded", counts: { locations: 1, products: 2, variants: 3, stock: 3, orders: 3, customers: 1 } });
+    expect(out).toMatchObject({ ran: true, status: "succeeded", counts: { locations: 1, products: 2, variants: 3, stock: 3, orders: 4, customers: 2 } });
 
     expect(await get(`${root()}/products/square_I1`)).toMatchObject({ name: "Moon pin", status: "active", source: "square", createdBy: "system:square" });
     expect(await get(`${root()}/stockLevels/square_V2_square_L1`)).toMatchObject({ quantity: 2, productId: "square_I2" });
     expect(await get(`${root()}/locations/square_L2`)).toBeUndefined();
     expect(await get(`${root()}/orders/square_O1`)).toMatchObject({ status: "completed", total: 2400, fees: 99, customerId: "square_K1", customerName: "Casey Sample" });
-    expect(await get(`${root()}/orders/square_O2`)).toMatchObject({ status: "paid", total: 3000 });
+    // Square put this buyer on the payment, not the order; a blank card profile is not brought in.
+    expect(await get(`${root()}/orders/square_O2`)).toMatchObject({ status: "paid", total: 3000, customerId: "square_K2", customerName: "Robin Payer" });
+    const o5 = await get(`${root()}/orders/square_O5`);
+    expect(o5?.customerId).toBeUndefined();
+    expect(await get(`${root()}/customers/square_K3`)).toBeUndefined();
+    expect(await get(`${root()}/customers/square_K2`)).toMatchObject({ name: "Robin Payer", source: "square" });
     expect(await get(`${root()}/orders/square_O3`)).toBeUndefined();
     expect(await get(`${root()}/orders/square_O4`)).toMatchObject({ status: "cancelled" });
     expect(await get(`${root()}/orders/square_O1/lines/square_li1`)).toMatchObject({ name: "Moon pin", quantity: 2, unitPrice: 1200, variantId: "square_V1" });
@@ -313,6 +326,27 @@ describe("syncing Square", () => {
     expect(await get(`${root()}/orders/square_R1`)).toBeUndefined();
     await settle(() => get(`${root()}/transactions/income-square_O1`), (v) => v === undefined, "refunded sale leaves Money");
     expect((await db.collection(`${root()}/orders/square_O2/lines`).get()).docs.map((d) => d.id)).toEqual(["square_li2b"]);
+  });
+
+  it("a status or client set by hand survives syncs until handed back to Square", async () => {
+    await connect();
+    await runSquareSync(db, B, cfg, "test", NOW);
+    await db.doc(`${root()}/customers/c-manual`).set({ name: "Hand Picked", ...audit });
+    await db.doc(`${root()}/orders/square_O2`).update({ status: "cancelled", statusSetByHand: true, customerId: "c-manual", customerName: "Hand Picked", clientSetByHand: true });
+    world.orders.find((o) => o.id === "O2")!.updated_at = "2026-12-14T12:00:00Z"; // Square changed it meanwhile
+    await runSquareSync(db, B, cfg, "test", NOW);
+    expect(await get(`${root()}/orders/square_O2`)).toMatchObject({ status: "cancelled", customerId: "c-manual", customerName: "Hand Picked", total: 3000 });
+
+    // "Follow Square again": the flags go, and the order is read again even though Square has not changed it since.
+    world.calls = [];
+    // Make O2 older than the sync window, so only the hand-back can bring it in again.
+    world.orders.find((o) => o.id === "O2")!.updated_at = "2026-11-01T00:00:00Z";
+    await db.doc(`${root()}/orders/square_O2`).update({ statusSetByHand: false, clientSetByHand: false, refetch: true });
+    await runSquareSync(db, B, cfg, "test", () => new Date("2026-12-30T12:00:00Z"));
+    expect(world.calls).toContain("POST /v2/orders/batch-retrieve");
+    const o2 = await get(`${root()}/orders/square_O2`);
+    expect(o2).toMatchObject({ status: "paid", customerId: "square_K2", customerName: "Robin Payer" });
+    expect(o2?.refetch).toBeUndefined();
   });
 
   it("an expired pass is reported in plain words", async () => {
