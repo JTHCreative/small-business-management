@@ -1,5 +1,5 @@
 import {
-  deleteField, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
+  Timestamp, arrayRemove, arrayUnion, deleteField, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
 import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
@@ -222,6 +222,66 @@ export async function setOrderClient(businessId: string, uid: string, orderId: s
 export async function handBackToSource(businessId: string, uid: string, orderId: string) {
   await runTransaction(db, async (tx) => {
     tx.update(ref(businessId, "orders", orderId), { statusSetByHand: deleteField(), clientSetByHand: deleteField(), refetch: true, ...onUpdate(uid) });
+  });
+}
+
+// ------------------------------------------------------------------ the same sale recorded twice
+
+/** When two orders are one sale, the platform it happened on counts: Square, then Etsy, then hand-entered. */
+const RANK: Record<string, number> = { square: 3, etsy: 2, meta: 2, manual: 1 };
+export const rankOf = (o: { source?: string }) => RANK[o.source ?? "manual"] ?? 0;
+
+/** Every order waiting for a "same sale?" decision, however old (not just the loaded page). */
+export function useDuplicateSuggestions(businessId: string) {
+  return useLiveQuery<Order>(() => query(col(businessId, "orders"), where("possibleDuplicateOf", ">", ""), limit(200)), [businessId]);
+}
+
+/** Orders placed within a week either side: the candidates to merge with. */
+export function useOrdersNear(businessId: string, placedAt: Date | undefined) {
+  const t = placedAt?.getTime() ?? 0;
+  return useLiveQuery<Order>(() => query(col(businessId, "orders"),
+    where("placedAt", ">=", Timestamp.fromMillis(t - 7 * 86_400_000)), where("placedAt", "<=", Timestamp.fromMillis(t + 7 * 86_400_000)),
+    orderBy("placedAt", "desc"), limit(300)), [businessId, t]);
+}
+
+/**
+ * Merge `copyId` into `mainId`: the copy stays, marked, but no longer counts as
+ * a sale (its own fee still does). Both are updated together.
+ */
+export async function mergeOrders(businessId: string, uid: string, mainId: string, copyId: string) {
+  if (mainId === copyId) throw new Error("Choose a different order");
+  await runTransaction(db, async (tx) => {
+    const mainRef = ref(businessId, "orders", mainId), copyRef = ref(businessId, "orders", copyId);
+    const [main, copy] = await Promise.all([tx.get(mainRef), tx.get(copyRef)]);
+    if (!main.exists() || !copy.exists()) throw new Error("One of these orders no longer exists");
+    if (main.get("mergedInto") || copy.get("mergedInto")) throw new Error("One of these orders is already merged into another");
+    if (copy.get("mergedFrom")?.length) throw new Error("That order already has copies merged into it; merge the other way round");
+    tx.update(copyRef, { mergedInto: mainId, mergeKind: "hand", possibleDuplicateOf: deleteField(), ...onUpdate(uid) });
+    tx.update(mainRef, { mergedFrom: arrayUnion(copyId), possibleDuplicateOf: deleteField(), ...onUpdate(uid) });
+  });
+}
+
+/** Undo a merge. The pair is remembered as "not the same", so it is never merged again automatically. */
+export async function unmergeOrder(businessId: string, uid: string, copyId: string) {
+  await runTransaction(db, async (tx) => {
+    const copyRef = ref(businessId, "orders", copyId);
+    const copy = await tx.get(copyRef);
+    const mainId = copy.get("mergedInto") as string | undefined;
+    if (!copy.exists() || !mainId) return;
+    const mainRef = ref(businessId, "orders", mainId);
+    const main = await tx.get(mainRef);
+    tx.update(copyRef, { mergedInto: deleteField(), mergeKind: deleteField(), notDuplicateOf: arrayUnion(mainId), ...onUpdate(uid) });
+    if (main.exists()) tx.update(mainRef, { mergedFrom: arrayRemove(copyId), notDuplicateOf: arrayUnion(copyId), ...onUpdate(uid) });
+  });
+}
+
+/** "Not the same sale": clears the suggestion and remembers the pair. */
+export async function dismissDuplicate(businessId: string, uid: string, orderId: string, otherId: string) {
+  await runTransaction(db, async (tx) => {
+    const a = ref(businessId, "orders", orderId), b = ref(businessId, "orders", otherId);
+    const other = await tx.get(b);
+    tx.update(a, { possibleDuplicateOf: deleteField(), notDuplicateOf: arrayUnion(otherId), ...onUpdate(uid) });
+    if (other.exists()) tx.update(b, { notDuplicateOf: arrayUnion(orderId), ...onUpdate(uid) });
   });
 }
 

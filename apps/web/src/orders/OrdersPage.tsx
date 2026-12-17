@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
-import { STATUS_LABEL, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { STATUS_LABEL, useDuplicateSuggestions, useOrders, type Channel, type OrderStatus } from "../data/orders";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
@@ -25,6 +25,8 @@ export function OrdersPage() {
   const [channel, setChannel] = useState<"all" | Channel>("all");
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(PAGE);
+  const [reviewing, setReviewing] = useState(false);
+  const suggestions = useDuplicateSuggestions(businessId);
   const canEdit = hasRole(role, "staff");
   const customers = useCustomers(businessId);
   const clients = useMemo(() => (customers.status === "ready" ? customers.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : []), [customers]);
@@ -38,10 +40,15 @@ export function OrdersPage() {
     if (state.status !== "ready") return state;
     const hasMore = state.data.length > pageSize;
     const term = search.trim().toLowerCase();
-    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt);
-    const orders = term ? page.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)) : page;
-    return { status: "ready" as const, data: { orders, hasMore, searched: Boolean(term) } };
-  }, [state, pageSize, search]);
+    // Merged copies are the same sale as another order: they live on that order's page, not in the list.
+    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto);
+    // Suggestions come from their own query, so an older one still shows even when it is not on this page.
+    const waiting = suggestions.status === "ready" ? suggestions.data.filter((o) => !o.deletedAt && !o.mergedInto)
+      .sort((a, b) => (toDate(b.placedAt)?.getTime() ?? 0) - (toDate(a.placedAt)?.getTime() ?? 0)) : [];
+    const shown = reviewing ? waiting : page;
+    const orders = term ? shown.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)) : shown;
+    return { status: "ready" as const, data: { orders, hasMore: hasMore && !reviewing, searched: Boolean(term), possible: waiting.length } };
+  }, [state, pageSize, search, reviewing, suggestions]);
 
 
   return (
@@ -68,6 +75,13 @@ export function OrdersPage() {
         </div>
       </div>
 
+      {view.status === "ready" && (view.data.possible > 0 || reviewing) && (
+        <div className="notice hand-set" role="status">
+          <span>{reviewing ? "Showing only possible duplicates." : `${view.data.possible} possible duplicate${view.data.possible === 1 ? "" : "s"} to review: the same sale may be recorded twice.`}</span>
+          <button type="button" className="linklike" onClick={() => setReviewing((v) => !v)}>{reviewing ? "Show all orders" : "Review"}</button>
+        </div>
+      )}
+
       <PageData state={view}>
         {({ orders, hasMore, searched }) => orders.length === 0 ? (
           <div className="card empty">
@@ -87,6 +101,8 @@ export function OrdersPage() {
                       <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Order from ${shortDate(toDate(o.placedAt))}, ${o.customerName || "walk-up sale"}`}>
                         {shortDate(toDate(o.placedAt))}
                       </Link>
+                      {!!o.mergedFrom?.length && <span className="tag tag-merged" title="The same sale was also recorded elsewhere and merged into this order">Merged</span>}
+                      {o.possibleDuplicateOf && <span className="tag tag-merged" title="Might be the same sale as another order">Duplicate?</span>}
                     </td>
                     <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>
                     <td data-label="Channel">{titleCase(o.channel)}</td>

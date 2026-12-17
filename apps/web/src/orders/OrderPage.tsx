@@ -10,6 +10,7 @@ import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
 import { ClientPicker } from "./ClientPicker";
+import { MergePanel } from "./MergePanel";
 import { StatusMenu } from "./StatusMenu";
 
 export function OrderPage() {
@@ -108,6 +109,7 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
         </div>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
+      <MergePanel order={order} canEdit={canEdit} />
 
       <div className="card table-card">
         <table className="table table-plain">

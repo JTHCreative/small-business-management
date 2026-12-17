@@ -30,8 +30,8 @@ describe("Etsy return trip and summaries", () => {
     expect(returnMessage("no-shop", "etsy")?.text).toMatch(/no shop/);
     expect(returnMessage("declined", "square")?.text).toMatch(/Square wasn't connected/);
   });
-  it("counts skipped in-person orders and looked-at orders in words", () => {
-    expect(summary({ orders: 3, skippedInPerson: 1 })).toBe("3 orders, 1 sold in person, skipped");
+  it("counts in-person copies, merges, suggestions and looked-at orders in words", () => {
+    expect(summary({ orders: 3, inPerson: 1, autoMerged: 1, suggested: 2 })).toBe("3 orders, 1 in-person copy, 1 merged as a duplicate, 2 possible duplicates");
     expect(summary({ previewed: 4 })).toBe("4 orders looked at");
   });
 });

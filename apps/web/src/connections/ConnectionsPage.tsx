@@ -11,7 +11,8 @@ import { Dialog } from "../ui/Dialog";
 const COUNT_WORDS: Record<string, [string, string]> = {
   products: ["product", "products"], variants: ["variant", "variants"], stock: ["stock count", "stock counts"],
   orders: ["order", "orders"], customers: ["client", "clients"], archived: ["archived", "archived"],
-  skippedInPerson: ["sold in person, skipped", "sold in person, skipped"], previewed: ["order looked at", "orders looked at"],
+  inPerson: ["in-person copy", "in-person copies"], autoMerged: ["merged as a duplicate", "merged as duplicates"],
+  suggested: ["possible duplicate", "possible duplicates"], previewed: ["order looked at", "orders looked at"],
 };
 
 export function summary(counts: Record<string, number> | undefined): string {
@@ -21,7 +22,7 @@ export function summary(counts: Record<string, number> | undefined): string {
 
 const DESCRIPTION: Record<Provider, string> = {
   square: "Items and variations, stock counts, clients and sales. Read-only: this app never changes anything in Square. Sales appear in Orders and Money; card fees are recorded as fees.",
-  etsy: "Your Etsy orders, with Etsy's fees, kept up to date. Read-only: this app never changes anything on Etsy. Orders sold in person through Square are skipped, because they already come from Square.",
+  etsy: "Your Etsy orders, with Etsy's fees, kept up to date. Read-only: this app never changes anything on Etsy. Etsy's copies of sales made in person through Square are merged into the Square sale, so nothing counts twice.",
 };
 
 /**

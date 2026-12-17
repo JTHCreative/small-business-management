@@ -120,9 +120,11 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. On branch | `8aac330`…`e6e36b2` |
 | Etsy connector (server, look-first mode, Connections card, tests) | Deployed 2026-12-17 (functions, hosting); `ETSY_WEBHOOK_SECRET` is a placeholder; shop not yet connected. On branch | `eb28a8d`…`8891cc5` |
 | Sync summary counts a merged Square profile once | Live (went out with the Etsy deploy) | `758ecc7` |
+| Merging the same sale recorded twice (auto for strong matches, suggestions, by hand, unmerge); Etsy in-person copies imported and merged | Built and tested locally, on branch; not deployed | `bfec793` and after |
 
-Tests at last run (2026-12-17): 52 app unit, 65 security rule, 70 server
-function (20 Square, 14 Etsy), all passing, plus a sync against Square's
+Tests at last run (2026-12-17): 52 app unit, 67 security rule, 77 server
+function (20 Square, 15 Etsy, 6 matching), all passing, plus a 23-step
+browser run of merging, plus a sync against Square's
 sandbox, plus a 27-step browser run of the order controls, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
 folder and are gone; the checks they made are described in each commit).

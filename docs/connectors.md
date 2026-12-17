@@ -167,6 +167,35 @@ Etsy Open API v3, read-only, scope `transactions_r` only. Code in
 Status: canceled → cancelled; fully refunded → refunded; completed →
 completed; paid → paid, or shipped once Etsy marks it shipped; otherwise open.
 
+### The same sale recorded twice (merging)
+
+Square's in-person sales are copied into Etsy by Etsy's Square integration.
+Those Etsy copies are **imported**, marked `inPerson` when they match the
+shop's rule, and **merged** into their Square twin. Matching
+(`functions/src/connectors/duplicates.ts`) runs after every Square or Etsy
+sync over the orders it touched and anything placed within two days:
+
+- **Strong**: same total, on different platforms, within 15 minutes, and the
+  same items (by linked product, else name) or one is an in-person copy.
+  Merged automatically when it is the one and only strong match on both
+  sides (`mergeKind: "auto"`).
+- **Weak**: same total within 36 hours. Only suggested
+  (`possibleDuplicateOf` on the copy); a person presses Merge or Not the same.
+- Never paired: same platform, cancelled, already merged, or a pair a person
+  dismissed or unmerged (`notDuplicateOf`).
+
+The order that counts is the platform the sale happened on: Square, then
+Etsy, then hand-entered. The copy gets `mergedInto`; the main order lists it
+in `mergedFrom`. A copy is not a sale in Money or client totals, but its own
+fee still counts. A copy's income can show for a moment before the merge
+lands. Stock is not changed by merging. Thresholds are first guesses: tune
+them once real Etsy copies have been seen.
+
+In the app: Merge / Not the same on a suggestion, "Merge with another
+order…" on any order (same amounts listed first; choose which counts),
+Unmerge on either side, merged copies hidden from the Orders list, and a
+"possible duplicates to review" banner fed by its own query.
+
 ### Look first, then import
 
 Etsy documents no marker for orders "sold in person" through Square. So after
@@ -185,7 +214,7 @@ data, with the owner, in the same settings document:
 
 Every condition given must hold (`paymentMethods`, `receiptTypes`,
 `noShippingAddress`); an empty rule skips nothing. Skipped orders are counted
-in each run (`skippedInPerson`). The settings document survives reconnecting.
+in each run (`inPerson`); they are merged, not skipped (see above). The settings document survives reconnecting.
 
 ### How it stays current
 
