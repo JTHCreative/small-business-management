@@ -118,10 +118,11 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
 | Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. On branch | `8aac330`…`e6e36b2` |
+| Etsy connector (server, look-first mode, Connections card, tests) | Built and tested locally, on branch; not deployed | `eb28a8d` and after |
 | Sync summary counts a merged Square profile once | Committed, not deployed (cosmetic: the summary said 5 clients for 3) | see git log |
 
-Tests at last run (2026-12-17): 50 app unit, 65 security rule, 56 server
-function (20 of them Square), all passing, plus a sync against Square's
+Tests at last run (2026-12-17): 52 app unit, 65 security rule, 70 server
+function (20 Square, 14 Etsy), all passing, plus a sync against Square's
 sandbox, plus a 27-step browser run of the order controls, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
 folder and are gone; the checks they made are described in each commit).
@@ -174,8 +175,12 @@ folder and are gone; the checks they made are described in each commit).
    3 of 17 in the live account had names on 2026-12-17). This account's card fees are cancelled by an equal
    ADJUSTMENT fee line, so $0 fees are correct. Check whether a refund keeps a
    fee (connectors.md, Not yet).
-6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply
-   for the Etsy app meanwhile.
+6. **Etsy live** (connectors.md, Etsy): secrets `ETSY_KEYSTRING`,
+   `ETSY_SHARED_SECRET`, `ETSY_WEBHOOK_SECRET` (placeholder until a webhook
+   subscription exists), deploy functions and hosting, owner connects, read
+   the look-first run, agree the in-person rule, switch importing on, then
+   create the webhook subscription and store its real secret.
+7. Then Meta (8), phone and Windows apps (10).
 
 Smaller gaps, none blocking: media on social posts, Luna looking up clients,
 profit per product, image thumbnails, team invitations, App Check, backups.

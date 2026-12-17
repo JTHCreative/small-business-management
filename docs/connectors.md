@@ -1,7 +1,9 @@
 # Connectors
 
-How the app brings in data from other platforms. Square is built (phase 1,
-read-only). Etsy and Meta are not started.
+How the app brings in data from other platforms. Square and Etsy are built
+(read-only). Meta is not started. Shared pieces (careful saving, hand-set
+fields, one sync per business, run records) are in
+`functions/src/connectors/common.ts`.
 
 ## Square
 
@@ -146,3 +148,85 @@ does not reach them).
 - Write-back (stock to Square), phase 2, each change confirmed by a person.
 - Square payouts as `payout` transactions.
 - Removing imported data on disconnect.
+
+## Etsy
+
+Etsy Open API v3, read-only, scope `transactions_r` only. Code in
+`functions/src/etsy/`, tests in `functions/tests/etsy.test.ts`.
+
+### What it does
+
+| From Etsy | Becomes | Notes |
+|---|---|---|
+| Receipts (orders) | `orders/etsy_<receipt id>`, lines `etsy_<transaction id>` | Filed once each, kept up to date (shipped, refunded, cancelled) |
+| Payments | the order's `fees` | `amount_fees` minus `adjusted_fees` |
+| Refunds | lower the order's total | Refunded to zero → refunded, out of Money |
+| Buyer with a name | `customers/etsy_buyer_<user id>` | The receipt's name; email when Etsy shares it |
+| Item SKU | the line's `variantId` | When a product with that SKU already exists (e.g. from Square) |
+
+Status: canceled → cancelled; fully refunded → refunded; completed →
+completed; paid → paid, or shipped once Etsy marks it shipped; otherwise open.
+
+### Look first, then import
+
+Etsy documents no marker for orders "sold in person" through Square. So after
+connecting, a business is in **look-first** mode
+(`businesses/{b}/connectorSettings/etsy.importEnabled` absent): each run
+records in its `syncRuns` document what up to 150 recent orders look like
+(`preview`: date, total, status, payment method, receipt type, shipped, has a
+shipping address, number of shipments and items; `paymentMethods`; and
+`previewKeys`, every field name Etsy sent) and imports nothing. No names,
+emails, addresses or item names are recorded. The rule is then set from real
+data, with the owner, in the same settings document:
+
+```json
+{ "importEnabled": true, "inPersonRule": { "paymentMethods": ["other"], "noShippingAddress": true } }
+```
+
+Every condition given must hold (`paymentMethods`, `receiptTypes`,
+`noShippingAddress`); an empty rule skips nothing. Skipped orders are counted
+in each run (`skippedInPerson`). The settings document survives reconnecting.
+
+### How it stays current
+
+- **Connect** (owner): OAuth 2.0 with PKCE. `etsyConnect` returns Etsy's
+  approval page; Etsy sends the person to `/api/etsy/oauth-callback`
+  (Hosting → `etsyOAuthCallback`). The shop comes from
+  `/v3/application/users/{user id}/shops` (the user id is the access token's
+  prefix). One shop feeds one business (`etsyShops/{shop id}`).
+- **Passes**: access lasts 1 hour, refresh about 90 days; each sync renews.
+  A refused renewal marks the connection "Needs reconnecting".
+- **Every request** sends `x-api-key: <keystring>:<shared secret>`.
+- **Webhook**: `/api/etsy/webhook` (`etsyWebhook`) for `order.paid`,
+  `order.shipped`, `order.delivered`, `order.canceled`. Checked the "Standard
+  Webhooks" way (headers `webhook-id`, `webhook-timestamp`,
+  `webhook-signature`; HMAC-SHA256 of `id.timestamp.body` with the `whsec_`
+  secret; 5-minute window). The shop is taken from `shop_id` or the
+  `resource_url`. Etsy's docs were reported inaccurate about this payload at
+  launch: check the first real delivery in the function logs.
+- **Every 3 hours** (`etsyChecks`): a safety net.
+- **Disconnect** (owner): forgets the pass and the shop link, keeps the data
+  and the look-first decision. Etsy has no revoke call; the owner can remove
+  the app in Etsy account settings, Apps.
+
+### Secrets (all in Secret Manager)
+
+| Name | What |
+|---|---|
+| `ETSY_KEYSTRING` | The app's keystring (also its OAuth client id) |
+| `ETSY_SHARED_SECRET` | The app's shared secret |
+| `ETSY_WEBHOOK_SECRET` | The webhook subscription's signing secret (`whsec_…`) |
+
+`CONNECTOR_TOKEN_KEY` locks Etsy's passes as it does Square's.
+
+### Etsy app
+
+"jk-small-business-manager", status Approved (Seller Apps), 10 requests a
+second and 10,000 a day. Callback URL:
+`https://small-business-manager-e879e.web.app/api/etsy/oauth-callback`.
+Webhook portal available; no subscription yet.
+
+### Not tested
+
+Etsy's real servers (no sandbox exists, and the session network does not
+reach api.etsy.com). The look-first run is the first real check.

@@ -22,3 +22,16 @@ describe("sync summary", () => {
     expect(summary({})).toBe("nothing new");
   });
 });
+
+describe("Etsy return trip and summaries", () => {
+  it("names Etsy, explains look-first, and the Etsy-only cases", () => {
+    expect(returnMessage("connected", "etsy")?.text).toMatch(/looks at your recent orders, without importing/);
+    expect(returnMessage("in-use", "etsy")?.text).toMatch(/That Etsy shop is already connected/);
+    expect(returnMessage("no-shop", "etsy")?.text).toMatch(/no shop/);
+    expect(returnMessage("declined", "square")?.text).toMatch(/Square wasn't connected/);
+  });
+  it("counts skipped in-person orders and looked-at orders in words", () => {
+    expect(summary({ orders: 3, skippedInPerson: 1 })).toBe("3 orders, 1 sold in person, skipped");
+    expect(summary({ previewed: 4 })).toBe("4 orders looked at");
+  });
+});

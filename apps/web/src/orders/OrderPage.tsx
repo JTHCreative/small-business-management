@@ -4,7 +4,7 @@ import type { Order } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
-import { syncSquare } from "../data/connections";
+import { syncProvider } from "../data/connections";
 import { handBackToSource, nextSteps, saveOrderNotes, setOrderStatus, useOrder, type OrderStatus, type WithId } from "../data/orders";
 import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
@@ -45,7 +45,7 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
     try {
       await handBackToSource(businessId, user.uid, order.id);
       // Fetch it now rather than at the next sale or overnight; a failure here only delays it.
-      if (order.source === "square") await syncSquare(businessId).catch(() => undefined);
+      if (order.source === "square" || order.source === "etsy") await syncProvider(order.source, businessId).catch(() => undefined);
     } catch (e) {
       setError(explain(e, "Couldn't change this order. Try again."));
     } finally {

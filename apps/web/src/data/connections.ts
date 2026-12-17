@@ -11,17 +11,23 @@ export const useConnection = (businessId: string, provider: string) =>
 export const useSyncRuns = (businessId: string) =>
   useLiveQuery<SyncRun & { reason?: string }>(() => query(col(businessId, "syncRuns"), orderBy("startedAt", "desc"), limit(5)), [businessId]);
 
-const connectCall = httpsCallable<{ businessId: string }, { url: string }>(functions, "squareConnect");
-const syncCall = httpsCallable<{ businessId: string }, void>(functions, "squareSyncNow");
-const disconnectCall = httpsCallable<{ businessId: string }, void>(functions, "squareDisconnect");
+export type Provider = "square" | "etsy";
+export const PROVIDER_NAME: Record<Provider, string> = { square: "Square", etsy: "Etsy" };
 
-/** Sends the browser to Square to approve the connection; Square sends it back to /connections. */
-export async function connectSquare(businessId: string): Promise<void> {
-  const { data } = await connectCall({ businessId });
-  window.location.assign(data.url);
+const call = (name: string) => httpsCallable<{ businessId: string }, { url?: string } | void>(functions, name);
+const CALLS = {
+  square: { connect: call("squareConnect"), sync: call("squareSyncNow"), disconnect: call("squareDisconnect") },
+  etsy: { connect: call("etsyConnect"), sync: call("etsySyncNow"), disconnect: call("etsyDisconnect") },
+};
+
+/** Sends the browser to the platform to approve the connection; it sends it back to /connections. */
+export async function connectProvider(provider: Provider, businessId: string): Promise<void> {
+  const { data } = await CALLS[provider].connect({ businessId });
+  if (data && data.url) window.location.assign(data.url);
 }
-export const syncSquare = async (businessId: string) => { await syncCall({ businessId }); };
-export const disconnectSquare = async (businessId: string) => { await disconnectCall({ businessId }); };
+export const syncProvider = async (provider: Provider, businessId: string) => { await CALLS[provider].sync({ businessId }); };
+export const disconnectProvider = async (provider: Provider, businessId: string) => { await CALLS[provider].disconnect({ businessId }); };
+export const syncSquare = (businessId: string) => syncProvider("square", businessId);
 
 /** The server's own messages are written for people; the SDK's are not. */
 export function connectionFailure(error: unknown): string {
@@ -32,14 +38,18 @@ export function connectionFailure(error: unknown): string {
   return "That didn't go through. Try again.";
 }
 
-/** What Square's return trip to /connections?square=… means, in words. Null when there is nothing to say. */
-export function returnMessage(result: string | null): { ok: boolean; text: string } | null {
+/** What a platform's return trip to /connections?square=… or ?etsy=… means, in words. Null when there is nothing to say. */
+export function returnMessage(result: string | null, provider: Provider = "square"): { ok: boolean; text: string } | null {
+  const name = PROVIDER_NAME[provider];
   switch (result) {
     case null: return null;
-    case "connected": return { ok: true, text: "Square is connected. The first sync has started; it can take a minute." };
-    case "declined": return { ok: false, text: "Square wasn't connected: the request was declined on Square's page." };
-    case "expired": return { ok: false, text: "That connection link had expired. Press Connect Square again." };
-    case "in-use": return { ok: false, text: "That Square account is already connected to another business in this app." };
-    default: return { ok: false, text: "Square couldn't be connected. Try again in a moment." };
+    case "connected": return { ok: true, text: provider === "etsy"
+      ? "Etsy is connected. First the app looks at your recent orders, without importing any, to learn which ones were sold in person."
+      : `${name} is connected. The first sync has started; it can take a minute.` };
+    case "declined": return { ok: false, text: `${name} wasn't connected: the request was declined on ${name}'s page.` };
+    case "expired": return { ok: false, text: `That connection link had expired. Press Connect ${name} again.` };
+    case "in-use": return { ok: false, text: `That ${name} ${provider === "etsy" ? "shop" : "account"} is already connected to another business in this app.` };
+    case "no-shop": return { ok: false, text: "That Etsy account has no shop to connect." };
+    default: return { ok: false, text: `${name} couldn't be connected. Try again in a moment.` };
   }
 }
