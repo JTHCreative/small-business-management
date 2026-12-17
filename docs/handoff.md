@@ -110,7 +110,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
-| Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On branch `claude/pensive-cerf-2hvcz4` | `c17593d`…`f153750` |
+| Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
 
 Tests at last run (2026-12-17): 50 app unit, 62 security rule, 55 server
@@ -168,8 +168,7 @@ folder and are gone; the checks they made are described in each commit).
    `payment.customer_id` is a possible follow-up (many are nameless
    auto-created profiles). This account's card fees are cancelled by an equal
    ADJUSTMENT fee line, so $0 fees are correct. Check whether a refund keeps a
-   fee (connectors.md, Not yet). Merge the branch into main when the owner
-   says so.
+   fee (connectors.md, Not yet).
 6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply
    for the Etsy app meanwhile.
 
