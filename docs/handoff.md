@@ -118,7 +118,8 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
 | Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. On branch | `8aac330`…`e6e36b2` |
-| Etsy connector (server, look-first mode, Connections card, tests) | Deployed 2026-12-17 (functions, hosting); `ETSY_WEBHOOK_SECRET` is a placeholder; shop not yet connected. On branch | `eb28a8d`…`8891cc5` |
+| Etsy connector (server, look-first mode, Connections card, tests) | Live; shop OurJKAdventures connected; importing since 2026-12-17 with rule "paid other, no shipment". `ETSY_WEBHOOK_SECRET` is still a placeholder (no subscription yet). On branch | `eb28a8d`…`30fbf51` |
+| First Etsy import | 37 orders: 26 in-person copies auto-merged into Square sales (5.5-13 s apart; 1 matched without Square's $7 shipping), 11 online sales counted. Money: income $1,006.82 (Square $678.34, Etsy $328.48), Etsy fees $12.61. No suggestions waiting | n/a |
 | Sync summary counts a merged Square profile once | Live (went out with the Etsy deploy) | `758ecc7` |
 | Merging the same sale recorded twice (auto for strong matches, suggestions, by hand, unmerge); Etsy in-person copies imported and merged | Live 2026-12-17 (rules, functions, hosting); on branch | `bfec793` and after |
 
@@ -177,14 +178,12 @@ folder and are gone; the checks they made are described in each commit).
    3 of 17 in the live account had names on 2026-12-17). This account's card fees are cancelled by an equal
    ADJUSTMENT fee line, so $0 fees are correct. Check whether a refund keeps a
    fee (connectors.md, Not yet).
-6. **Etsy live** (connectors.md, Etsy): secrets `ETSY_KEYSTRING`,
-   `ETSY_SHARED_SECRET`, `ETSY_WEBHOOK_SECRET` (placeholder until a webhook
-   subscription exists), deploy functions and hosting, owner connects, read
-   the look-first run, agree the in-person rule, switch importing on, then
-   create the webhook subscription and store its real secret. In the
-   look-first run, also check `previewKeys` for a field pointing back to
-   Square (exact ID matching beats amount and time), and tune the matching
-   windows in `functions/src/connectors/duplicates.ts` on real copies.
+6. **Etsy webhook**: create the subscription in Etsy's webhook portal (URL
+   `https://small-business-manager-e879e.web.app/api/etsy/webhook`, events
+   order.paid, order.shipped, order.delivered, order.canceled), add its
+   signing secret as a new version of `ETSY_WEBHOOK_SECRET`, redeploy
+   `etsyWebhook`, and check the first delivery in its logs (Etsy's payload
+   docs were reported wrong at launch). Until then the 3-hourly check runs.
 7. Then Meta (8), phone and Windows apps (10).
 
 Smaller gaps, none blocking: media on social posts, Luna looking up clients,
