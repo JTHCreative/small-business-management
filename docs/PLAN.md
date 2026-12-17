@@ -114,7 +114,7 @@ Platform tokens are held server-side only.
 1. Foundation: data layer, sign-in, business and roles (done; live Firebase project still to be created)
 2. Design system and app shell (navigation, themes, Home grid) (done)
 3. Inventory and Orders (done)
-4. Square connector
+4. Square connector (built: read-only import, tested against a pretend Square; not yet connected to a real Square account). See [connectors.md](connectors.md)
 5. Money (done, except profit per product, which needs the cost of each item recorded at the time of sale)
 6. Luna (done, running in the business's own Cloud Functions; untested against the real Claude API until a key is added)
 7. Etsy connector

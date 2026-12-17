@@ -10,6 +10,7 @@ work log, the ledger and the next steps.
 |---|---|
 | [PLAN.md](PLAN.md) | The product plan, stack, and the numbered build order with status |
 | [going-live.md](going-live.md) | Exactly what a live Firebase project needs and the order of work |
+| [connectors.md](connectors.md) | Square connector: what it imports, settings, secrets, Square app setup, tests |
 | [data-model.md](data-model.md) | Collections, roles, how the books are kept, indexes, known limits, how to run things |
 | [assistant.md](assistant.md) | How Luna works, her key, cost controls, model settings |
 | [design-system.md](design-system.md) | Tokens, themes, the three font choices |
@@ -75,6 +76,8 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 - **Cloud Build installs `functions/package.json` from npm.** List only real npm
   packages there; in-repo packages (`@sbm/schema`) are bundled by esbuild and
   must not be listed. Rehearse by installing the package in an empty folder.
+- **Functions settings live in `functions/.env`** (committed, not secret).
+  Without it the emulator stops to ask for each setting and tests hang.
 - **Google sign-in cannot be tried from a session**: the popup needs
   `apis.google.com`, which the network allowlist blocks. Everything after the
   popup is tested with emulator-made Google accounts (`accounts:signInWithIdp`
@@ -100,9 +103,10 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
+| Square connector, phase 1 (server, Connections page, tests) | Built and tested locally, on branch `claude/pensive-cerf-2hvcz4`; not deployed | `c17593d` and after |
 
-Tests at last run (2026-12-16): 47 app unit, 61 security rule, 36 server
-function, all passing, plus
+Tests at last run (2026-12-17): 50 app unit, 62 security rule, 54 server
+function (18 of them Square), all passing, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
 folder and are gone; the checks they made are described in each commit).
 
@@ -147,8 +151,13 @@ folder and are gone; the checks they made are described in each commit).
    and a monthly spend limit at Anthropic if not done; upgrade
    `firebase-functions` from 6.x (breaking changes, plan it separately);
    consider keyless Claude API access from Google Cloud instead of a stored key.
-5. Then, in the owner's order of preference: Square connector (build step 4),
-   Etsy (7), Meta (8), phone and Windows apps (10).
+5. **Square live.** The owner creates a Square developer app (steps in
+   connectors.md); then secrets, `functions/.env.small-business-manager-e879e`,
+   deploy rules, functions and hosting, and the owner presses Connect Square.
+   Optionally test first against Square's sandbox from a session (needs the
+   sandbox host allowed and a sandbox token through request_credential).
+6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply
+   for the Etsy app meanwhile.
 
 Smaller gaps, none blocking: media on social posts, Luna looking up clients,
 profit per product, image thumbnails, team invitations, App Check, backups.

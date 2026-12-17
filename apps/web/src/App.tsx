@@ -16,7 +16,7 @@ import { ProductPage } from "./inventory/ProductPage";
 import { NewOrderPage } from "./orders/NewOrderPage";
 import { OrderPage } from "./orders/OrderPage";
 import { OrdersPage } from "./orders/OrdersPage";
-import { Placeholder, SECTIONS } from "./pages/Placeholder";
+import { ConnectionsPage } from "./connections/ConnectionsPage";
 import { Settings } from "./pages/Settings";
 import { Shell } from "./shell/Shell";
 import { ThemeProvider } from "./theme/ThemeProvider";
@@ -51,7 +51,7 @@ function Gate() {
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="inventory/new" element={<StaffOnly to="/inventory"><NewProductPage /></StaffOnly>} />
           <Route path="inventory/:productId" element={<ProductPage />} />
-          {SECTIONS.map(({ path, ...props }) => <Route key={path} path={path} element={<Placeholder {...props} />} />)}
+          <Route path="connections" element={<ConnectionsPage />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

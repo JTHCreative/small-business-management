@@ -65,6 +65,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `users/{uid}` | `user` | self | self |
 | `users/{uid}/memberships/{b}` | `membership` | self | server only |
 | `allowedEmails/{email}` | none (`note` only) | own address only | console / Admin SDK only |
+| `squareMerchants/{id}`, `oauthStates/{state}`, `syncRequests/{id}`, `businesses/{b}/tokens/{provider}` | connector internals, see [connectors.md](connectors.md) | none | server only |
 | `businesses/{b}` | `business` | members | owner (`ownerUid` fixed) |
 | `…/members/{uid}` | `member` | members | owner |
 | `…/dashboards/{uid}` | `dashboard` | that user | that user |

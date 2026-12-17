@@ -59,6 +59,20 @@
     ],
     "rewrites": [
       {
+        "source": "/api/square/oauth-callback",
+        "function": {
+          "functionId": "squareOAuthCallback",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/square/webhook",
+        "function": {
+          "functionId": "squareWebhook",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
@@ -100,6 +114,15 @@
           {
             "key": "Cache-Control",
             "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/api/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
           }
         ]
       }

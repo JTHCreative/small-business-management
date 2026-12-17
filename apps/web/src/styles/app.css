@@ -156,6 +156,16 @@ button, input, select { font: inherit; color: inherit; }
 .status { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-data); font-size: var(--text-small); font-weight: 600; }
 .status-warning { color: var(--status-warning); }
 .status-critical { color: var(--status-critical); }
+.status-ok { color: var(--status-good, var(--ink-soft)); }
+
+/* ------------------------------------------------------------ connections */
+.page > .card.connection-card { justify-items: stretch; }
+.connection-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.connection-head h2, .connection-card h2 { margin: 0; }
+.connection-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0; }
+.connection-facts dt { color: var(--ink-muted); }
+.connection-facts dd { margin: 0; }
+.sync-runs { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
 .tile dt { color: var(--ink-muted); font-size: var(--text-small); }

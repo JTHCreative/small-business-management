@@ -43,6 +43,12 @@ function ProductView({ catalog, productId }: { catalog: Catalog; productId: stri
         <h1>{product.name}</h1>
         {product.status !== "active" && <span className="tag tag-lg">{titleCase(product.status)}</span>}
       </div>
+      {product.source && product.source !== "manual" && (
+        <p className="notice">
+          This product comes from {titleCase(product.source)}. Its name, prices and stock counts update from there at every sync,
+          so change them in {titleCase(product.source)}: changes made here would be replaced.
+        </p>
+      )}
 
       {rows.length === 0 && <p className="muted">This product has nothing to sell yet. Add a version with a SKU and price.</p>}
       {rows.map((row) => <VariantCard key={row.variant.id} row={row} catalog={catalog} canEdit={canEdit} onEdit={() => setEditingVariant(row)} showName={rows.length > 1} />)}
