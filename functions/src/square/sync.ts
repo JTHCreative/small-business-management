@@ -6,7 +6,8 @@
  * last run (with a 3-day overlap, because Square fills in card fees a little
  * after the sale). Orders feed Money through the existing ledger functions.
  */
-import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
+import { handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert as save, type Item, type SyncOutcome as Outcome } from "../connectors/common";
 import { allPages, obtainToken, squareClient, SquareError, type Fetch, type SquareClient, type SquareEnv } from "./api";
 import { open, seal } from "./crypto";
 import {
@@ -18,8 +19,6 @@ export const SQUARE_ACTOR = "system:square";
 /** How far back the first sync reaches for orders. */
 export const FIRST_IMPORT_DAYS = 365;
 const OVERLAP_MS = 3 * 24 * 3600 * 1000;
-/** A run that has not finished after this long is assumed to have died. */
-const LEASE_MS = 9 * 60 * 1000;
 /** Refresh the access pass when it has less than this left (Square's last 30 days). */
 const REFRESH_WITHIN_MS = 7 * 24 * 3600 * 1000;
 
@@ -69,51 +68,10 @@ async function accessToken(db: Firestore, businessId: string, cfg: SquareConfig,
 
 // ------------------------------------------------------------------ writing
 
-type Item = { id: string; data: Record<string, unknown> };
+const upsert = (db: Firestore, collection: string, items: Item[], now: Timestamp, handSet?: Parameters<typeof save>[5]) =>
+  save(db, collection, items, now, SQUARE_ACTOR, handSet);
 
-/**
- * Creates or updates synced documents. Audit "created" fields are set only on
- * documents that are new; fields a person added (a reorder point, notes) stay.
- * `handSet` names fields a person chose on an existing document, which the
- * sync then leaves alone.
- */
-async function upsert(db: Firestore, collection: string, items: Item[], now: Timestamp, handSet?: (existing: DocumentData) => string[]): Promise<number> {
-  let written = 0;
-  for (let i = 0; i < items.length; i += 300) {
-    const chunk = items.slice(i, i + 300);
-    const refs = chunk.map((it) => db.doc(`${collection}/${it.id}`));
-    const snaps = refs.length ? await db.getAll(...refs) : [];
-    const batch = db.batch();
-    chunk.forEach((it, j) => {
-      const stamp = { updatedAt: now, updatedBy: SQUARE_ACTOR, syncedAt: now };
-      const created = snaps[j].exists ? {} : { createdAt: now, createdBy: SQUARE_ACTOR };
-      const data = { ...it.data };
-      if (snaps[j].exists && handSet) for (const k of handSet(snaps[j].data()!)) delete data[k];
-      batch.set(refs[j], { ...data, ...stamp, ...created }, { merge: true });
-    });
-    await batch.commit();
-    written += chunk.length;
-  }
-  return written;
-}
-
-/** Which Square-owned order fields a person has taken over. */
-export function handSetOrderFields(existing: DocumentData): string[] {
-  return [
-    ...(existing.statusSetByHand === true ? ["status"] : []),
-    ...(existing.clientSetByHand === true ? ["customerId", "customerName"] : []),
-  ];
-}
-
-/** Removes order lines that are no longer on the order in Square. */
-async function pruneLines(db: Firestore, orderPath: string, keep: Set<string>): Promise<void> {
-  const existing = await db.collection(`${orderPath}/lines`).where("source", "==", "square").get();
-  const stale = existing.docs.filter((d) => !keep.has(d.id));
-  if (!stale.length) return;
-  const batch = db.batch();
-  stale.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
-}
+export { handSetOrderFields };
 
 // ------------------------------------------------------------------ fetching
 
@@ -237,9 +195,8 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
   // A refund arrives as a new "return" order; the sale it refunds is fetched again so its total follows.
   const have = new Set(changed.map((o) => o.id));
   // Orders a person handed back to Square ("Follow Square again") are read again even if Square has not changed them.
-  const handedBack = await db.collection(`${root}/orders`).where("refetch", "==", true).get();
-  const again = handedBack.docs.map((d) => d.get("externalId") as string | undefined).filter((id): id is string => Boolean(id));
-  const sources = [...new Set([...changed.filter(isReturnOnly).flatMap(returnSources), ...again])].filter((id) => !have.has(id));
+  const handedBack = await handedBackOrders(db, businessId, "square");
+  const sources = [...new Set([...changed.filter(isReturnOnly).flatMap(returnSources), ...handedBack.ids])].filter((id) => !have.has(id));
   const orders = [...changed.filter((o) => !isReturnOnly(o)), ...(await fetchOrdersById(sq, sources))];
   const payments = await fetchPayments(sq, orders);
   const customerIds = [...new Set(orders.map((o) => buyerId(o, payments.get(o.id))).filter((id): id is string => Boolean(id)))];
@@ -249,14 +206,10 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
 
   const mapped = orders.map((o) => mapOrder(o, customers, currency, payments.get(o.id) ?? [])).filter((o): o is NonNullable<typeof o> => o !== null);
   await upsert(db, `${root}/orders`, mapped.map(({ id, data }) => ({ id, data })), at, handSetOrderFields);
-  if (!handedBack.empty) {
-    const batch = db.batch();
-    handedBack.docs.forEach((d) => batch.update(d.ref, { refetch: FieldValue.delete() }));
-    await batch.commit();
-  }
+  await handedBack.clear();
   for (const o of mapped) {
     await upsert(db, `${root}/orders/${o.id}/lines`, o.lines, at);
-    await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)));
+    await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)), "square");
   }
 
   const newest = changed.map((o) => o.updated_at).filter((s): s is string => Boolean(s)).sort().pop();
@@ -271,65 +224,24 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
 
 // ------------------------------------------------------------------ public entry
 
-export type SyncOutcome = { ran: boolean; status?: "succeeded" | "failed"; counts?: SyncCounts; error?: string };
+export type SyncOutcome = Outcome<SyncCounts>;
 
 /**
  * Runs a sync unless one is already running for this business; in that case
  * it asks the running one to go round once more, so no change is missed.
  */
-export async function runSquareSync(db: Firestore, businessId: string, cfg: SquareConfig, reason: string, now = () => new Date()): Promise<SyncOutcome> {
-  const tokenRef = db.doc(tokenPath(businessId));
-  const claim = async (): Promise<StoredToken | null> => db.runTransaction(async (tx) => {
-    const snap = await tx.get(tokenRef);
-    if (!snap.exists) return null;
-    const t = snap.data() as StoredToken;
-    if (t.syncLeaseUntil && t.syncLeaseUntil.toMillis() > now().getTime()) {
-      tx.update(tokenRef, { rerun: true });
-      return null;
-    }
-    tx.update(tokenRef, { syncLeaseUntil: Timestamp.fromMillis(now().getTime() + LEASE_MS), rerun: false });
-    return t;
+export function runSquareSync(db: Firestore, businessId: string, cfg: SquareConfig, reason: string, now = () => new Date()): Promise<SyncOutcome> {
+  return runConnectorSync<StoredToken, SyncCounts>({
+    db, businessId, provider: "square", reason, now,
+    tokenRef: db.doc(tokenPath(businessId)),
+    connectionRef: db.doc(connectionPath(businessId)),
+    work: async (stored, at) => {
+      const token = await accessToken(db, businessId, cfg, stored, at);
+      return { counts: await syncOnce(db, businessId, squareClient(cfg.env, token, cfg.fetch, cfg.apiVersion), stored, at) };
+    },
+    unauthorized: (e) => e instanceof SquareError && e.unauthorized,
+    expiredMessage: "Square no longer accepts this connection. Connect Square again.",
   });
-
-  let stored = await claim();
-  if (!stored) return { ran: false };
-  let outcome: SyncOutcome = { ran: true };
-  try {
-    for (let round = 0; round < 3; round++) {
-      outcome = await oneRun(db, businessId, cfg, stored, reason, now());
-      const after = (await tokenRef.get()).data() as StoredToken | undefined;
-      if (!after?.rerun || outcome.status === "failed") break;
-      await tokenRef.update({ rerun: false });
-      stored = after;
-    }
-  } finally {
-    await tokenRef.update({ syncLeaseUntil: FieldValue.delete() }).catch(() => { /* disconnected meanwhile */ });
-  }
-  return outcome;
-}
-
-async function oneRun(db: Firestore, businessId: string, cfg: SquareConfig, stored: StoredToken, reason: string, now: Date): Promise<SyncOutcome> {
-  const runRef: DocumentReference = db.collection(`businesses/${businessId}/syncRuns`).doc();
-  const startedAt = Timestamp.fromDate(now);
-  await runRef.set({ provider: "square", status: "running", startedAt, reason });
-  try {
-    const token = await accessToken(db, businessId, cfg, stored, now);
-    const counts = await syncOnce(db, businessId, squareClient(cfg.env, token, cfg.fetch, cfg.apiVersion), stored, now);
-    const finishedAt = Timestamp.now();
-    await runRef.update({ status: "succeeded", finishedAt, counts });
-    await db.doc(connectionPath(businessId)).set({ status: "connected", lastSyncAt: finishedAt, lastError: FieldValue.delete(), updatedAt: finishedAt }, { merge: true });
-    return { ran: true, status: "succeeded", counts };
-  } catch (e) {
-    const expired = e instanceof SquareError && e.unauthorized;
-    const message = expired
-      ? "Square no longer accepts this connection. Connect Square again."
-      : `Sync failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
-    console.error("square sync failed", businessId, e);
-    const finishedAt = Timestamp.now();
-    await runRef.update({ status: "failed", finishedAt, errors: [message] });
-    await db.doc(connectionPath(businessId)).set({ status: expired ? "expired" : "error", lastError: message, updatedAt: finishedAt }, { merge: true });
-    return { ran: true, status: "failed", error: message };
-  }
 }
 
 export { sqId };
