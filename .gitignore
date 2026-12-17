@@ -24,3 +24,7 @@ functions/lib/
 
 # Local secrets for the functions emulator
 .secret.local
+
+# Function settings are not secret and are committed on purpose.
+!functions/.env
+!functions/.env.small-business-manager-e879e
