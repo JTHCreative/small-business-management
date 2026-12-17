@@ -1,5 +1,5 @@
 import {
-  getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
+  deleteField, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
 import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
@@ -148,6 +148,80 @@ export async function setOrderStatus(businessId: string, uid: string, orderId: s
         variantId: n.variantId, locationId: n.locationId, delta: -n.delta, reason: "return", orderId, note: "Order cancelled", ...onCreate(uid),
       });
     }
+  });
+}
+
+/** Every status, in the order a sale normally moves through them. */
+export const ALL_STATUSES: OrderStatus[] = ["open", "paid", "shipped", "completed", "cancelled", "refunded"];
+
+export const isSynced = (o: { source?: string }) => Boolean(o.source && o.source !== "manual");
+
+/**
+ * Set any status, from anywhere (the status menu). On a hand-entered order the
+ * stock follows: cancelling puts back what the order took, and un-cancelling
+ * takes it again. On a synced order only the status changes, and it is marked
+ * as set by hand so the next sync leaves it alone; the platform is not changed.
+ */
+export async function changeOrderStatus(businessId: string, uid: string, orderId: string, to: OrderStatus) {
+  const orderRef = ref(businessId, "orders", orderId);
+  const moves = (await getDocs(query(col(businessId, "stockMovements"), where("orderId", "==", orderId)))).docs.map((d) => d.data() as StockMovement);
+  await runTransaction(db, async (tx) => {
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    const from = order.get("status") as OrderStatus;
+    if (from === to) return;
+    const synced = isSynced({ source: order.get("source") });
+
+    // What this order should have taken from each shelf: its sales, unless cancelled.
+    const net = new Map<string, { variantId: string; locationId: string; now: number; sold: number }>();
+    if (!synced) {
+      for (const m of moves) {
+        const key = stockLevelId(m.variantId, m.locationId);
+        const cur = net.get(key) ?? { variantId: m.variantId, locationId: m.locationId, now: 0, sold: 0 };
+        cur.now += m.delta;
+        if (m.reason === "sale") cur.sold += m.delta;
+        net.set(key, cur);
+      }
+    }
+    const changes = [...net.values()]
+      .map((n) => ({ ...n, delta: (to === "cancelled" ? 0 : n.sold) - n.now }))
+      .filter((n) => n.delta !== 0);
+    const levels = await Promise.all(changes.map(async (n) => {
+      const levelRef = ref(businessId, "stockLevels", stockLevelId(n.variantId, n.locationId));
+      return { n, levelRef, snap: await tx.get(levelRef) };
+    }));
+
+    const shipped = to === "shipped" && !order.get("fulfilment.shippedAt") ? { "fulfilment.shippedAt": onUpdate(uid).updatedAt } : {};
+    tx.update(orderRef, { status: to, ...(synced ? { statusSetByHand: true } : {}), ...shipped, ...onUpdate(uid) });
+    for (const { n, levelRef, snap } of levels) {
+      if (snap.exists()) tx.update(levelRef, { quantity: (snap.get("quantity") as number) + n.delta, ...onUpdate(uid) });
+      tx.set(ref(businessId, "stockMovements", newId(businessId, "stockMovements")), {
+        variantId: n.variantId, locationId: n.locationId, delta: n.delta, reason: n.delta > 0 ? "return" : "sale", orderId,
+        note: n.delta > 0 ? "Order cancelled" : "Order reinstated", ...onCreate(uid),
+      });
+    }
+  });
+}
+
+/** Link an order to a client, or to none (a walk-up sale). On a synced order this sticks through syncs. */
+export async function setOrderClient(businessId: string, uid: string, orderId: string, client: { id: string; name: string } | null) {
+  await runTransaction(db, async (tx) => {
+    const orderRef = ref(businessId, "orders", orderId);
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    tx.update(orderRef, {
+      customerId: client ? client.id : deleteField(),
+      customerName: client ? client.name : deleteField(),
+      ...(isSynced({ source: order.get("source") }) ? { clientSetByHand: true } : {}),
+      ...onUpdate(uid),
+    });
+  });
+}
+
+/** "Follow Square again": forget what was set by hand; the next sync reads the order afresh. */
+export async function handBackToSource(businessId: string, uid: string, orderId: string) {
+  await runTransaction(db, async (tx) => {
+    tx.update(ref(businessId, "orders", orderId), { statusSetByHand: deleteField(), clientSetByHand: deleteField(), refetch: true, ...onUpdate(uid) });
   });
 }
 

@@ -3,11 +3,14 @@ import { useParams } from "react-router-dom";
 import type { Order } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
-import { nextSteps, saveOrderNotes, setOrderStatus, useOrder, type OrderStatus, type WithId } from "../data/orders";
+import { useCustomers } from "../data/clients";
+import { syncSquare } from "../data/connections";
+import { handBackToSource, nextSteps, saveOrderNotes, setOrderStatus, useOrder, type OrderStatus, type WithId } from "../data/orders";
 import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
-import { StatusBadge } from "./StatusBadge";
+import { ClientPicker } from "./ClientPicker";
+import { StatusMenu } from "./StatusMenu";
 
 export function OrderPage() {
   const { orderId = "" } = useParams();
@@ -32,6 +35,23 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"ship" | "cancel" | null>(null);
+  const customers = useCustomers(businessId);
+  const clients = customers.status === "ready" ? customers.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const handSet = [order.statusSetByHand && "status", order.clientSetByHand && "client"].filter(Boolean) as string[];
+
+  async function followSource() {
+    setBusy(true);
+    setError(null);
+    try {
+      await handBackToSource(businessId, user.uid, order.id);
+      // Fetch it now rather than at the next sale or overnight; a failure here only delays it.
+      if (order.source === "square") await syncSquare(businessId).catch(() => undefined);
+    } catch (e) {
+      setError(explain(e, "Couldn't change this order. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function move(to: OrderStatus, shipment?: { carrier?: string; trackingNumber?: string }) {
     setBusy(true);
@@ -59,9 +79,15 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
     <>
       <div className="page-head">
         <h1>{order.customerName || "Walk-up sale"}</h1>
-        <StatusBadge status={order.status} />
+        <StatusMenu order={order} canEdit={canEdit} />
       </div>
       <p className="muted">{titleCase(order.channel)} · {shortDateTime(toDate(order.placedAt))}</p>
+      {canEdit && (
+        <div className="field-inline">
+          <span className="muted">Client</span>
+          <ClientPicker order={order} clients={clients} canEdit={canEdit} />
+        </div>
+      )}
 
       {steps.length > 0 && (
         <div className="toolbar">
@@ -70,7 +96,17 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
           ))}
         </div>
       )}
-      {synced && <p className="notice">This order came from {titleCase(order.source!)}. Its status is managed there and updates here automatically.</p>}
+      {synced && (
+        <div className="notice hand-set">
+          <span>
+            This order came from {titleCase(order.source!)} and updates from there automatically
+            {handSet.length ? `, except the ${handSet.join(" and ")}, which you set by hand.` : "."}
+          </span>
+          {handSet.length > 0 && canEdit && (
+            <button type="button" className="linklike" onClick={followSource} disabled={busy}>Follow {titleCase(order.source!)} again</button>
+          )}
+        </div>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <div className="card table-card">
@@ -112,7 +148,7 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
       {asking === "ship" && <ShipDialog busy={busy} onClose={() => setAsking(null)} onConfirm={(s) => move("shipped", s)} />}
       {asking === "cancel" && (
         <Dialog title="Cancel this order?" onClose={() => setAsking(null)}>
-          <p>Any stock this order took will be put back. This can't be undone.</p>
+          <p>Any stock this order took will be put back, and the sale leaves Money. You can change the status back later.</p>
           <div className="dialog-actions">
             <button className="btn" onClick={() => setAsking(null)} disabled={busy}>Keep order</button>
             <button className="btn btn-primary" onClick={() => move("cancelled")} disabled={busy}>{busy ? "Cancelling…" : "Cancel order"}</button>

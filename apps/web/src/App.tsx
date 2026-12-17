@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { BusinessProvider, hasRole, useBusiness } from "./business/BusinessProvider";
 import { BrandPage } from "./brand/BrandPage";
 import { ClientPage, ClientsPage } from "./clients/ClientsPage";
+import { NewClientPage } from "./clients/NewClientPage";
 import { Home } from "./home/Home";
 import { LegalPage } from "./legal/LegalPage";
 import { PartnerPage, PartnersPage } from "./partners/PartnersPage";
@@ -41,6 +42,7 @@ function Gate() {
           <Route path="orders/new" element={<StaffOnly to="/orders"><NewOrderPage /></StaffOnly>} />
           <Route path="orders/:orderId" element={<OrderPage />} />
           <Route path="clients" element={<ClientsPage />} />
+          <Route path="clients/new" element={<StaffOnly to="/clients"><NewClientPage /></StaffOnly>} />
           <Route path="clients/:clientId" element={<ClientPage />} />
           <Route path="partners" element={<PartnersPage />} />
           <Route path="partners/:partnerId" element={<PartnerPage />} />

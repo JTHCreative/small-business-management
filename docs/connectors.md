@@ -13,7 +13,7 @@ read-only). Etsy and Meta are not started.
 | Items | `products/square_<id>` | Items gone from Square are archived, never deleted |
 | Variations | `variants/square_<id>` | No SKU in Square: `SQ-<last 8 of id>` |
 | Stock counts (in stock) | `stockLevels/square_<variation>_square_<location>` | Fractions rounded down. A reorder point set in the app survives syncs |
-| Customers on orders | `customers/square_<id>` | Only customers that appear on imported orders |
+| Customers on orders | `customers/square_<id>` | Taken from the order, or (as Square usually does it) from its payment. **Named profiles only**: Square's blank "instant profiles" from card taps are skipped, and those sales stay "Walk-up sale" |
 | Orders | `orders/square_<id>` and `lines/square_<uid>` | Drafts and refund records skipped. Card fees and refunded amounts come from each order's payments |
 
 **How Square reports refunds and fees** (found by testing against the
@@ -37,6 +37,15 @@ not write stock movements here.
 The first sync reaches back 365 days for orders. Later syncs fetch orders
 updated since the last one, minus 3 days, because Square fills in card fees a
 little after the sale.
+
+### Changes made by hand
+
+On a Square order, a person can set the **status** (status menu) or the
+**client** (client picker) in the app. The order then carries
+`statusSetByHand` / `clientSetByHand`, and syncs leave those fields alone.
+Square itself is never changed. "Follow Square again" removes both markers
+and sets `refetch`, so the next sync reads the order afresh even if it is
+older than the sync window; the app also asks for a sync straight away.
 
 ### How it stays current
 

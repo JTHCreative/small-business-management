@@ -112,10 +112,11 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
+| Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Built and tested locally, on branch; not deployed | `8aac330` and after |
 
-Tests at last run (2026-12-17): 50 app unit, 62 security rule, 55 server
-function (19 of them Square), all passing, plus a sync against Square's
-sandbox, plus
+Tests at last run (2026-12-17): 50 app unit, 65 security rule, 56 server
+function (20 of them Square), all passing, plus a sync against Square's
+sandbox, plus a 27-step browser run of the order controls, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
 folder and are gone; the checks they made are described in each commit).
 
@@ -163,10 +164,8 @@ folder and are gone; the checks they made are described in each commit).
    `firebase-functions` from 6.x (breaking changes, plan it separately);
    consider keyless Claude API access from Google Cloud instead of a stored key.
 5. **Square follow-ups.** The owner compares a year's sales and a few stock
-   counts with Square. Square attaches customers to payments, not orders, so
-   Square sales show as "Walk-up sale" and no clients came in; picking up
-   `payment.customer_id` is a possible follow-up (many are nameless
-   auto-created profiles). This account's card fees are cancelled by an equal
+   counts with Square. Clients now come from payments (named profiles only;
+   3 of 17 in the live account had names on 2026-12-17). This account's card fees are cancelled by an equal
    ADJUSTMENT fee line, so $0 fees are correct. Check whether a refund keeps a
    fee (connectors.md, Not yet).
 6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply

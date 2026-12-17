@@ -476,3 +476,17 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
   .cal-add { opacity: 1; width: 20px; height: 20px; }
   .color-row { grid-template-columns: 32px 1fr 90px auto; }
 }
+
+/* ------------------------------------------------------- order controls */
+.status-menu { position: relative; display: inline-block; }
+.status-menu-button { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-muted); border-radius: var(--radius-pill); }
+.status-menu-button:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
+.status-menu-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 160px; margin: 0; padding: var(--space-1); list-style: none;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-paper); }
+.status-menu-list button { display: flex; width: 100%; padding: 6px; border: 0; background: none; cursor: pointer; border-radius: var(--radius-sm, 6px); }
+.status-menu-list button:hover, .status-menu-list button:focus-visible { background: var(--surface-sunken); }
+.status-menu-list button[aria-checked="true"] { background: var(--surface-sunken); }
+.client-picker { display: inline-grid; gap: 2px; }
+.client-picker select { max-width: 220px; min-height: 34px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
+.hand-set { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.field-inline { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }

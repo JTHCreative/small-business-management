@@ -3,10 +3,12 @@ import { Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
+import { useCustomers } from "../data/clients";
 import { STATUS_LABEL, useOrders, type Channel, type OrderStatus } from "../data/orders";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData } from "../ui/bits";
-import { StatusBadge } from "./StatusBadge";
+import { ClientPicker } from "./ClientPicker";
+import { StatusMenu } from "./StatusMenu";
 
 const PAGE = 25;
 type StatusFilter = "all" | OrderStatus;
@@ -23,6 +25,9 @@ export function OrdersPage() {
   const [channel, setChannel] = useState<"all" | Channel>("all");
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(PAGE);
+  const canEdit = hasRole(role, "staff");
+  const customers = useCustomers(businessId);
+  const clients = useMemo(() => (customers.status === "ready" ? customers.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : []), [customers]);
 
   const state = useOrders(businessId, {
     status: status === "all" ? undefined : status,
@@ -54,7 +59,7 @@ export function OrdersPage() {
         <div className="filter-row">
           <label className="search">
             <Search size={16} aria-hidden />
-            <input type="search" placeholder="Search by customer" aria-label="Search orders by customer" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" placeholder="Search by client" aria-label="Search orders by client" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
             <option value="all">All channels</option>
@@ -73,17 +78,19 @@ export function OrdersPage() {
           <div className="card table-card">
             <table className="table">
               <thead>
-                <tr><th>Date</th><th>Customer</th><th>Channel</th><th>Status</th><th className="right">Total</th></tr>
+                <tr><th>Date</th><th>Client</th><th>Channel</th><th>Status</th><th className="right">Total</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
-                    <td data-label="Date">{shortDate(toDate(o.placedAt))}</td>
-                    <td data-label="Customer" className="primary">
-                      <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.customerName || "Walk-up sale"}</Link>
+                    <td data-label="Date" className="primary">
+                      <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Order from ${shortDate(toDate(o.placedAt))}, ${o.customerName || "walk-up sale"}`}>
+                        {shortDate(toDate(o.placedAt))}
+                      </Link>
                     </td>
+                    <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>
                     <td data-label="Channel">{titleCase(o.channel)}</td>
-                    <td data-label="Status"><StatusBadge status={o.status} /></td>
+                    <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>
                     <td data-label="Total" className="right num">{money(o.total, o.currency || business.currency)}</td>
                   </tr>
                 ))}

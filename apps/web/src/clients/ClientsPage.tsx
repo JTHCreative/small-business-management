@@ -134,6 +134,17 @@ export function ClientPage() {
 }
 
 function ClientDialog({ client, onClose, onSaved }: { client?: WithId<Customer>; onClose(): void; onSaved?(id: string): void }) {
+  return (
+    <Dialog title={client ? "Edit client" : "New client"} onClose={onClose}>
+      <ClientForm client={client} onCancel={onClose} onSaved={(id) => { onSaved?.(id); onClose(); }} autoFocus />
+    </Dialog>
+  );
+}
+
+/** The client form: in the dialog above, and on its own page (/clients/new). */
+export function ClientForm({ client, onCancel, onSaved, autoFocus }: {
+  client?: WithId<Customer>; onCancel(): void; onSaved(id: string, name: string): void | Promise<void>; autoFocus?: boolean;
+}) {
   const user = useUser();
   const { businessId } = useBusiness();
   const [name, setName] = useState(client?.name ?? "");
@@ -157,9 +168,12 @@ function ClientDialog({ client, onClose, onSaved }: { client?: WithId<Customer>;
     setError(null);
     const input: CustomerInput = { name: name.trim(), email: email.trim(), phone: phone.trim(), notes: notes.trim(), tags: parseTags(tags) };
     try {
-      if (client) await updateCustomer(businessId, user.uid, client.id, input);
-      else onSaved?.(await createCustomer(businessId, user.uid, input));
-      onClose();
+      if (client) {
+        await updateCustomer(businessId, user.uid, client.id, input);
+        await onSaved(client.id, input.name);
+      } else {
+        await onSaved(await createCustomer(businessId, user.uid, input), input.name);
+      }
     } catch (err) {
       setError(explain(err, "Couldn't save. Try again."));
       setBusy(false);
@@ -167,21 +181,19 @@ function ClientDialog({ client, onClose, onSaved }: { client?: WithId<Customer>;
   }
 
   return (
-    <Dialog title={client ? "Edit client" : "New client"} onClose={onClose}>
-      <form className="form" onSubmit={submit} noValidate>
-        <Field label="Name" error={show ? errors.name : null}><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus /></Field>
-        <div className="form-grid">
-          <Field label="Email" hint="Optional" error={show ? errors.email : null}><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} /></Field>
-          <Field label="Phone" hint="Optional"><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} /></Field>
-        </div>
-        <Field label="Tags" hint="Optional. Separate with commas, e.g. wholesale, local"><input value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} /></Field>
-        <Field label="Notes" hint="Optional. Only your team sees these."><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} /></Field>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-        </div>
-      </form>
-    </Dialog>
+    <form className="form" onSubmit={submit} noValidate>
+      <Field label="Name" error={show ? errors.name : null}><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus={autoFocus} /></Field>
+      <div className="form-grid">
+        <Field label="Email" hint="Optional" error={show ? errors.email : null}><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} /></Field>
+        <Field label="Phone" hint="Optional"><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} /></Field>
+      </div>
+      <Field label="Tags" hint="Optional. Separate with commas, e.g. wholesale, local"><input value={tags} onChange={(e) => setTags(e.target.value)} maxLength={300} /></Field>
+      <Field label="Notes" hint="Optional. Only your team sees these."><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} /></Field>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="dialog-actions">
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+      </div>
+    </form>
   );
 }
