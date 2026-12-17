@@ -110,7 +110,8 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Prepare for a live project | Done, on main | `ba7834d` |
 | Go live: rules, indexes, functions, hosting deployed | Done, on main | `d7d7089`, `982ff70` |
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
-| Square connector, phase 1 (server, Connections page, tests, sandbox run) | Deployed live 2026-12-17 (functions and hosting); real shop not yet connected. On branch `claude/pensive-cerf-2hvcz4` | `c17593d`…`f153750` |
+| Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On branch `claude/pensive-cerf-2hvcz4` | `c17593d`…`f153750` |
+| Order page table spacing fix | Live | `c19b3c6` |
 
 Tests at last run (2026-12-17): 50 app unit, 62 security rule, 55 server
 function (19 of them Square), all passing, plus a sync against Square's
@@ -161,11 +162,14 @@ folder and are gone; the checks they made are described in each commit).
    and a monthly spend limit at Anthropic if not done; upgrade
    `firebase-functions` from 6.x (breaking changes, plan it separately);
    consider keyless Claude API access from Google Cloud instead of a stored key.
-5. **Square live: connect the real shop.** Everything is deployed; the owner
-   presses Connect Square on the Connections page. Then check the first sync
-   (functions logs, `syncRuns`, Orders and Money against Square), and whether
-   Square keeps its card fee on a refund (connectors.md, Not yet). Merge the
-   branch into main when the owner says so.
+5. **Square follow-ups.** The owner compares a year's sales and a few stock
+   counts with Square. Square attaches customers to payments, not orders, so
+   Square sales show as "Walk-up sale" and no clients came in; picking up
+   `payment.customer_id` is a possible follow-up (many are nameless
+   auto-created profiles). This account's card fees are cancelled by an equal
+   ADJUSTMENT fee line, so $0 fees are correct. Check whether a refund keeps a
+   fee (connectors.md, Not yet). Merge the branch into main when the owner
+   says so.
 6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply
    for the Etsy app meanwhile.
 
