@@ -10,8 +10,8 @@ import { FieldValue, Timestamp, type DocumentReference, type Firestore } from "f
 import { allPages, obtainToken, squareClient, SquareError, type Fetch, type SquareClient, type SquareEnv } from "./api";
 import { open, seal } from "./crypto";
 import {
-  mapCatalog, mapCount, mapCustomer, mapLocation, mapOrder, sqId,
-  type SqCatalogObject, type SqCustomer, type SqInventoryCount, type SqLocation, type SqOrder,
+  isReturnOnly, mapCatalog, mapCount, mapCustomer, mapLocation, mapOrder, returnSources, sqId,
+  type SqCatalogObject, type SqCustomer, type SqInventoryCount, type SqLocation, type SqOrder, type SqPayment,
 } from "./map";
 
 export const SQUARE_ACTOR = "system:square";
@@ -149,6 +149,34 @@ async function fetchOrders(sq: SquareClient, locationIds: string[], since: Date)
   return out;
 }
 
+/** Orders by id, for refunds that point at a sale outside this run's window. */
+async function fetchOrdersById(sq: SquareClient, ids: string[]): Promise<SqOrder[]> {
+  const out: SqOrder[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const r = await sq.post<{ orders?: SqOrder[] }>("/v2/orders/batch-retrieve", { order_ids: ids.slice(i, i + 100) });
+    out.push(...(r.orders ?? []));
+  }
+  return out;
+}
+
+/** Each sale's payments (a tender's id is its payment's id), a few at a time. */
+async function fetchPayments(sq: SquareClient, orders: SqOrder[]): Promise<Map<string, SqPayment[]>> {
+  const wanted = orders.flatMap((o) => (o.tenders ?? []).filter((t) => t.id && t.type !== "NO_SALE").map((t) => ({ orderId: o.id, paymentId: t.id! })));
+  const byOrder = new Map<string, SqPayment[]>();
+  for (let i = 0; i < wanted.length; i += 5) {
+    const got = await Promise.all(wanted.slice(i, i + 5).map(async (w) => {
+      try {
+        return { w, p: (await sq.get<{ payment?: SqPayment }>(`/v2/payments/${encodeURIComponent(w.paymentId)}`)).payment };
+      } catch (e) {
+        if (e instanceof SquareError && e.status === 404) return { w, p: undefined }; // e.g. a cash tender with no payment record
+        throw e;
+      }
+    }));
+    for (const { w, p } of got) if (p) byOrder.set(w.orderId, [...(byOrder.get(w.orderId) ?? []), p]);
+  }
+  return byOrder;
+}
+
 async function fetchCustomers(sq: SquareClient, ids: string[]): Promise<Map<string, SqCustomer>> {
   const found = new Map<string, SqCustomer>();
   for (let i = 0; i < ids.length; i += 100) {
@@ -193,19 +221,24 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
   const since = stored.ordersCursor
     ? new Date(new Date(stored.ordersCursor).getTime() - OVERLAP_MS)
     : new Date(now.getTime() - FIRST_IMPORT_DAYS * 24 * 3600 * 1000);
-  const orders = await fetchOrders(sq, locationIds, since);
+  const changed = await fetchOrders(sq, locationIds, since);
+  // A refund arrives as a new "return" order; the sale it refunds is fetched again so its total follows.
+  const have = new Set(changed.map((o) => o.id));
+  const sources = [...new Set(changed.filter(isReturnOnly).flatMap(returnSources))].filter((id) => !have.has(id));
+  const orders = [...changed.filter((o) => !isReturnOnly(o)), ...(await fetchOrdersById(sq, sources))];
+  const payments = await fetchPayments(sq, orders);
   const customerIds = [...new Set(orders.map((o) => o.customer_id).filter((id): id is string => Boolean(id)))];
   const customers = await fetchCustomers(sq, customerIds);
   await upsert(db, `${root}/customers`, [...customers.values()].map(mapCustomer), at);
 
-  const mapped = orders.map((o) => mapOrder(o, customers, currency)).filter((o): o is NonNullable<typeof o> => o !== null);
+  const mapped = orders.map((o) => mapOrder(o, customers, currency, payments.get(o.id) ?? [])).filter((o): o is NonNullable<typeof o> => o !== null);
   await upsert(db, `${root}/orders`, mapped.map(({ id, data }) => ({ id, data })), at);
   for (const o of mapped) {
     await upsert(db, `${root}/orders/${o.id}/lines`, o.lines, at);
     await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)));
   }
 
-  const newest = orders.map((o) => o.updated_at).filter((s): s is string => Boolean(s)).sort().pop();
+  const newest = changed.map((o) => o.updated_at).filter((s): s is string => Boolean(s)).sort().pop();
   if (newest && (!stored.ordersCursor || newest > stored.ordersCursor)) {
     await db.doc(tokenPath(businessId)).update({ ordersCursor: newest });
   }

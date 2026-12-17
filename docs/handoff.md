@@ -76,6 +76,13 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 - **Cloud Build installs `functions/package.json` from npm.** List only real npm
   packages there; in-repo packages (`@sbm/schema`) are bundled by esbuild and
   must not be listed. Rehearse by installing the package in an empty folder.
+- **Square sandbox from a session:** the credential for
+  `connect.squareupsandbox.com` is saved on the "Justin Claude" environment
+  (request_credential); code sends `Authorization: Bearer proxy-injected` and
+  the proxy swaps in the real token. Node's fetch needs `NODE_USE_ENV_PROXY=1`.
+  The sandbox holds sample data made on 2026-12-17 (items named "Sandbox …").
+- **Test against the real platform before going live.** The pretend-Square
+  tests passed while refunds and fees were wrong; only the sandbox showed it.
 - **Functions settings live in `functions/.env`** (committed, not secret).
   Without it the emulator stops to ask for each setting and tests hang.
 - **Google sign-in cannot be tried from a session**: the popup needs
@@ -105,8 +112,9 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
 | Square connector, phase 1 (server, Connections page, tests) | Built and tested locally, on branch `claude/pensive-cerf-2hvcz4`; not deployed | `c17593d` and after |
 
-Tests at last run (2026-12-17): 50 app unit, 62 security rule, 54 server
-function (18 of them Square), all passing, plus
+Tests at last run (2026-12-17): 50 app unit, 62 security rule, 55 server
+function (19 of them Square), all passing, plus a sync against Square's
+sandbox, plus
 browser walkthroughs per feature (scripts were kept in a session scratch
 folder and are gone; the checks they made are described in each commit).
 
@@ -154,8 +162,7 @@ folder and are gone; the checks they made are described in each commit).
 5. **Square live.** The owner creates a Square developer app (steps in
    connectors.md); then secrets, `functions/.env.small-business-manager-e879e`,
    deploy rules, functions and hosting, and the owner presses Connect Square.
-   Optionally test first against Square's sandbox from a session (needs the
-   sandbox host allowed and a sandbox token through request_credential).
+   Sandbox testing is done (see connectors.md, Tested).
 6. Then Etsy (7), Meta (8), phone and Windows apps (10). The owner can apply
    for the Etsy app meanwhile.
 

@@ -14,11 +14,20 @@ read-only). Etsy and Meta are not started.
 | Variations | `variants/square_<id>` | No SKU in Square: `SQ-<last 8 of id>` |
 | Stock counts (in stock) | `stockLevels/square_<variation>_square_<location>` | Fractions rounded down. A reorder point set in the app survives syncs |
 | Customers on orders | `customers/square_<id>` | Only customers that appear on imported orders |
-| Orders | `orders/square_<id>` and `lines/square_<uid>` | Drafts skipped. Card fees from each tender become the order's `fees` |
+| Orders | `orders/square_<id>` and `lines/square_<uid>` | Drafts and refund records skipped. Card fees and refunded amounts come from each order's payments |
 
-Order status: CANCELED → cancelled; returns that bring the net total to zero →
-refunded; COMPLETED → completed; OPEN with a payment → paid; otherwise open.
-The total is Square's net total after returns. Money then follows by itself:
+**How Square reports refunds and fees** (found by testing against the
+sandbox, not obvious from the docs): the original sale never changes. The
+refund shows on its **payment** (`refunded_money`), and Square adds a separate
+"return" order with no items whose `returns[].source_order_id` points at the
+sale. Card fees are also on the payment (`processing_fee`), not the order. So
+each sale's payments are fetched (a tender's id is its payment's id), return
+orders are never imported, and a return order makes the sync fetch the sale it
+refers to again, even if that sale is older than the sync window.
+
+Order status: CANCELED → cancelled; refunded down to zero → refunded;
+COMPLETED → completed; OPEN with a payment → paid; otherwise open. The total is
+the sale minus what was refunded, so a partial refund lowers the income. Money then follows by itself:
 the ledger functions book income and fees for paid, shipped and completed
 orders, on the business's local day.
 
@@ -103,6 +112,14 @@ are generated and stored without being shown):
 
 ### Tested
 
+Against Square's **sandbox** on 2026-12-17 (real Square data, written into the
+local emulators only): 2 items, 3 variations, stock counts, a customer, a paid
+sale, an unpaid sale, a fully refunded sale and an older sale already in the
+sandbox. Results matched: stock after sales, customer spend, $1.00 card fee
+booked, the refunded sale out of Money, no duplicates on a second run. This
+run found the refund and fee handling above; both were wrong before it.
+
+
 `functions/tests/square.test.ts` drives the real code against a pretend
 Square and the Firestore emulator (with the ledger functions running): the
 connect steps, one-time links, one account per business, mapping, paging,
@@ -112,6 +129,10 @@ disconnecting. Not tested here: Square's real servers (the session network
 does not reach them).
 
 ### Not yet
+
+- **Fees on fully refunded sales.** Money drops both the income and the fee of
+  a refunded sale. If Square keeps its card fee on a refund, Money shows that
+  fee as zero. To check against a real refund.
 
 - Write-back (stock to Square), phase 2, each change confirmed by a person.
 - Square payouts as `payout` transactions.

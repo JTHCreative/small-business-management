@@ -7,7 +7,7 @@ import { randomBytes, createHmac } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { open, seal, squareSignatureValid } from "../src/square/crypto";
-import { mapCatalog, mapOrder, orderStatus, type SqCatalogObject, type SqCustomer, type SqOrder } from "../src/square/map";
+import { isReturnOnly, mapCatalog, mapOrder, orderStatus, type SqCatalogObject, type SqCustomer, type SqOrder, type SqPayment } from "../src/square/map";
 import { runSquareSync, tokenPath, type SquareConfig } from "../src/square/sync";
 import { ConnectError, disconnect, finishConnect, handleWebhook, startConnect } from "../src/square/connect";
 
@@ -21,6 +21,7 @@ type World = {
   counts: object[];
   orders: SqOrder[];
   customers: SqCustomer[];
+  payments: SqPayment[];
   unauthorized: boolean;
   calls: string[];
   tokenRequests: Record<string, string>[];
@@ -48,18 +49,23 @@ function freshWorld(): World {
       { catalog_object_id: "V3", catalog_object_type: "ITEM_VARIATION", state: "IN_STOCK", location_id: "L1", quantity: "0" },
     ],
     orders: [
-      { id: "O1", location_id: "L1", state: "COMPLETED", created_at: "2026-12-10T18:00:00Z", updated_at: "2026-12-10T18:05:00Z", customer_id: "K1",
+      { id: "O1", location_id: "L1", state: "COMPLETED", created_at: "2026-11-20T18:00:00Z", updated_at: "2026-11-20T18:05:00Z", customer_id: "K1",
         line_items: [{ uid: "li1", name: "Moon pin", variation_name: "Regular", quantity: "2", catalog_object_id: "V1", base_price_money: money(1200) }],
-        tenders: [{ id: "T1", amount_money: money(2400), processing_fee_money: money(99) }], total_money: money(2400) },
+        tenders: [{ id: "T1", type: "CARD", amount_money: money(2400) }], total_money: money(2400) },
       { id: "O2", location_id: "L1", state: "OPEN", created_at: "2026-12-11T18:00:00Z", updated_at: "2026-12-11T18:00:00Z",
         line_items: [{ uid: "li2", name: "Pin board", variation_name: "Small", quantity: "1", catalog_object_id: "V2", base_price_money: money(3000) }],
-        tenders: [{ id: "T2", amount_money: money(3000) }], total_money: money(3000) },
+        tenders: [{ id: "T2", type: "CARD", amount_money: money(3000) }], total_money: money(3000) },
       { id: "O3", location_id: "L1", state: "DRAFT", created_at: "2026-12-12T18:00:00Z", updated_at: "2026-12-12T18:00:00Z", total_money: money(500),
         line_items: [{ uid: "li3", name: "Draft", quantity: "1", base_price_money: money(500) }] },
       { id: "O4", location_id: "L1", state: "CANCELED", created_at: "2026-12-12T19:00:00Z", updated_at: "2026-12-12T19:00:00Z", total_money: money(1200),
         line_items: [{ uid: "li4", name: "Moon pin", quantity: "1", catalog_object_id: "V1", base_price_money: money(1200) }] },
     ],
     customers: [{ id: "K1", given_name: "Casey", family_name: "Sample", email_address: "casey@example.com" }],
+    // As in Square: fees and refunded amounts live on payments; a tender's id is its payment's id.
+    payments: [
+      { id: "T1", order_id: "O1", status: "COMPLETED", amount_money: money(2400), processing_fee: [{ amount_money: money(99) }] },
+      { id: "T2", order_id: "O2", status: "APPROVED", amount_money: money(3000) },
+    ],
     unauthorized: false,
     calls: [],
     tokenRequests: [],
@@ -97,8 +103,14 @@ const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => 
       const since = body.query?.filter?.date_time_filter?.updated_at?.start_at as string;
       return json(200, { orders: world.orders.filter((o) => (o.updated_at ?? "") >= since) });
     }
+    case "POST /v2/orders/batch-retrieve":
+      return json(200, { orders: world.orders.filter((o) => (body.order_ids as string[]).includes(o.id)) });
     case "POST /v2/customers/bulk-retrieve":
       return json(200, { responses: Object.fromEntries((body.customer_ids as string[]).map((id) => [id, { customer: world.customers.find((c) => c.id === id) }])) });
+  }
+  if (key.startsWith("GET /v2/payments/")) {
+    const p = world.payments.find((x) => x.id === decodeURIComponent(url.pathname.split("/").pop()!));
+    return p ? json(200, { payment: p }) : json(404, { errors: [{ code: "NOT_FOUND", detail: "no payment" }] });
   }
   return json(404, { errors: [{ code: "NOT_FOUND", detail: key }] });
 }) as typeof fetch;
@@ -166,12 +178,20 @@ describe("square mapping", () => {
     expect(orderStatus({ id: "x", state: "COMPLETED" }, 100)).toBe("completed");
     expect(orderStatus({ id: "x", state: "COMPLETED", returns: [{}] }, 0)).toBe("refunded");
   });
-  it("uses Square's net total after a partial refund, and sums card fees", () => {
-    const o = mapOrder({ id: "P", state: "COMPLETED", created_at: "2026-12-01T00:00:00Z", total_money: money(5000), returns: [{}],
-      net_amounts: { total_money: money(3000) }, tenders: [{ amount_money: money(5000), processing_fee_money: money(150) }],
-      line_items: [{ uid: "a", name: "Pin", quantity: "1.6", base_price_money: money(5000) }] }, new Map(), "USD")!;
-    expect(o.data).toMatchObject({ status: "completed", total: 3000, fees: 150, channel: "square", source: "square", externalId: "P" });
-    expect(o.lines[0].data).toMatchObject({ quantity: 2, unitPrice: 5000 });
+  it("takes fees and refunds from the payments, as Square keeps them", () => {
+    const sale: SqOrder = { id: "P", state: "COMPLETED", created_at: "2026-12-01T00:00:00Z", total_money: money(5000),
+      tenders: [{ id: "PAY", amount_money: money(5000) }], line_items: [{ uid: "a", name: "Pin", quantity: "1.6", base_price_money: money(5000) }] };
+    const partly = mapOrder(sale, new Map(), "USD", [{ id: "PAY", status: "COMPLETED", refunded_money: money(2000), processing_fee: [{ amount_money: money(150) }] }])!;
+    expect(partly.data).toMatchObject({ status: "completed", total: 3000, fees: 150, channel: "square", source: "square", externalId: "P" });
+    expect(partly.lines[0].data).toMatchObject({ quantity: 2, unitPrice: 5000 });
+    const fully = mapOrder(sale, new Map(), "USD", [{ id: "PAY", status: "COMPLETED", refunded_money: money(5000) }])!;
+    expect(fully.data).toMatchObject({ status: "refunded", total: 0 });
+    expect(mapOrder(sale, new Map(), "USD", [{ id: "PAY", status: "FAILED", processing_fee: [{ amount_money: money(150) }] }])!.data).toMatchObject({ fees: 0 });
+  });
+  it("a refund record is not a sale of its own", () => {
+    const ret: SqOrder = { id: "R", state: "COMPLETED", returns: [{ source_order_id: "P" }], net_amounts: { total_money: money(-5000) } };
+    expect(isReturnOnly(ret)).toBe(true);
+    expect(mapOrder(ret, new Map(), "USD")).toBeNull();
   });
 });
 
@@ -252,7 +272,7 @@ describe("syncing Square", () => {
 
     // The ledger functions, running in the emulator, book the sale and the fee on the Los Angeles day.
     const income = await settle(() => get(`${root()}/transactions/income-square_O1`), Boolean, "income for O1");
-    expect(income).toMatchObject({ type: "income", amount: 2400, date: "2026-12-10", channel: "square" });
+    expect(income).toMatchObject({ type: "income", amount: 2400, date: "2026-11-20", channel: "square" });
     expect(await settle(() => get(`${root()}/transactions/fee-square_O1`), Boolean, "fee for O1")).toMatchObject({ type: "fee", amount: 99 });
     await settle(() => get(`${root()}/transactions/income-square_O2`), Boolean, "income for O2");
     expect(await get(`${root()}/transactions/income-square_O4`)).toBeUndefined();
@@ -279,14 +299,18 @@ describe("syncing Square", () => {
     await settle(() => get(`${root()}/transactions/income-square_O1`), Boolean, "income for O1");
 
     world.catalog = world.catalog.filter((o) => o.id !== "I2");
-    const o1 = world.orders.find((o) => o.id === "O1")!;
-    Object.assign(o1, { updated_at: "2026-12-14T10:00:00Z", returns: [{}], net_amounts: { total_money: money(0) } });
+    // As Square does it: the old sale is untouched; a new return order points at it, and its payment shows the refund.
+    world.orders.push({ id: "R1", location_id: "L1", state: "COMPLETED", created_at: "2026-12-14T10:00:00Z", updated_at: "2026-12-14T10:00:00Z",
+      returns: [{ source_order_id: "O1" }], net_amounts: { total_money: money(-2400) } });
+    world.payments[0].refunded_money = money(2400);
     const o2 = world.orders.find((o) => o.id === "O2")!;
     Object.assign(o2, { updated_at: "2026-12-14T11:00:00Z", line_items: [{ uid: "li2b", name: "Pin board", variation_name: "Large", quantity: "1", catalog_object_id: "V3", base_price_money: money(3000) }] });
     await runSquareSync(db, B, cfg, "test", NOW);
 
     expect(await get(`${root()}/products/square_I2`)).toMatchObject({ status: "archived" });
-    expect(await get(`${root()}/orders/square_O1`)).toMatchObject({ status: "refunded" });
+    expect(world.calls).toContain("POST /v2/orders/batch-retrieve"); // O1 was outside the window: fetched because of R1
+    expect(await get(`${root()}/orders/square_O1`)).toMatchObject({ status: "refunded", total: 0 });
+    expect(await get(`${root()}/orders/square_R1`)).toBeUndefined();
     await settle(() => get(`${root()}/transactions/income-square_O1`), (v) => v === undefined, "refunded sale leaves Money");
     expect((await db.collection(`${root()}/orders/square_O2/lines`).get()).docs.map((d) => d.id)).toEqual(["square_li2b"]);
   });

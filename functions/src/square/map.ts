@@ -64,13 +64,24 @@ export type SqOrder = {
   closed_at?: string;
   customer_id?: string;
   line_items?: SqLineItem[];
-  tenders?: { id?: string; amount_money?: SqMoney; processing_fee_money?: SqMoney }[];
-  returns?: unknown[];
+  tenders?: { id?: string; type?: string; amount_money?: SqMoney; processing_fee_money?: SqMoney }[];
+  /** On a separate "return" order Square creates for a refund; source_order_id is the original sale. */
+  returns?: { source_order_id?: string }[];
   total_money?: SqMoney;
   total_tax_money?: SqMoney;
   total_discount_money?: SqMoney;
   net_amounts?: { total_money?: SqMoney; tax_money?: SqMoney; discount_money?: SqMoney };
   return_amounts?: { total_money?: SqMoney };
+};
+
+/** A payment towards an order. Square keeps fees and refunded amounts here, not on the order. */
+export type SqPayment = {
+  id: string;
+  order_id?: string;
+  status?: string; // APPROVED, PENDING, COMPLETED, CANCELED, FAILED
+  amount_money?: SqMoney;
+  refunded_money?: SqMoney;
+  processing_fee?: { amount_money?: SqMoney }[];
 };
 
 export type SqCustomer = {
@@ -195,19 +206,33 @@ export function mapCustomer(c: SqCustomer) {
 }
 
 /**
+ * Square records a refund as a separate order with no items of its own, whose
+ * `returns` point at the original sale. Such an order is not a sale.
+ */
+export function isReturnOnly(o: SqOrder): boolean {
+  return (o.line_items?.length ?? 0) === 0 && (o.returns?.length ?? 0) > 0;
+}
+
+/** The original sales a return-only order refers to. */
+export const returnSources = (o: SqOrder): string[] =>
+  (o.returns ?? []).map((r) => r.source_order_id).filter((id): id is string => Boolean(id));
+
+/**
  * What the app should call this order. Money only counts paid, shipped and
  * completed orders, so getting this right decides what reaches the books.
  */
-export function orderStatus(o: SqOrder, netTotal: number): OrderStatus | null {
+export function orderStatus(o: SqOrder, netTotal: number, refunded = 0): OrderStatus | null {
   const state = (o.state ?? "").toUpperCase();
   if (state === "DRAFT") return null; // not a sale yet: skip entirely
   if (state === "CANCELED") return "cancelled";
-  const returned = (o.returns?.length ?? 0) > 0 || cents(o.return_amounts?.total_money) > 0;
+  const returned = refunded > 0 || (o.returns?.length ?? 0) > 0 || cents(o.return_amounts?.total_money) > 0;
   if (returned && netTotal <= 0) return "refunded";
   if (state === "COMPLETED") return "completed";
   const paid = (o.tenders ?? []).some((t) => cents(t.amount_money) > 0);
   return paid ? "paid" : "open";
 }
+
+const LIVE_PAYMENT = new Set(["COMPLETED", "APPROVED", "PENDING"]);
 
 export type MappedOrder = {
   id: string;
@@ -215,12 +240,19 @@ export type MappedOrder = {
   lines: { id: string; data: Record<string, unknown> }[];
 };
 
-/** Null for orders the app should not show (drafts, or nothing in them). */
-export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbackCurrency: string): MappedOrder | null {
+/**
+ * Null for orders the app should not show (drafts, refund records, or nothing
+ * in them). `payments` are this order's payments, when known: they carry the
+ * card fees and refunded amounts.
+ */
+export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbackCurrency: string, payments: SqPayment[] = []): MappedOrder | null {
+  if (isReturnOnly(o)) return null;
   const gross = cents(o.total_money);
-  // After returns, Square's net amounts are what the business actually kept.
-  const total = o.net_amounts?.total_money ? cents(o.net_amounts.total_money) : gross;
-  const status = orderStatus(o, total);
+  const live = payments.filter((p) => LIVE_PAYMENT.has((p.status ?? "COMPLETED").toUpperCase()));
+  const refunded = live.reduce((sum, p) => sum + Math.max(0, cents(p.refunded_money)), 0);
+  // Without payment details, fall back to what the order itself says.
+  const total = payments.length ? gross - refunded : o.net_amounts?.total_money ? cents(o.net_amounts.total_money) : gross;
+  const status = orderStatus(o, total, refunded);
   if (!status) return null;
   const lines = (o.line_items ?? []).map((li, i) => {
     const q = Math.max(1, Math.round(Number(li.quantity ?? "1")) || 1);
@@ -239,7 +271,9 @@ export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbac
     };
   });
   if (!lines.length && total === 0) return null;
-  const fees = (o.tenders ?? []).reduce((sum, t) => sum + Math.max(0, cents(t.processing_fee_money)), 0);
+  const fees = payments.length
+    ? live.reduce((sum, p) => sum + (p.processing_fee ?? []).reduce((f, x) => f + cents(x.amount_money), 0), 0)
+    : (o.tenders ?? []).reduce((sum, t) => sum + Math.max(0, cents(t.processing_fee_money)), 0);
   const placed = o.created_at ?? o.closed_at ?? o.updated_at;
   const customer = o.customer_id ? customers.get(o.customer_id) : undefined;
   return {
@@ -250,7 +284,7 @@ export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbac
       currency: o.total_money?.currency ?? fallbackCurrency,
       tax: cents(o.net_amounts?.tax_money ?? o.total_tax_money) || undefined,
       discount: cents(o.net_amounts?.discount_money ?? o.total_discount_money) || undefined,
-      fees,
+      fees: Math.max(0, fees),
       total: Math.max(0, total),
       placedAt: placed ? new Date(placed) : new Date(),
       customerId: o.customer_id ? sqId(o.customer_id) : undefined,
