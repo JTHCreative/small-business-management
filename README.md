@@ -11,7 +11,7 @@ The first business on the platform is j+k adventures, whose assistant is Luna.
 dashboard, plus working Orders, Inventory, Money, Clients, Partners, Social, Brand & Media and Legal screens, all on
 sample data, with server functions that keep
 the books and an assistant (Luna) that answers questions about the business. Only Connections is still a placeholder.
-Nothing is deployed; everything runs on local emulators.
+Local work runs on the emulators. Merges to `main` deploy to the live project automatically: see docs/going-live.md.
 
 ## Where to start
 
