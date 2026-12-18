@@ -302,7 +302,7 @@ function TimePicker({ post, day, others, onPick, onClose }: { post: Post; day: s
                   </button>
                 );
               })}
-              {nowMinutes !== null && Math.floor(nowMinutes / 60) === h && <span className="tp-now" style={{ top: `${((nowMinutes % 60) / 60) * 100}%` }} aria-hidden />}
+              {nowMinutes !== null && Math.floor(nowMinutes / 60) === h && <span className={`tp-now${chosen === nowMinutes - (nowMinutes % 30) ? " on-fill" : ""}`} style={{ top: `${((nowMinutes % 60) / 60) * 100}%` }} aria-hidden />}
             </div>
           </div>
         ))}
