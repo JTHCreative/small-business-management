@@ -268,7 +268,7 @@
   --shadow-card: 0 2px 6px rgba(35, 48, 42, 0.08), 0 16px 40px rgba(35, 48, 42, 0.16);
 }
 :root[data-palette="forest"][data-theme="dark"] {
-  --surface: #0f110f;
+  --surface: #1c1d1c;
   --surface-raised: #1d2923;
   --surface-sunken: #111914;
   --surface-paper: #23302a;
