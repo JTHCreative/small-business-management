@@ -555,11 +555,11 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 }
 .tp-slot + .tp-slot { border-top: 1px dotted var(--line); }
 .tp-slot:hover { background: var(--surface-sunken); }
-.tp-slot.on { background: var(--link); color: var(--on-link); }
+.tp-slot.on { background: var(--accent); color: var(--on-accent); }
 .tp-chosen { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-taken { flex: 0 1 auto; min-width: 0; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
 .tp-taken.s-scheduled, .tp-taken.s-published { background: var(--surface-sunken); border-color: transparent; }
-.tp-slot.on .tp-taken { color: var(--on-link); border-color: currentColor; background: transparent; }
+.tp-slot.on .tp-taken { color: var(--on-accent); border-color: currentColor; background: transparent; }
 .tp-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); pointer-events: none; }
 @media (min-width: 1100px) {
   .social-layout { grid-template-columns: minmax(0, 1fr) 300px; }
