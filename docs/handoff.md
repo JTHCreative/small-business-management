@@ -86,6 +86,9 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 - **To re-read a year of Square orders** (after a mapping change): delete
   `ordersCursor` from `businesses/{b}/tokens/square` and add a `syncRequests`
   document; hand-set fields are kept.
+- **Merges to `main` deploy automatically** (since 2026-12-18): rules, storage
+  rules and hosting, after the checks pass. Functions are still deployed by
+  hand. See "Automatic deploys" in [going-live.md](going-live.md).
 - **Two sessions deploying the same site overwrite each other.** A deploy
   ships whatever its own checkout holds: on 2026-12-18 one session deployed
   main while another session's live work was only on its branch, and the
