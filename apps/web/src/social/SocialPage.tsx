@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { PLATFORMS, POST_STATUSES, type Campaign, type SocialPost } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
@@ -23,13 +23,23 @@ const DRAG_TYPE = "application/x-sbm-post";
 /** What a post needs to be dragged: nothing at all for people who can only look. */
 type Drag = (p: Post) => object;
 
-/** A place a post can be dropped. `over` is true while a post is held above it, for the highlight. */
-function useDropTarget(enabled: boolean, onDrop: (id: string) => void) {
+/** Phones and tablets: no mouse, so posts are dragged with a press and hold instead of the browser's drag. */
+const TOUCH_ONLY = typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+const HOLD_MS = 350;
+
+/** Which drop target a finger is over, by its key, so it can light up like a mouse hover. */
+const TouchOver = createContext<string | null>(null);
+
+/** A place a post can be dropped. Its key ("day:2026-12-23", "bucket", "status:draft") is how a
+ *  finger finds it. `over` is true while a post is held above it, for the highlight. */
+function useDropTarget(enabled: boolean, key: string, onDrop: (id: string) => void) {
   const [over, setOver] = useState(false);
+  const touchOver = useContext(TouchOver);
   if (!enabled) return { over: false, props: {} };
   return {
-    over,
+    over: over || touchOver === key,
     props: {
+      "data-drop": key,
       onDragOver: (e: DragEvent) => {
         if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
         e.preventDefault();
@@ -45,6 +55,92 @@ function useDropTarget(enabled: boolean, onDrop: (id: string) => void) {
       },
     },
   };
+}
+
+type TouchDragEvents = { onStart(id: string): void; onOver(key: string | null): void; onDrop(id: string, key: string): void; onEnd(): void };
+
+/** Touch dragging. Press and hold a post for a moment, then move: a small card follows the finger,
+ *  the page scrolls when the finger nears the top or bottom edge, and lifting the finger drops the
+ *  post on whatever is underneath. Moving before the hold completes is an ordinary scroll. */
+function useTouchDrag(enabled: boolean, events: TouchDragEvents) {
+  const latest = useRef(events);
+  latest.current = events;
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
+  return useCallback((p: Post) => ({
+    onTouchStart: (e: TouchEvent) => {
+      if (!enabled || e.touches.length !== 1) return;
+      stop.current?.();
+      const first = e.touches[0];
+      const start = { x: first.clientX, y: first.clientY };
+      let point = start;
+      let active = false;
+      let over: string | null = null;
+      let ghost: HTMLDivElement | null = null;
+      let frame = 0;
+
+      const findTarget = () => {
+        const el = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-drop]");
+        const key = el?.dataset.drop ?? null;
+        if (key !== over) { over = key; latest.current.onOver(key); }
+      };
+      const place = () => { if (ghost) ghost.style.transform = `translate(${point.x - 24}px, ${point.y - 56}px)`; };
+      // Near the top, or near the tab bar at the bottom, the page scrolls so far-off days can be reached.
+      const edgeScroll = () => {
+        const top = 90, bottom = window.innerHeight - 150;
+        const dy = point.y < top ? (point.y - top) / 5 : point.y > bottom ? (point.y - bottom) / 5 : 0;
+        if (dy) { window.scrollBy(0, dy); findTarget(); }
+        frame = requestAnimationFrame(edgeScroll);
+      };
+      const timer = window.setTimeout(() => {
+        active = true;
+        navigator.vibrate?.(15);
+        ghost = document.createElement("div");
+        ghost.className = "drag-ghost";
+        ghost.textContent = p.caption || `${titleCase(p.platform)} post`;
+        document.body.append(ghost);
+        place();
+        latest.current.onStart(p.id);
+        findTarget();
+        frame = requestAnimationFrame(edgeScroll);
+      }, HOLD_MS);
+
+      const move = (ev: globalThis.TouchEvent) => {
+        const t = ev.touches[0];
+        point = { x: t.clientX, y: t.clientY };
+        if (!active) { if (Math.hypot(point.x - start.x, point.y - start.y) > 10) finish(false); return; }
+        ev.preventDefault(); // holding a post: the finger drags it, not the page
+        place();
+        findTarget();
+      };
+      const lift = () => finish(true);
+      const cancel = () => finish(false);
+      const noMenu = (ev: Event) => ev.preventDefault(); // a long press would otherwise open the browser's menu
+      function finish(drop: boolean) {
+        window.clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        document.removeEventListener("touchmove", move);
+        document.removeEventListener("touchend", lift);
+        document.removeEventListener("touchcancel", cancel);
+        document.removeEventListener("contextmenu", noMenu);
+        ghost?.remove();
+        stop.current = null;
+        if (!active) return;
+        if (drop && over) latest.current.onDrop(p.id, over);
+        latest.current.onEnd();
+        // The tap that ends a drag must not also open the post.
+        const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 400);
+      }
+      document.addEventListener("touchmove", move, { passive: false });
+      document.addEventListener("touchend", lift);
+      document.addEventListener("touchcancel", cancel);
+      document.addEventListener("contextmenu", noMenu);
+      stop.current = () => finish(false);
+    },
+  }), [enabled]);
 }
 
 export function SocialPage() {
@@ -64,11 +160,24 @@ export function SocialPage() {
   const list = live.status === "ready" ? live.data : [];
   const find = (id: string) => list.find((p) => p.id === id);
 
-  const drag: Drag = (p) => canEdit ? {
+  const [touchOver, setTouchOver] = useState<string | null>(null);
+  const touchDrag = useTouchDrag(canEdit, {
+    onStart: setDragging,
+    onOver: setTouchOver,
+    onDrop: (id, key) => {
+      const [kind, value] = key.split(":");
+      if (kind === "day") toDay(id, value);
+      else if (kind === "status") toStatus(id, value as PostStatus);
+      else if (kind === "bucket") toBucket(id);
+    },
+    onEnd: () => { setDragging(null); setTouchOver(null); },
+  });
+  const drag: Drag = (p) => !canEdit ? {} : TOUCH_ONLY ? touchDrag(p) : {
+    ...touchDrag(p),
     draggable: true,
     onDragStart: (e: DragEvent) => { e.dataTransfer.setData(DRAG_TYPE, p.id); e.dataTransfer.effectAllowed = "move"; setDragging(p.id); },
     onDragEnd: () => setDragging(null),
-  } : {};
+  };
 
   async function move(id: string, patch: Parameters<typeof movePost>[3]) {
     setError(null);
@@ -98,6 +207,7 @@ export function SocialPage() {
   }
 
   return (
+    <TouchOver.Provider value={touchOver}>
     <section className="page page-wide">
       <div className="page-head">
         <h1>Social</h1>
@@ -135,6 +245,7 @@ export function SocialPage() {
       )}
       {editing && <PostDialog post={editing.post} day={editing.day} presetStatus={editing.status} campaigns={camps} canEdit={canEdit} onClose={() => setEditing(null)} />}
     </section>
+    </TouchOver.Provider>
   );
 }
 
@@ -212,7 +323,7 @@ function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onNew, onDrop
   posts: Post[]; loading: boolean; canEdit: boolean; drag: Drag; dragging: string | null; onOpen(p: Post): void; onNew(): void; onDrop(id: string): void;
 }) {
   const [show, setShow] = useState<"all" | "undated">("all");
-  const target = useDropTarget(canEdit, onDrop);
+  const target = useDropTarget(canEdit, "bucket", onDrop);
   const undated = posts.filter((p) => !p.scheduledFor);
   const rows = (show === "all" ? posts : undated).slice().sort((a, b) => {
     const da = toDate(a.scheduledFor), db = toDate(b.scheduledFor);
@@ -227,7 +338,7 @@ function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onNew, onDrop
       </div>
       <Filters<"all" | "undated"> label="Show" value={show} onChange={setShow}
         options={[{ value: "all", label: `All (${posts.length})` }, { value: "undated", label: `No date (${undated.length})` }]} />
-      {canEdit && <p className="muted small">Drag a post onto a day to give it a date, or onto a status to move it. Drag it back here to take its date off.</p>}
+      {canEdit && <p className="muted small">{TOUCH_ONLY ? "Press and hold a post, then drag it" : "Drag a post"} onto a day to give it a date, or onto a status to move it. Drag it back here to take its date off.</p>}
       {loading ? <p className="muted" aria-busy="true">Loading…</p> : rows.length === 0 ? (
         <p className="muted bucket-empty">{posts.length === 0 ? "No posts yet. New ones land here." : "Every post has a date."}</p>
       ) : (
@@ -279,7 +390,7 @@ function Calendar({ month, posts, canEdit, drag, dragging, onOpen, onAdd, onDrop
 function CalDay({ day: d, today, posts, canEdit, drag, dragging, onOpen, onAdd, onDrop }: {
   day: CalendarDay; today: string; posts: Post[]; canEdit: boolean; drag: Drag; dragging: string | null; onOpen(p: Post): void; onAdd(day: string): void; onDrop(id: string, day: string): void;
 }) {
-  const target = useDropTarget(canEdit, (id) => onDrop(id, d.key));
+  const target = useDropTarget(canEdit, `day:${d.key}`, (id) => onDrop(id, d.key));
   return (
     <div role="gridcell" className={`cal-day${d.inMonth ? "" : " out"}${d.key === today ? " today" : ""}${target.over ? " drop-over" : ""}`} {...target.props}>
       <div className="cal-date">
@@ -334,7 +445,7 @@ function StatusList({ posts, campaigns, canEdit, drag, dragging, onOpen, onDrop 
 
 /** A status filter that is also a drop target: dropping a post on it moves the post to that status. */
 function StatusChip({ status, count, on, canEdit, onPick, onDrop }: { status: PostStatus; count: number; on: boolean; canEdit: boolean; onPick(): void; onDrop(id: string): void }) {
-  const target = useDropTarget(canEdit, onDrop);
+  const target = useDropTarget(canEdit, `status:${status}`, onDrop);
   return (
     <button type="button" className={`chip${on ? " chip-on" : ""}${target.over ? " drop-over" : ""}`} aria-pressed={on} onClick={onPick} {...target.props}>
       {POST_STATUS_LABEL[status]} ({count})

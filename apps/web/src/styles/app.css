@@ -529,8 +529,15 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .bucket-empty { text-align: center; padding: var(--space-5) 0; }
 .cal-post[draggable="true"], tr[draggable="true"] { cursor: grab; }
 .dragging { opacity: 0.4; }
+/* Touch dragging: no text selection or callout on a long press, and the card that follows the finger. */
+.bucket-post, .cal-post, .table tr.clickable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 240px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); box-shadow: var(--shadow-card);
+  font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 /* While a post is held, every place it can land is outlined; the one under the pointer is filled. */
-.is-dragging .cal-day, .is-dragging .post-bucket, .is-dragging .chip { outline: 1px dashed var(--line-strong); outline-offset: -3px; }
+.is-dragging [data-drop] { outline: 1px dashed var(--line-strong); outline-offset: -3px; }
 .cal-day.drop-over, .post-bucket.drop-over, .chip.drop-over { outline: 2px solid var(--focus-ring); outline-offset: -3px; background: var(--wash-cool); }
 /* The time picker: one day in half hours, like a day view in a calendar app. */
 .tp-head { display: grid; gap: 2px; padding: var(--space-2) var(--space-3) var(--space-2) 64px; border-bottom: 1px solid var(--line); }
