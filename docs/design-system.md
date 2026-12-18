@@ -69,7 +69,7 @@ Every theme has a light and a dark side that follow the light/dark switch.
 | **Clean** | White and charcoal |
 | **Forest** | Deep green on pale sage, gold for needs-action |
 | **Ocean** | Deep navy on a cool pale page |
-| **Fireplace** | Charcoal and ember red |
+| **Fireplace** | Clean's charcoal with ember red |
 
 The themes only swap the semantic roles below, so screens need no changes.
 Each theme's dark block sets every role its light block sets. All text roles

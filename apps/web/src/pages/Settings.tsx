@@ -30,7 +30,7 @@ const PALETTE_CHOICES: { value: PaletteChoice; label: string; note: string; swat
   { value: "clean", label: "Clean", note: "White and charcoal", swatch: ["#ffffff", "#222326", "#3a3c41"] },
   { value: "forest", label: "Forest", note: "Deep green with gold", swatch: ["#f6f7f2", "#23302a", "#2f5d44"] },
   { value: "ocean", label: "Ocean", note: "Deep blue and slate", swatch: ["#f5f7fa", "#1f2a37", "#1d4e89"] },
-  { value: "fireplace", label: "Fireplace", note: "Charcoal and ember red", swatch: ["#f7f5f3", "#2a2624", "#a3271f"] },
+  { value: "fireplace", label: "Fireplace", note: "Charcoal and ember red", swatch: ["#f7f5f3", "#222326", "#a3271f"] },
 ];
 
 export function Settings() {
