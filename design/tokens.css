@@ -268,26 +268,26 @@
   --shadow-card: 0 2px 6px rgba(35, 48, 42, 0.08), 0 16px 40px rgba(35, 48, 42, 0.16);
 }
 :root[data-palette="forest"][data-theme="dark"] {
-  --surface: #16201b;
-  --surface-raised: #1d2923;
-  --surface-sunken: #111914;
-  --surface-paper: #23302a;
-  --control-on: #2a382f;
+  --surface: #171a17;
+  --surface-raised: #1f231f;
+  --surface-sunken: #111411;
+  --surface-paper: #252a25;
+  --control-on: #2d332d;
   --ink: #eef2ea;
   --ink-soft: #cfd8cd;
   --ink-muted: #a9b5aa;
-  --line: #2f3d35;
-  --line-strong: #7f8f83;
+  --line: #313831;
+  --line-strong: #7f8a7f;
   --accent: #2a5a40;
   --accent-text: #8cc4a2;
   --on-accent: #ffffff;
   --honey: #d9a650;
-  --on-honey: #16201b;
+  --on-honey: #171a17;
   --honey-text: #d9a650;
   --wash-warm: rgba(217, 166, 80, 0.16);
   --wash-cool: rgba(140, 196, 162, 0.16);
   --link: #a6d1b4;
-  --on-link: #16201b;
+  --on-link: #171a17;
   --focus-ring: #a6d1b4;
   --data-1: #8cc4a2;
   --data-2: #d9a650;
