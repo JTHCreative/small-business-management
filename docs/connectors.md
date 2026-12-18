@@ -268,7 +268,12 @@ in each run (`inPerson`); they are merged, not skipped (see above). The settings
 "jk-small-business-manager", status Approved (Seller Apps), 10 requests a
 second and 10,000 a day. Callback URL:
 `https://small-business-manager-e879e.web.app/api/etsy/oauth-callback`.
-Webhook portal available; no subscription yet.
+Webhook subscription for order.paid, order.shipped, order.delivered and
+order.canceled. Etsy delivers through Svix (user agent "Svix-Webhooks"),
+which signs as described above; verified on 2026-12-18 with a test event
+(accepted, sync started 9 seconds later). Every call to the webhook appears in
+Google Cloud's request log for the `etsywebhook` service, even when the
+function itself writes nothing.
 
 ### Not tested
 
