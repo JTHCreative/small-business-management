@@ -323,7 +323,7 @@ service cloud.firestore {
         && optionalString(d, 'lastBusinessId')
         && d.get('preferences', {}) is map
         && d.get('preferences', {}).get('theme', 'system') in ['system', 'light', 'dark']
-        && d.get('preferences', {}).get('font', 'modern') in ['modern', 'classic', 'friendly'];
+        && d.get('preferences', {}).get('font', 'storybook') in ['storybook', 'modern', 'classic', 'friendly'];
     }
 
     // ============================================================= guest list

@@ -127,7 +127,7 @@ export function PartnerPage() {
           return (
             <>
               <div className="page-head">
-                <h1>{p.name}</h1>
+                <h1 className="keep-case">{p.name}</h1>
                 <span className="tag tag-lg">{titleCase(p.type)}</span>
                 <div className="spacer" />
                 {canEdit && <button className="btn" onClick={() => setEditing(true)}>Edit</button>}
@@ -150,7 +150,7 @@ export function PartnerPage() {
               {mine.map((a) => (
                 <div className="card" key={a.id}>
                   <div className="card-head">
-                    <h2>{a.title}</h2>
+                    <h2 className="keep-case">{a.title}</h2>
                     <span className={`badge${a.status === "active" ? " badge-action" : ""}`}>{titleCase(a.status)}</span>
                   </div>
                   <p className="row-sub">

@@ -334,6 +334,7 @@ describe("7. personal data", () => {
     await assertSucceeds(getDoc(doc(as(OWNER_A), `users/${OWNER_A}/memberships/${A}`)));
     await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { theme: "neon" } }));
     await assertSucceeds(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { theme: "dark", font: "classic" } }));
+    await assertSucceeds(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { font: "storybook" } }));
     await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { font: "comic-sans" } }));
     await assertFails(getDoc(doc(as(STAFF_A), `users/${OWNER_A}`)));
     await assertFails(getDoc(doc(as(STAFF_A), `users/${OWNER_A}/memberships/${A}`)));

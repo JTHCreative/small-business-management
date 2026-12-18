@@ -5,6 +5,9 @@ import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import { useUser } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
+import { useOrderCounts } from "../data/orders";
+import { countWord } from "../lib/format";
+import { PageTitle } from "../ui/bits";
 import { useElementWidth } from "../lib/useElementWidth";
 import {
   addWidget, BREAKPOINTS, buildLayouts, COLS, MIN_WIDTH, removeWidget, sameLayouts, type Breakpoint, type Layouts,
@@ -20,10 +23,21 @@ function breakpointFor(width: number): Breakpoint {
   return BREAKPOINTS.find((bp) => width >= MIN_WIDTH[bp]) ?? "sm";
 }
 
-function greeting(name: string | null): string {
+/** "Good morning, Olive": the person's own name keeps its case in a lowercase eyebrow. */
+function Greeting({ name }: { name: string | null }) {
   const h = new Date().getHours();
   const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-  return name ? `${part}, ${name.split(" ")[0]}` : part;
+  return name ? <>{part}, <span className="keep-case">{name.split(" ")[0]}</span></> : <>{part}</>;
+}
+
+/** The day's headline: how many orders are waiting to go out. */
+function HomeHeadline() {
+  const { businessId } = useBusiness();
+  const counts = useOrderCounts(businessId);
+  if (counts.status !== "ready") return <>Home</>;
+  const n = counts.data.toShip;
+  if (n === 0) return <>Nothing waiting to <span className="accent-word">ship.</span></>;
+  return <>{countWord(n)} {n === 1 ? "order is" : "orders are"} ready to <span className="accent-word">ship.</span></>;
 }
 
 export function Home() {
@@ -86,8 +100,7 @@ export function Home() {
   return (
     <section className="page page-wide">
       <div className="page-head">
-        <h1>{editing ? "Arrange your dashboard" : greeting(user.displayName)}</h1>
-        <div className="spacer" />
+        <PageTitle eyebrow={<Greeting name={user.displayName} />}>{editing ? "Arrange your dashboard" : <HomeHeadline />}</PageTitle>
         {editing ? (
           <div className="toolbar">
             <button className="btn" onClick={() => setAdding((a) => !a)} aria-expanded={adding} disabled={available.length === 0}>

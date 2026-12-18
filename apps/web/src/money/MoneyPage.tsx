@@ -9,7 +9,7 @@ import {
   useTransactions, type Period, type PeriodStats, type TxType,
 } from "../data/money";
 import { money, parseDay, shortDate, titleCase } from "../lib/format";
-import { Filters, PageData, explain } from "../ui/bits";
+import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { ColumnChart } from "../ui/ColumnChart";
 import { CategoriesCard } from "./CategoriesCard";
 import { EntryDialog } from "./EntryDialog";
@@ -36,8 +36,7 @@ export function MoneyPage() {
   return (
     <section className="page page-wide">
       <div className="page-head">
-        <h1>Money</h1>
-        <div className="spacer" />
+        <PageTitle eyebrow="Money"><MoneyHeadline period={period} thisMonth={thisMonth} /></PageTitle>
         {hasRole(role, "staff") && <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add entry</button>}
       </div>
 
@@ -238,4 +237,14 @@ function Ledger({ period, categories }: { period: Period; categories: WithId<Cat
       {editing && <EntryDialog entry={editing} categories={categories} onClose={() => setEditing(null)} />}
     </>
   );
+}
+
+/** "december, so far." for the period still running; past periods are just named. */
+function MoneyHeadline({ period, thisMonth }: { period: Period; thisMonth: string }) {
+  const current = period.kind === "month" ? period.key === thisMonth : period.key === thisMonth.slice(0, 4);
+  if (!current) return <>{periodLabel(period)}.</>;
+  const name = period.kind === "month"
+    ? parseDay(`${period.key}-01`).toLocaleDateString(undefined, { month: "long" })
+    : period.key;
+  return <>{name}, <span className="accent-word">so far.</span></>;
 }

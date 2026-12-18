@@ -18,6 +18,7 @@ const THEMES: { value: ThemePref; label: string; icon: typeof Sun }[] = [
 ];
 
 const FONT_CHOICES: { value: FontChoice; label: string; note: string; heading: string; figures: string }[] = [
+  { value: "storybook", label: "Storybook", note: "Garamond headings, Inter text and figures", heading: "var(--font-serif)", figures: "var(--font-sans)" },
   { value: "modern", label: "Modern", note: "Inter throughout", heading: "var(--font-sans)", figures: "var(--font-sans)" },
   { value: "classic", label: "Classic", note: "Garamond with Inter figures", heading: "var(--font-serif)", figures: "var(--font-sans)" },
   { value: "friendly", label: "Friendly", note: "DM Sans throughout", heading: "var(--font-friendly)", figures: "var(--font-friendly)" },

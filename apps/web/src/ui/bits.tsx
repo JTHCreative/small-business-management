@@ -7,6 +7,20 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
   return <Link to={to} className="backlink"><ArrowLeft size={16} aria-hidden /> {children}</Link>;
 }
 
+/**
+ * A page's opening: a small eyebrow, the display title and an optional line
+ * under it. The title is the page's only h1.
+ */
+export function PageTitle({ eyebrow, lede, children }: { eyebrow?: ReactNode; lede?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="page-title">
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      <h1>{children}</h1>
+      {lede && <p className="lede">{lede}</p>}
+    </div>
+  );
+}
+
 /** Shared loading / error / missing handling for whole pages. */
 export function PageData<T>({ state, missing, children }: { state: Async<T>; missing?: string; children: (data: NonNullable<T>) => ReactNode }) {
   if (state.status === "loading") return <p className="muted" aria-busy="true">Loading…</p>;

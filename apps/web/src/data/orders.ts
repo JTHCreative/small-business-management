@@ -1,10 +1,11 @@
 import {
-  getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
+  getCountFromServer, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
 import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
+import { useAsync } from "../lib/useAsync";
 
 export type OrderStatus = Order["status"];
 export type Channel = Order["channel"];
@@ -45,6 +46,16 @@ export function useOrders(businessId: string, filter: { status?: OrderStatus; ch
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
   }, [businessId, filter.status, filter.channel, pageSize]);
+}
+
+/** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
+export function useOrderCounts(businessId: string) {
+  return useAsync(async () => {
+    const count = async (status: OrderStatus) =>
+      (await getCountFromServer(query(col(businessId, "orders"), where("status", "==", status)))).data().count;
+    const [toShip, unpaid] = await Promise.all([count("paid"), count("open")]);
+    return { toShip, unpaid };
+  }, [businessId]);
 }
 
 export function useOrder(businessId: string, orderId: string) {

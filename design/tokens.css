@@ -1,7 +1,8 @@
 /* App design tokens.
-   The palette (cream, ink, balloon, honey, cobalt, felt) comes from
-   ourjkadventures.com. The roles built on it are tuned for a dense, modern
-   app: flat cards, neutral surfaces, small radii. See docs/design-system.md. */
+   The palette (cream, ink, balloon, honey, cobalt) and the two themes (cream
+   and evening) come from the j+k adventures design system. The look pairs a
+   Garamond display face with Inter for text and figures: soft cards on cream,
+   pill-shaped controls, lowercase labels. See docs/design-system.md. */
 
 :root {
   /* palette */
@@ -23,12 +24,12 @@
   --honey-800: #8a5a1c;
   --cobalt-100: #d6dfeb;
   --cobalt-700: #10407b;
-  --felt: #151515;
+  --cocoa: #231f1c;
 
   /* shape and rhythm */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -44,25 +45,32 @@
   --font-serif: "EB Garamond", Garamond, "Iowan Old Style", Georgia, serif;
   --font-friendly: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
 
-  /* type: what the app uses. "Modern" (Inter throughout) is the default;
-     the [data-font] blocks at the end of this file swap these. */
+  /* type: what the app uses. "Storybook" (Garamond headings, Inter text and
+     figures) is the default; the [data-font] blocks at the end swap these. */
   --font-body: var(--font-sans);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-serif);
   --font-data: var(--font-sans);
   --text-base: 15px;
   --text-small: 0.8125rem;
-  --h1-size: 1.5rem;
-  --h2-size: 0.975rem;
-  --heading-weight: 600;
+  /* Page titles are display type: large and tight, like a picture-book title. */
+  --display-size: clamp(2.4rem, 1.6rem + 2.6vw, 4rem);
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --h1-size: 2.2rem;
+  --h2-size: 1.4rem;
+  --heading-weight: 500;
   --heading-tracking: -0.02em;
   --num-size: 1em;
-  --brand-case: none;
+  /* The brand's voice is lowercase: menus, buttons, labels and headings. Words
+     people type (names, products) keep their case; see .keep-case. */
+  --ui-case: lowercase;
+  --brand-case: lowercase;
 
   /* semantic roles: screens use ONLY these, never the palette directly */
   --surface: var(--cream-50);
-  --surface-raised: #ffffff;
-  --surface-sunken: var(--cream-200);
-  --control-on: #ffffff;
+  --surface-raised: var(--cream-100);
+  --surface-sunken: var(--cream-300);
+  --control-on: var(--cream-50);
   --surface-paper: var(--parchment);
   --ink: var(--ink-900);
   --ink-soft: var(--ink-600);
@@ -74,66 +82,86 @@
   --on-accent: #ffffff;
   --honey: var(--honey-400);
   --on-honey: var(--ink-900);
+  --honey-text: var(--honey-800);
+  --wash-warm: var(--honey-100);
+  --wash-cool: var(--cobalt-100);
   --link: var(--cobalt-700);
+  --on-link: var(--cream-50);
   --focus-ring: var(--cobalt-700);
   --data-1: var(--cobalt-700);
+  --data-2: var(--honey-800);
   --status-warning: var(--honey-800);
   --status-critical: var(--balloon-700);
   --scrim: rgba(58, 53, 50, 0.35);
-  /* Cards are flat with a hairline border; only floating things cast a shadow. */
-  --shadow-paper: 0 1px 1px rgba(58, 53, 50, 0.04);
-  --shadow-card: 0 2px 6px rgba(58, 53, 50, 0.08), 0 16px 40px rgba(58, 53, 50, 0.14);
+  /* Shadows are warm and paper-like. Cards stand a little off the page;
+     floating things (menus, dialogs, the chat panel) stand further. */
+  --shadow-paper: 0 1px 2px rgba(58, 53, 50, 0.10);
+  --shadow-soft: 0 2px 4px rgba(58, 53, 50, 0.06), 0 12px 28px rgba(58, 53, 50, 0.10);
+  --shadow-card: 0 2px 6px rgba(58, 53, 50, 0.08), 0 16px 40px rgba(58, 53, 50, 0.16);
 }
 
-/* Dark theme. Neutral near-black surfaces built on the site's own "felt"
-   colour, with the brand accents unchanged. Applied when the user picks Dark,
-   or picks Match device and the device is dark. */
+/* Evening: the design system's warm cocoa dark theme, never blue-black.
+   Applied when the person picks Dark, or picks Match device and the device is
+   dark. Accents lighten so they keep their contrast. */
 :root[data-theme="dark"] {
-  --surface: var(--felt);
-  --surface-raised: #1f1f1f;
-  /* In dark mode the "sunken" role is a step lighter than a card, so hover
-     states, tags and inset controls stay visible on it. */
-  --surface-sunken: #2a2a2a;
-  --surface-paper: #262626;
-  --control-on: #3a3a3a;
-  --ink: #f5f5f4;
-  --ink-soft: #c9c9c6;
-  --ink-muted: #9d9d99;
-  --line: #2e2e2e;
-  --line-strong: #73736f;
-  --accent: var(--balloon-500);
-  --accent-text: #f0938b;
-  --on-accent: #ffffff;
+  --surface: var(--cocoa);
+  --surface-raised: #2e2925;
+  --surface-sunken: #1b1815;
+  --surface-paper: #332c27;
+  --control-on: #3d3530;
+  --ink: #f3ece3;
+  --ink-soft: #d7cdc2;
+  --ink-muted: #b9afa4;
+  --line: #453d37;
+  --line-strong: #8c8278;
+  --accent: #e07a6f;
+  --accent-text: #e07a6f;
+  --on-accent: var(--cocoa);
   --honey: var(--honey-400);
-  --on-honey: var(--felt);
-  --link: #8fb3e6;
-  --focus-ring: #8fb3e6;
-  --data-1: #8fb3e6;
-  --status-warning: #e9a75f;
-  --status-critical: #f0938b;
-  --scrim: rgba(0, 0, 0, 0.6);
-  --shadow-paper: none;
+  --on-honey: var(--cocoa);
+  --honey-text: var(--honey-400);
+  --wash-warm: rgba(233, 167, 95, 0.16);
+  --wash-cool: rgba(143, 176, 221, 0.16);
+  --link: #8fb0dd;
+  --on-link: var(--cocoa);
+  --focus-ring: #8fb0dd;
+  --data-1: #8fb0dd;
+  --data-2: var(--honey-400);
+  --status-warning: var(--honey-400);
+  --status-critical: #e07a6f;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-soft: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.35);
   --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
-/* Font choices. Each person picks one in Settings. */
+/* Font choices. Each person picks one in Settings; Storybook is the default
+   and needs no block of its own. */
+:root[data-font="modern"] {
+  /* Inter throughout. */
+  --font-heading: var(--font-sans);
+  --display-size: clamp(2rem, 1.5rem + 1.8vw, 3rem);
+  --display-weight: 600;
+  --display-tracking: -0.03em;
+  --h1-size: 1.75rem;
+  --h2-size: 1.05rem;
+  --heading-weight: 600;
+}
 :root[data-font="classic"] {
-  /* The j+k adventures look: Garamond for words, Inter for figures. */
+  /* Garamond for words, Inter for figures. */
   --font-body: var(--font-serif);
-  --font-heading: var(--font-serif);
-  --font-data: var(--font-sans);
   --text-base: 17px;
   --text-small: 0.9rem;
-  --h1-size: 1.9rem;
-  --h2-size: 1.1rem;
-  --heading-weight: 500;
-  --heading-tracking: -0.01em;
   --num-size: 0.9em;
-  --brand-case: lowercase;
 }
 :root[data-font="friendly"] {
   --font-body: var(--font-friendly);
   --font-heading: var(--font-friendly);
   --font-data: var(--font-friendly);
-  --heading-tracking: -0.025em;
+  --display-size: clamp(2rem, 1.5rem + 1.8vw, 3rem);
+  --display-weight: 600;
+  --display-tracking: -0.03em;
+  --h1-size: 1.75rem;
+  --h2-size: 1.05rem;
+  --heading-weight: 600;
 }
