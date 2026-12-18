@@ -128,7 +128,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Sync summary counts a merged Square profile once | Live (went out with the Etsy deploy) | `758ecc7` |
 | Merging the same sale recorded twice (auto for strong matches, suggestions, by hand, unmerge); Etsy in-person copies imported and merged | Live 2026-12-17 (rules, functions, hosting) | `bfec793` and after |
 | Storybook look (from the VendorsMap-style mockups): Garamond titles with Inter text as the default font, warm cocoa dark mode, lowercase interface, pill menu across the top, live headlines on Home, Orders, Inventory and Money | Live (rules and hosting deployed 2026-12-18); on main | `dc98c33` |
-| Both lines of work combined (merge of main into the session branch) | 2026-12-18: the storybook deploy at 05:57 UTC came from main, which lacked the Square/Etsy/merge screens and order-field rule checks; the combined build and rules were then redeployed. Order headlines no longer count merged copies (new index: orders status + mergedInto) | see git log |
+| Both lines of work combined (merge of main into the session branch) | 2026-12-18: the storybook deploy at 05:57 UTC came from main, which lacked the Square/Etsy/merge screens and order-field rule checks; the combined build was redeployed from main (`b890ec1`) at 06:17 UTC: rules and indexes (15, all ready) at 06:13, app at 06:17. Order headlines no longer count merged copies (new index: orders status + mergedInto) | `b890ec1` |
 
 Tests at last run (2026-12-17): 52 app unit, 67 security rule, 77 server
 function (20 Square, 15 Etsy, 6 matching), all passing, plus a 23-step
@@ -167,11 +167,12 @@ folder and are gone; the checks they made are described in each commit).
 
 ## Next steps
 
-0. **Storybook look is live** (rules and hosting deployed 2026-12-18; functions
-   and indexes unchanged, not redeployed). The owner checks it in a browser.
-   Profiles that saved "Modern" keep it; switch in Settings. A fresh session
-   must rebuild `apps/web/.env.production` before any hosting deploy (see
-   Ledger), or the build has no project settings.
+0. **Owner checks the combined live app** (deployed from main `b890ec1` on
+   2026-12-18): the storybook look together with the client picker, status
+   menu, new-client page, Etsy card (under "more", Connections) and merge
+   screens. Profiles that saved "Modern" keep it; switch in Settings. A fresh
+   session must rebuild `apps/web/.env.production` before any hosting deploy
+   (see Ledger), or the build has no project settings.
 1. **First checks on the live app**, done by the owner in a browser (a
    session cannot open `web.app`): sign in, set up the business, add a product,
    record a sale and see it reach Money, upload a file in Brand & Media.
