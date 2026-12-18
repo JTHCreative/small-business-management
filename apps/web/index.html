@@ -16,6 +16,9 @@
         var font = "storybook";
         try { font = localStorage.getItem("sbm-font") || "storybook"; } catch (e) {}
         document.documentElement.dataset.font = font;
+        var palette = "classic";
+        try { palette = localStorage.getItem("sbm-palette") || "classic"; } catch (e) {}
+        document.documentElement.dataset.palette = palette;
       })();
     </script>
   </head>

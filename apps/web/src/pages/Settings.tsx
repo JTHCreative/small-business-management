@@ -8,7 +8,7 @@ import { money, monthKey } from "../lib/format";
 import { parseCount } from "../lib/money";
 import { explain } from "../ui/bits";
 import { useBusiness } from "../business/BusinessProvider";
-import { useTheme, type FontChoice, type ThemePref } from "../theme/ThemeProvider";
+import { useTheme, type FontChoice, type PaletteChoice, type ThemePref } from "../theme/ThemeProvider";
 import { titleCase } from "../lib/format";
 
 const THEMES: { value: ThemePref; label: string; icon: typeof Sun }[] = [
@@ -24,10 +24,19 @@ const FONT_CHOICES: { value: FontChoice; label: string; note: string; heading: s
   { value: "friendly", label: "Friendly", note: "DM Sans throughout", heading: "var(--font-friendly)", figures: "var(--font-friendly)" },
 ];
 
+/** Swatches are the light side of each theme, fixed so every choice previews as itself. */
+const PALETTE_CHOICES: { value: PaletteChoice; label: string; note: string; swatch: [string, string, string] }[] = [
+  { value: "classic", label: "Classic", note: "Cream, ink and balloon red", swatch: ["#f9f9f7", "#3a3532", "#bf5249"] },
+  { value: "clean", label: "Clean", note: "White and charcoal", swatch: ["#ffffff", "#222326", "#3a3c41"] },
+  { value: "forest", label: "Forest", note: "Deep green with gold", swatch: ["#f6f7f2", "#23302a", "#2f5d44"] },
+  { value: "ocean", label: "Ocean", note: "Deep blue and slate", swatch: ["#f5f7fa", "#1f2a37", "#1d4e89"] },
+  { value: "fireplace", label: "Fireplace", note: "Charcoal and ember red", swatch: ["#f7f5f3", "#2a2624", "#a3271f"] },
+];
+
 export function Settings() {
   const user = useUser();
   const { signOut } = useAuth();
-  const { pref, setPref, font, setFont } = useTheme();
+  const { pref, setPref, font, setFont, palette, setPalette } = useTheme();
   const { businessId, role, memberships, switchBusiness } = useBusiness();
 
   return (
@@ -53,6 +62,19 @@ export function Settings() {
             </button>
           ))}
         </div>
+        <h2>Colour theme</h2>
+        <div className="font-options" role="radiogroup" aria-label="Colour theme">
+          {PALETTE_CHOICES.map((p) => (
+            <button key={p.value} type="button" role="radio" aria-checked={palette === p.value} className={`font-option palette-option${palette === p.value ? " on" : ""}`} onClick={() => setPalette(p.value)}>
+              <span className="swatches" aria-hidden>
+                {p.swatch.map((c) => <span key={c} style={{ background: c }} />)}
+              </span>
+              <span className="sample">{p.label}</span>
+              <small>{p.note}</small>
+            </button>
+          ))}
+        </div>
+        <p className="muted small">Each colour theme has a light and a dark side, which follow the light/dark switch.</p>
         <p className="muted small">Saved to your account, so it follows you to your other devices.</p>
       </div>
 

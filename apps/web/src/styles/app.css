@@ -456,6 +456,9 @@ textarea { width: 100%; padding: var(--space-2) var(--space-3); font: inherit; c
 .font-option .sample-fig { font-size: 0.95rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .font-option small { color: var(--ink-muted); font-family: var(--font-sans); font-size: 0.78rem; }
 .page > .card > .segmented { justify-self: start; }
+.palette-option .swatches { display: flex; gap: 4px; margin-bottom: var(--space-2); }
+.palette-option .swatches span { width: 22px; height: 22px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); }
+.topnav-end .icon-btn.round.active { background: var(--surface-sunken); }
 .page > .card > h2:not(:first-child) { margin-top: var(--space-3); }
 
 /* ------------------------------------------------ clients, partners, legal */

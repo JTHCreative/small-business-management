@@ -1,6 +1,6 @@
 import type { Role } from "@sbm/schema";
 import {
-  CalendarDays, Handshake, House, Package, Palette, Plug, Scale, Settings, ShoppingBag, Users, Wallet, type LucideIcon,
+  CalendarDays, Handshake, House, Package, Palette, Plug, Scale, ShoppingBag, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 
 export type NavItem = { path: string; label: string; icon: LucideIcon; /** Shown in the phone tab bar. */ primary?: boolean; /** Lowest role that sees it. */ minRole?: Role };
@@ -16,7 +16,6 @@ export const NAV: NavItem[] = [
   { path: "/brand", label: "Brand & Media", icon: Palette },
   { path: "/legal", label: "Legal", icon: Scale, minRole: "staff" },
   { path: "/connections", label: "Connections", icon: Plug },
-  { path: "/settings", label: "Settings", icon: Settings },
 ];
 
 

@@ -6,6 +6,10 @@ export const THEMES = ["system", "light", "dark"] as const;
  *  classic: Garamond for words, Inter for figures. friendly: DM Sans. */
 export const FONTS = ["storybook", "modern", "classic", "friendly"] as const;
 export type FontChoice = (typeof FONTS)[number];
+/** Colour themes. classic (default): cream, ink and balloon red. clean: white and charcoal.
+ *  forest: deep green. ocean: deep blue. fireplace: charcoal and ember red. Each has a light and a dark side. */
+export const PALETTES = ["classic", "clean", "forest", "ocean", "fireplace"] as const;
+export type PaletteChoice = (typeof PALETTES)[number];
 export const ROLES = ["owner", "staff", "viewer"] as const;
 export const role = z.enum(ROLES);
 export type Role = z.infer<typeof role>;
@@ -14,7 +18,7 @@ export type Role = z.infer<typeof role>;
 export const user = z.object({
   displayName: z.string().optional(),
   lastBusinessId: z.string().optional(),
-  preferences: z.object({ theme: z.enum(THEMES).default("system"), font: z.enum(FONTS).default("storybook") }).default({}),
+  preferences: z.object({ theme: z.enum(THEMES).default("system"), font: z.enum(FONTS).default("storybook"), palette: z.enum(PALETTES).default("classic") }).default({}),
 });
 export type User = z.infer<typeof user>;
 
