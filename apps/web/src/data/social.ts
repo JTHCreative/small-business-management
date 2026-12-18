@@ -46,6 +46,12 @@ export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-
 /** The value a datetime-local input expects, in the person's own time zone. */
 export const toLocalInput = (d: Date) => `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+/** A moment on a day, from minutes after midnight: atTime("2026-12-24", 690) is 11:30am that day. */
+export function atTime(day: string, minutes: number): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
+}
+
 /** Where a post dropped on a day lands: the same time of day it had, or 10am if it had no date. */
 export function dropOnDay(day: string, existing?: Date): Date {
   const [y, m, d] = day.split("-").map(Number);

@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { PLATFORMS, POST_STATUSES, type Campaign, type SocialPost } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
@@ -6,7 +6,7 @@ import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
 import { monthKeyOf, shiftMonth } from "../data/money";
 import {
-  POST_STATUS_LABEL, addCampaign, dayKey, dropOnDay, monthGrid, movePost, postsByDay, removePost, savePost, toLocalInput, useCampaigns, usePosts, type CalendarDay, type PostStatus,
+  POST_STATUS_LABEL, addCampaign, atTime, dayKey, dropOnDay, monthGrid, movePost, postsByDay, removePost, savePost, toLocalInput, useCampaigns, usePosts, type CalendarDay, type PostStatus,
 } from "../data/social";
 import { shortDateTime, titleCase, toDate } from "../lib/format";
 import { Field, Filters, PageData, explain } from "../ui/bits";
@@ -57,6 +57,7 @@ export function SocialPage() {
   const [month, setMonth] = useState(() => monthKeyOf(new Date()));
   const [editing, setEditing] = useState<Editing>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const [picking, setPicking] = useState<{ post: Post; day: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const live = useMemo(() => (posts.status === "ready" ? { status: "ready" as const, data: posts.data.filter((p) => !p.deletedAt) } : posts), [posts]);
   const camps = campaigns.status === "ready" ? campaigns.data.filter((c) => !c.deletedAt) : [];
@@ -78,6 +79,8 @@ export function SocialPage() {
     if (!p) return;
     const at = toDate(p.scheduledFor);
     if (at && dayKey(at) === day) return;
+    // A post with no time yet asks for one; a dated post keeps its time of day.
+    if (!at) { setPicking({ post: p, day }); return; }
     move(id, { scheduledFor: dropOnDay(day, at) });
   }
   /** Back into the bucket: the post loses its date. A scheduled post can't be undated, so it becomes a draft. */
@@ -126,8 +129,81 @@ export function SocialPage() {
         </div>
         <Bucket posts={list} loading={live.status !== "ready"} canEdit={canEdit} drag={drag} dragging={dragging} onOpen={(post) => setEditing({ post })} onNew={() => setEditing({})} onDrop={toBucket} />
       </div>
+      {picking && (
+        <TimePicker post={picking.post} day={picking.day} others={list.filter((p) => p.id !== picking.post.id)} onClose={() => setPicking(null)}
+          onPick={(minutes) => { move(picking.post.id, { scheduledFor: atTime(picking.day, minutes) }); setPicking(null); }} />
+      )}
       {editing && <PostDialog post={editing.post} day={editing.day} presetStatus={editing.status} campaigns={camps} canEdit={canEdit} onClose={() => setEditing(null)} />}
     </section>
+  );
+}
+
+const timeLabel = (minutes: number) => atTime("2000-01-01", minutes).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const hourLabel = (hour: number) => atTime("2000-01-01", hour * 60).toLocaleTimeString(undefined, { hour: "numeric" });
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** Asked when a post with no time is dropped on a day: one column of the day in half hours, with the
+ *  day's other posts in their places, so the new one can go in a gap. */
+function TimePicker({ post, day, others, onPick, onClose }: { post: Post; day: string; others: Post[]; onPick(minutes: number): void; onClose(): void }) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const date = atTime(day, 0);
+  const now = new Date();
+  const nowMinutes = dayKey(now) === day ? now.getHours() * 60 + now.getMinutes() : null;
+  const taken = useMemo(() => {
+    const map = new Map<number, Post[]>();
+    for (const p of postsByDay(others).get(day) ?? []) {
+      const at = toDate(p.scheduledFor)!;
+      const slot = at.getHours() * 60 + (at.getMinutes() < 30 ? 0 : 30);
+      map.set(slot, [...(map.get(slot) ?? []), p]);
+    }
+    return map;
+  }, [others, day]);
+  // Open on the working day: 6am, or just before the current time if that is later.
+  useEffect(() => {
+    const first = Math.max(6, nowMinutes !== null ? Math.floor(nowMinutes / 60) - 1 : 6);
+    scroller.current?.querySelector<HTMLElement>(`[data-hour="${Math.min(first, 14)}"]`)?.scrollIntoView({ block: "start" });
+  }, [nowMinutes]);
+
+  return (
+    <Dialog title="Pick a time" onClose={onClose}>
+      <p className="row-sub">
+        {post.caption ? `“${post.caption.slice(0, 60)}${post.caption.length > 60 ? "…" : ""}”` : `${titleCase(post.platform)} post`} on{" "}
+        <strong>{date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</strong>
+      </p>
+      <div className="tp-head">
+        <span>{date.toLocaleDateString(undefined, { weekday: "long" })}</span>
+        <strong>{date.getDate()}</strong>
+      </div>
+      <div className="tp-scroll" ref={scroller} role="radiogroup" aria-label="Time">
+        {HOURS.map((h) => (
+          <div key={h} className="tp-hour" data-hour={h}>
+            <span className={`tp-label${nowMinutes !== null && Math.floor(nowMinutes / 60) === h ? " now" : ""}`}>{hourLabel(h)}</span>
+            <div className="tp-slots">
+              {[0, 30].map((m) => {
+                const minutes = h * 60 + m;
+                const on = chosen === minutes;
+                return (
+                  <button key={m} type="button" role="radio" aria-checked={on} aria-label={timeLabel(minutes)} className={`tp-slot${on ? " on" : ""}`}
+                    onClick={() => setChosen(minutes)} onDoubleClick={() => onPick(minutes)}>
+                    {on && <span className="tp-chosen">{post.caption || "This post"} · {timeLabel(minutes)}</span>}
+                    {(taken.get(minutes) ?? []).map((p) => <span key={p.id} className={`tp-taken s-${p.status}`}>{p.caption || POST_STATUS_LABEL[p.status]}</span>)}
+                  </button>
+                );
+              })}
+              {nowMinutes !== null && Math.floor(nowMinutes / 60) === h && <span className="tp-now" style={{ top: `${((nowMinutes % 60) / 60) * 100}%` }} aria-hidden />}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">Pick a half hour. You can set an exact minute later in the post.</p>
+      <div className="dialog-actions">
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn btn-primary" disabled={chosen === null} onClick={() => chosen !== null && onPick(chosen)}>
+          {chosen === null ? "Choose a time" : `Schedule for ${timeLabel(chosen)}`}
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

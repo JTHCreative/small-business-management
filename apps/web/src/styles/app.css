@@ -532,6 +532,28 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 /* While a post is held, every place it can land is outlined; the one under the pointer is filled. */
 .is-dragging .cal-day, .is-dragging .post-bucket, .is-dragging .chip { outline: 1px dashed var(--line-strong); outline-offset: -3px; }
 .cal-day.drop-over, .post-bucket.drop-over, .chip.drop-over { outline: 2px solid var(--focus-ring); outline-offset: -3px; background: var(--wash-cool); }
+/* The time picker: one day in half hours, like a day view in a calendar app. */
+.tp-head { display: grid; gap: 2px; padding: var(--space-2) var(--space-3) var(--space-2) 64px; border-bottom: 1px solid var(--line); }
+.tp-head span { font-size: var(--text-small); color: var(--ink-muted); text-transform: var(--ui-case); }
+.tp-head strong { font-family: var(--font-data); font-size: 1.4rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tp-scroll { height: min(420px, 55dvh); overflow-y: auto; border-bottom: 1px solid var(--line); }
+.tp-hour { display: grid; grid-template-columns: 64px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.tp-hour:first-child { border-top: 0; }
+.tp-label { padding: 4px var(--space-2) 0 0; text-align: right; font-family: var(--font-data); font-size: 0.75rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; text-transform: var(--ui-case); }
+.tp-label.now { color: var(--ink); font-weight: 700; }
+.tp-slots { position: relative; display: grid; border-left: 1px solid var(--line); }
+.tp-slot {
+  display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px var(--space-2); text-align: left; cursor: pointer;
+  border: 0; background: transparent; color: var(--ink); font-size: 0.78rem; overflow: hidden;
+}
+.tp-slot + .tp-slot { border-top: 1px dotted var(--line); }
+.tp-slot:hover { background: var(--surface-sunken); }
+.tp-slot.on { background: var(--link); color: var(--on-link); }
+.tp-chosen { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-taken { flex: 0 1 auto; min-width: 0; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.tp-taken.s-scheduled, .tp-taken.s-published { background: var(--surface-sunken); border-color: transparent; }
+.tp-slot.on .tp-taken { color: var(--on-link); border-color: currentColor; background: transparent; }
+.tp-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); pointer-events: none; }
 @media (min-width: 1100px) {
   .social-layout { grid-template-columns: minmax(0, 1fr) 300px; }
   .post-bucket { position: sticky; top: 96px; max-height: calc(100dvh - 120px); overflow-y: auto; }
