@@ -25,6 +25,13 @@ export async function savePost(b: string, uid: string, id: string | null, input:
     scheduledFor: when ?? deleteField(), campaignId: input.campaignId ?? "", ...onUpdate(uid),
   });
 }
+/** A drag and drop changes only the date or the status, so nothing else on the post is touched. */
+export async function movePost(b: string, uid: string, id: string, patch: { scheduledFor?: Date | null; status?: PostStatus }) {
+  const data: Record<string, unknown> = { ...onUpdate(uid) };
+  if (patch.scheduledFor !== undefined) data.scheduledFor = patch.scheduledFor ? Timestamp.fromDate(patch.scheduledFor) : deleteField();
+  if (patch.status) data.status = patch.status;
+  await updateDoc(ref(b, "socialPosts", id), data);
+}
 export async function removePost(b: string, uid: string, id: string) {
   await updateDoc(ref(b, "socialPosts", id), { deletedAt: serverTimestamp(), ...onUpdate(uid) });
 }
@@ -38,6 +45,18 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 /** The value a datetime-local input expects, in the person's own time zone. */
 export const toLocalInput = (d: Date) => `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** A moment on a day, from minutes after midnight: atTime("2026-12-24", 690) is 11:30am that day. */
+export function atTime(day: string, minutes: number): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
+}
+
+/** Where a post dropped on a day lands: the same time of day it had, or 10am if it had no date. */
+export function dropOnDay(day: string, existing?: Date): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return existing ? new Date(y, m - 1, d, existing.getHours(), existing.getMinutes()) : new Date(y, m - 1, d, 10, 0);
+}
 
 export type CalendarDay = { key: string; date: Date; inMonth: boolean };
 /** The weeks to draw for a month, Sunday first, padded with days from the neighbouring months. */

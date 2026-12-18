@@ -456,6 +456,9 @@ textarea { width: 100%; padding: var(--space-2) var(--space-3); font: inherit; c
 .font-option .sample-fig { font-size: 0.95rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .font-option small { color: var(--ink-muted); font-family: var(--font-sans); font-size: 0.78rem; }
 .page > .card > .segmented { justify-self: start; }
+.palette-option .swatches { display: flex; gap: 4px; margin-bottom: var(--space-2); }
+.palette-option .swatches span { width: 22px; height: 22px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); }
+.topnav-end .icon-btn.round.active { background: var(--surface-sunken); }
 .page > .card > h2:not(:first-child) { margin-top: var(--space-3); }
 
 /* ------------------------------------------------ clients, partners, legal */
@@ -506,6 +509,65 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .cal-post.s-published { color: var(--ink-muted); }
 .cal-post:hover { border-color: var(--ink-muted); }
 .cal-platform { font-family: var(--font-data); font-weight: 700; font-size: 0.7rem; }
+/* The plan on the left, the bucket of every post on the right. Below 1100px the bucket sits under the plan. */
+.social-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.social-main { display: grid; gap: var(--space-5); min-width: 0; }
+.post-bucket { padding: var(--space-4); display: grid; gap: var(--space-3); align-content: start; }
+.bucket-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bucket-head h2 { margin: 0; }
+.bucket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.bucket-post {
+  display: grid; gap: 4px; width: 100%; padding: var(--space-3); text-align: left; cursor: grab;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+}
+.bucket-post.s-scheduled, .bucket-post.s-published { background: var(--surface-sunken); border-color: transparent; }
+.bucket-post:hover { border-color: var(--ink-muted); }
+.bucket-post:active { cursor: grabbing; }
+.bucket-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.bucket-meta .badge { font-size: 0.72rem; padding: 1px 8px; }
+.bucket-caption { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.88rem; }
+.bucket-empty { text-align: center; padding: var(--space-5) 0; }
+.cal-post[draggable="true"], tr[draggable="true"] { cursor: grab; }
+.dragging { opacity: 0.4; }
+/* Touch dragging: no text selection or callout on a long press, and the card that follows the finger. */
+.bucket-post, .cal-post, .table tr.clickable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 240px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); box-shadow: var(--shadow-card);
+  font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* While a post is held, every place it can land is outlined; the one under the pointer is filled. */
+.is-dragging [data-drop] { outline: 1px dashed var(--line-strong); outline-offset: -3px; }
+.cal-day.drop-over, .post-bucket.drop-over, .chip.drop-over { outline: 2px solid var(--focus-ring); outline-offset: -3px; background: var(--wash-cool); }
+/* The time picker: one day in half hours, like a day view in a calendar app. */
+.tp-head { display: grid; gap: 2px; padding: var(--space-2) var(--space-3) var(--space-2) 64px; border-bottom: 1px solid var(--line); }
+.tp-head span { font-size: var(--text-small); color: var(--ink-muted); text-transform: var(--ui-case); }
+.tp-head strong { font-family: var(--font-data); font-size: 1.4rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tp-scroll { height: min(420px, 55dvh); overflow-y: auto; border-bottom: 1px solid var(--line); }
+.tp-hour { display: grid; grid-template-columns: 64px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.tp-hour:first-child { border-top: 0; }
+.tp-label { padding: 4px var(--space-2) 0 0; text-align: right; font-family: var(--font-data); font-size: 0.75rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; text-transform: var(--ui-case); }
+.tp-label.now { color: var(--ink); font-weight: 700; }
+.tp-slots { position: relative; display: grid; border-left: 1px solid var(--line); }
+.tp-slot {
+  display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px var(--space-2); text-align: left; cursor: pointer;
+  border: 0; background: transparent; color: var(--ink); font-size: 0.78rem; overflow: hidden;
+}
+.tp-slot + .tp-slot { border-top: 1px dotted var(--line); }
+.tp-slot:hover { background: var(--surface-sunken); }
+.tp-slot.on { background: var(--accent); color: var(--on-accent); }
+.tp-chosen { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-taken { flex: 0 1 auto; min-width: 0; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.tp-taken.s-scheduled, .tp-taken.s-published { background: var(--surface-sunken); border-color: transparent; }
+.tp-slot.on .tp-taken { color: var(--on-accent); border-color: currentColor; background: transparent; }
+.tp-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); pointer-events: none; }
+/* Crossing the chosen slot, which is filled with the accent, the line switches to the secondary accent to stay visible. */
+.tp-now.on-fill { background: var(--link); }
+@media (min-width: 1100px) {
+  .social-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .post-bucket { position: sticky; top: 96px; max-height: calc(100dvh - 120px); overflow-y: auto; }
+  .new-post-head { display: none; }
+}
 
 @media (max-width: 760px) {
   .table:not(.table-plain) td[data-label="Name"] { grid-column: 1; grid-row: 1; font-size: 1.02em; }

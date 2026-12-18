@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Ellipsis, Moon, Sun, X } from "lucide-react";
+import { ChevronDown, Ellipsis, Moon, Settings, Sun, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useTheme } from "../theme/ThemeProvider";
@@ -80,6 +80,9 @@ export function Shell() {
             <button className="icon-btn round" onClick={() => setPref(resolved === "dark" ? "light" : "dark")} aria-label={themeLabel} title={themeLabel}>
               {resolved === "dark" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
             </button>
+            <NavLink to="/settings" className="icon-btn round" aria-label="Settings" title="Settings">
+              <Settings size={18} aria-hidden />
+            </NavLink>
             <button type="button" className="btn btn-honey ask" onClick={() => openAssistant()} aria-label={`Ask ${assistantName}`}>
               <span className="luna-chip"><img src="/luna.svg" alt="" /></span>
               <span className="ask-label">Ask {assistantName}</span>

@@ -29,7 +29,7 @@ category names) are never transformed.
 
 - A floating pill menu across the top: the business name with the balloon, the
   primary sections (home, orders, inventory, money), "more" for the rest, the
-  light/dark switch and an "ask luna" button. On a phone it is a slim top bar
+  light/dark switch, a settings button and an "ask luna" button. On a phone it is a slim top bar
   plus a floating pill tab bar; "more" opens a sheet.
 - Pages open with `PageTitle` (`apps/web/src/ui/bits.tsx`): an eyebrow, the
   display title and an optional line under it. Home, Orders, Inventory and
@@ -56,6 +56,29 @@ To add a font: add the family and a `:root[data-font="name"]` block in
 `tokens.css`, add the name to `FONTS` in `packages/schema/src/core.ts` and to
 the list in the Firestore rules (with a rule test), and add an entry to
 `FONT_CHOICES` in Settings.
+
+## Colour themes
+
+Each person also picks a colour theme in Settings, saved at
+`users/{uid}.preferences.palette` and applied as `data-palette` on `<html>`.
+Every theme has a light and a dark side that follow the light/dark switch.
+
+| Choice | Look |
+|---|---|
+| **Classic** (default) | Cream, ink and balloon red (the tables below) |
+| **Clean** | White and charcoal |
+| **Forest** | Deep green on pale sage, gold for needs-action |
+| **Ocean** | Deep navy on a cool pale page |
+| **Fireplace** | Clean's charcoal with ember red |
+
+The themes only swap the semantic roles below, so screens need no changes.
+Each theme's dark block sets every role its light block sets. All text roles
+meet 4.5:1 on every surface in both modes.
+
+To add a theme: add light and dark `:root[data-palette="name"]` blocks in
+`tokens.css`, add the name to `PALETTES` in `packages/schema/src/core.ts` and
+to the list in the Firestore rules (with a rule test), and add an entry to
+`PALETTE_CHOICES` in Settings.
 
 ## Colour roles
 

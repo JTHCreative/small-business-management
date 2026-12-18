@@ -165,3 +165,264 @@
   --h2-size: 1.05rem;
   --heading-weight: 600;
 }
+
+/* Colour themes. Each person picks one in Settings; Classic (the cream
+   and evening values above) is the default and needs no block of its own.
+   Every theme has a light side and a dark side, and each dark block sets
+   every role its light block sets, so no light value leaks into dark. */
+
+/* White and charcoal: plain white pages, charcoal type and buttons, no warm tint. */
+:root[data-palette="clean"] {
+  --surface: #ffffff;
+  --surface-raised: #f7f7f7;
+  --surface-sunken: #ececec;
+  --surface-paper: #f2f2f2;
+  --control-on: #ffffff;
+  --ink: #222326;
+  --ink-soft: #45474b;
+  --ink-muted: #5c5e63;
+  --line: #e3e3e3;
+  --line-strong: #85878c;
+  --accent: #3a3c41;
+  --accent-text: #2b2d31;
+  --on-accent: #ffffff;
+  --honey: #e9a75f;
+  --on-honey: #222326;
+  --honey-text: #7d5418;
+  --wash-warm: #f5ecdf;
+  --wash-cool: #e8ebef;
+  --link: #2b2d31;
+  --on-link: #ffffff;
+  --focus-ring: #2b2d31;
+  --data-1: #3a3c41;
+  --data-2: #7d5418;
+  --status-warning: #7d5418;
+  --status-critical: #b3261e;
+  --scrim: rgba(20, 21, 23, 0.35);
+  --shadow-paper: 0 1px 2px rgba(20, 21, 23, 0.10);
+  --shadow-soft: 0 2px 4px rgba(20, 21, 23, 0.06), 0 12px 28px rgba(20, 21, 23, 0.10);
+  --shadow-card: 0 2px 6px rgba(20, 21, 23, 0.08), 0 16px 40px rgba(20, 21, 23, 0.16);
+}
+:root[data-palette="clean"][data-theme="dark"] {
+  --surface: #18191b;
+  --surface-raised: #212225;
+  --surface-sunken: #111214;
+  --surface-paper: #28292c;
+  --control-on: #323337;
+  --ink: #f2f2f3;
+  --ink-soft: #d0d1d4;
+  --ink-muted: #a9abaf;
+  --line: #333539;
+  --line-strong: #7d8085;
+  --accent: #e6e6e8;
+  --accent-text: #e6e6e8;
+  --on-accent: #18191b;
+  --honey: #e9a75f;
+  --on-honey: #18191b;
+  --honey-text: #e9a75f;
+  --wash-warm: rgba(233, 167, 95, 0.16);
+  --wash-cool: rgba(255, 255, 255, 0.08);
+  --link: #e6e6e8;
+  --on-link: #18191b;
+  --focus-ring: #e6e6e8;
+  --data-1: #d0d2d6;
+  --data-2: #e9a75f;
+  --status-warning: #e9a75f;
+  --status-critical: #f2877c;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-soft: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Forest: deep green on a pale sage page, with gold for things that need action. */
+:root[data-palette="forest"] {
+  --surface: #f6f7f2;
+  --surface-raised: #eef1e8;
+  --surface-sunken: #e2e7da;
+  --surface-paper: #e8ecdf;
+  --control-on: #fbfcf8;
+  --ink: #23302a;
+  --ink-soft: #44524a;
+  --ink-muted: #56635b;
+  --line: #dce2d3;
+  --line-strong: #7d887f;
+  --accent: #2f5d44;
+  --accent-text: #2a5640;
+  --on-accent: #ffffff;
+  --honey: #d9a650;
+  --on-honey: #23302a;
+  --honey-text: #7a561a;
+  --wash-warm: #f1e6cc;
+  --wash-cool: #dbe7dc;
+  --link: #2f5d44;
+  --on-link: #ffffff;
+  --focus-ring: #2f5d44;
+  --data-1: #2f5d44;
+  --data-2: #7a561a;
+  --status-warning: #7a561a;
+  --status-critical: #a8423a;
+  --scrim: rgba(35, 48, 42, 0.35);
+  --shadow-paper: 0 1px 2px rgba(35, 48, 42, 0.10);
+  --shadow-soft: 0 2px 4px rgba(35, 48, 42, 0.06), 0 12px 28px rgba(35, 48, 42, 0.10);
+  --shadow-card: 0 2px 6px rgba(35, 48, 42, 0.08), 0 16px 40px rgba(35, 48, 42, 0.16);
+}
+:root[data-palette="forest"][data-theme="dark"] {
+  --surface: #1b1e1b;
+  --surface-raised: #1d2923;
+  --surface-sunken: #111914;
+  --surface-paper: #23302a;
+  --control-on: #2a382f;
+  --ink: #eef2ea;
+  --ink-soft: #cfd8cd;
+  --ink-muted: #a9b5aa;
+  --line: #2f3d35;
+  --line-strong: #7f8f83;
+  --accent: #2a5a40;
+  --accent-text: #8cc4a2;
+  --on-accent: #ffffff;
+  --honey: #d9a650;
+  --on-honey: #16201b;
+  --honey-text: #d9a650;
+  --wash-warm: rgba(217, 166, 80, 0.16);
+  --wash-cool: rgba(140, 196, 162, 0.16);
+  --link: #a6d1b4;
+  --on-link: #16201b;
+  --focus-ring: #a6d1b4;
+  --data-1: #8cc4a2;
+  --data-2: #d9a650;
+  --status-warning: #d9a650;
+  --status-critical: #ec8a7f;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-soft: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Ocean: deep navy blue on a cool, pale page, with slate greys. */
+:root[data-palette="ocean"] {
+  --surface: #f5f7fa;
+  --surface-raised: #edf1f6;
+  --surface-sunken: #e0e6ee;
+  --surface-paper: #e7edf4;
+  --control-on: #fbfcfe;
+  --ink: #1f2a37;
+  --ink-soft: #435062;
+  --ink-muted: #566375;
+  --line: #d9e0e9;
+  --line-strong: #7a8594;
+  --accent: #1d4e89;
+  --accent-text: #1a4679;
+  --on-accent: #ffffff;
+  --honey: #e9a75f;
+  --on-honey: #1f2a37;
+  --honey-text: #7d5418;
+  --wash-warm: #f3e6d3;
+  --wash-cool: #d6e2f0;
+  --link: #1d4e89;
+  --on-link: #ffffff;
+  --focus-ring: #1d4e89;
+  --data-1: #1d4e89;
+  --data-2: #7d5418;
+  --status-warning: #7d5418;
+  --status-critical: #a8423a;
+  --scrim: rgba(31, 42, 55, 0.35);
+  --shadow-paper: 0 1px 2px rgba(31, 42, 55, 0.10);
+  --shadow-soft: 0 2px 4px rgba(31, 42, 55, 0.06), 0 12px 28px rgba(31, 42, 55, 0.10);
+  --shadow-card: 0 2px 6px rgba(31, 42, 55, 0.08), 0 16px 40px rgba(31, 42, 55, 0.16);
+}
+:root[data-palette="ocean"][data-theme="dark"] {
+  --surface: #191e21;
+  --surface-raised: #19232f;
+  --surface-sunken: #0d141c;
+  --surface-paper: #1f2b39;
+  --control-on: #263343;
+  --ink: #edf2f8;
+  --ink-soft: #cad5e2;
+  --ink-muted: #a3b0c0;
+  --line: #2a3747;
+  --line-strong: #7a8899;
+  --accent: #1f4a80;
+  --accent-text: #8db8ea;
+  --on-accent: #ffffff;
+  --honey: #e9a75f;
+  --on-honey: #121a24;
+  --honey-text: #e9a75f;
+  --wash-warm: rgba(233, 167, 95, 0.16);
+  --wash-cool: rgba(141, 184, 234, 0.16);
+  --link: #9cc3ef;
+  --on-link: #121a24;
+  --focus-ring: #9cc3ef;
+  --data-1: #8db8ea;
+  --data-2: #e9a75f;
+  --status-warning: #e9a75f;
+  --status-critical: #f08a80;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-soft: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Fireplace: Clean's charcoal with ember red, on a warm grey page; in dark, Clean's charcoal room lit by embers. */
+:root[data-palette="fireplace"] {
+  --surface: #f7f5f3;
+  --surface-raised: #efebe8;
+  --surface-sunken: #e4dfdb;
+  --surface-paper: #ece5df;
+  --control-on: #fcfbfa;
+  --ink: #222326;
+  --ink-soft: #45474b;
+  --ink-muted: #5c5e63;
+  --line: #e0d9d4;
+  --line-strong: #85878c;
+  --accent: #a3271f;
+  --accent-text: #9a241d;
+  --on-accent: #ffffff;
+  --honey: #e59a52;
+  --on-honey: #222326;
+  --honey-text: #83471a;
+  --wash-warm: #f6e0d0;
+  --wash-cool: #e8ebef;
+  --link: #3a3c41;
+  --on-link: #ffffff;
+  --focus-ring: #3a3c41;
+  --data-1: #3a3c41;
+  --data-2: #83471a;
+  --status-warning: #83471a;
+  --status-critical: #9a241d;
+  --scrim: rgba(20, 21, 23, 0.35);
+  --shadow-paper: 0 1px 2px rgba(20, 21, 23, 0.10);
+  --shadow-soft: 0 2px 4px rgba(20, 21, 23, 0.06), 0 12px 28px rgba(20, 21, 23, 0.10);
+  --shadow-card: 0 2px 6px rgba(20, 21, 23, 0.08), 0 16px 40px rgba(20, 21, 23, 0.16);
+}
+:root[data-palette="fireplace"][data-theme="dark"] {
+  --surface: #18191b;
+  --surface-raised: #212225;
+  --surface-sunken: #111214;
+  --surface-paper: #28292c;
+  --control-on: #323337;
+  --ink: #f2f2f3;
+  --ink-soft: #d0d1d4;
+  --ink-muted: #a9abaf;
+  --line: #333539;
+  --line-strong: #7d8085;
+  --accent: #e0645a;
+  --accent-text: #ec7f74;
+  --on-accent: #18191b;
+  --honey: #e59a52;
+  --on-honey: #18191b;
+  --honey-text: #e59a52;
+  --wash-warm: rgba(229, 154, 82, 0.16);
+  --wash-cool: rgba(224, 100, 90, 0.14);
+  --link: #f0a890;
+  --on-link: #18191b;
+  --focus-ring: #f0a890;
+  --data-1: #e8b4a0;
+  --data-2: #e59a52;
+  --status-warning: #e59a52;
+  --status-critical: #ff8a7e;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-soft: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
