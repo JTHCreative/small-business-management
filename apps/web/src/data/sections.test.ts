@@ -3,7 +3,7 @@ import { parseTags } from "./clients";
 import { fileKind, safeName, uploadProblem } from "./files";
 import { legalState, sortLegal } from "./legal";
 import { formatSize, parseHex } from "./media";
-import { dayKey, monthGrid, postsByDay, toLocalInput } from "./social";
+import { dayKey, dropOnDay, monthGrid, postsByDay, toLocalInput } from "./social";
 
 const MB = 1024 * 1024;
 const TODAY = new Date(2026, 11, 15);
@@ -86,5 +86,9 @@ describe("content calendar", () => {
   it("formats dates for date inputs in local time", () => {
     const d = new Date(2026, 0, 5, 9, 7);
     expect([dayKey(d), toLocalInput(d)]).toEqual(["2026-01-05", "2026-01-05T09:07"]);
+  });
+  it("keeps a post's time of day when it is dropped on another day", () => {
+    expect(toLocalInput(dropOnDay("2026-12-24", new Date(2026, 11, 3, 18, 30)))).toBe("2026-12-24T18:30");
+    expect(toLocalInput(dropOnDay("2027-01-02"))).toBe("2027-01-02T10:00");
   });
 });
