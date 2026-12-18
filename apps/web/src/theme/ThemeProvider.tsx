@@ -30,7 +30,7 @@ function readLocal<T>(key: string, ok: (v: unknown) => v is T, fallback: T): T {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [pref, setPrefState] = useState<ThemePref>(() => readLocal(THEME_KEY, isTheme, "system"));
-  const [font, setFontState] = useState<FontChoice>(() => readLocal(FONT_KEY, isFont, "modern"));
+  const [font, setFontState] = useState<FontChoice>(() => readLocal(FONT_KEY, isFont, "storybook"));
   const [systemDark, setSystemDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
 
   // Follow the device while the preference is "system".

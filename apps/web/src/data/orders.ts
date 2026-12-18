@@ -1,10 +1,11 @@
 import {
-  Timestamp, arrayRemove, arrayUnion, deleteField, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
+  Timestamp, arrayRemove, arrayUnion, deleteField, getCountFromServer, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
 import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
+import { useAsync } from "../lib/useAsync";
 
 export type OrderStatus = Order["status"];
 export type Channel = Order["channel"];
@@ -45,6 +46,17 @@ export function useOrders(businessId: string, filter: { status?: OrderStatus; ch
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
   }, [businessId, filter.status, filter.channel, pageSize]);
+}
+
+/** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
+export function useOrderCounts(businessId: string) {
+  return useAsync(async () => {
+    const count = async (status: OrderStatus, mergedOnly = false) =>
+      (await getCountFromServer(query(col(businessId, "orders"), where("status", "==", status), ...(mergedOnly ? [where("mergedInto", ">", "")] : [])))).data().count;
+    // A merged copy is the same sale as another order: not a second parcel to ship or bill to chase.
+    const [paid, open, paidCopies, openCopies] = await Promise.all([count("paid"), count("open"), count("paid", true), count("open", true)]);
+    return { toShip: paid - paidCopies, unpaid: open - openCopies };
+  }, [businessId]);
 }
 
 export function useOrder(businessId: string, orderId: string) {

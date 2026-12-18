@@ -86,6 +86,11 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 - **To re-read a year of Square orders** (after a mapping change): delete
   `ordersCursor` from `businesses/{b}/tokens/square` and add a `syncRequests`
   document; hand-set fields are kept.
+- **Two sessions deploying the same site overwrite each other.** A deploy
+  ships whatever its own checkout holds: on 2026-12-18 one session deployed
+  main while another session's live work was only on its branch, and the
+  live app lost those screens until the two were merged and redeployed.
+  Merge into main before deploying, and deploy only from up-to-date main.
 - **Test against the real platform before going live.** The pretend-Square
   tests passed while refunds and fees were wrong; only the sandbox showed it.
 - **Functions settings live in `functions/.env`** (committed, not secret).
@@ -117,11 +122,13 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
-| Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. On branch | `8aac330`…`e6e36b2` |
-| Etsy connector (server, look-first mode, Connections card, tests) | Live; shop OurJKAdventures connected; importing since 2026-12-17 with rule "paid other, no shipment". Webhook live and verified 2026-12-18: a test `order.shipped` from Etsy (sent through Svix) was accepted (HTTP 200, signature matched) and started a successful sync 9 s later. 3-hourly checks running. On branch | `eb28a8d`…`30fbf51` |
+| Square clients from payments; Client column and picker in Orders; new-client page; status menu on every order; hand-set fields survive syncs | Live 2026-12-17 (rules, functions, hosting). A full re-read linked 7 of 38 Square sales to 3 named clients. | `8aac330`…`e6e36b2` |
+| Etsy connector (server, look-first mode, Connections card, tests) | Live; shop OurJKAdventures connected; importing since 2026-12-17 with rule "paid other, no shipment". Webhook live and verified 2026-12-18: a test `order.shipped` from Etsy (sent through Svix) was accepted (HTTP 200, signature matched) and started a successful sync 9 s later. 3-hourly checks running. | `eb28a8d`…`30fbf51` |
 | First Etsy import | 37 orders: 26 in-person copies auto-merged into Square sales (5.5-13 s apart; 1 matched without Square's $7 shipping), 11 online sales counted. Money: income $1,006.82 (Square $678.34, Etsy $328.48), Etsy fees $12.61. No suggestions waiting | n/a |
 | Sync summary counts a merged Square profile once | Live (went out with the Etsy deploy) | `758ecc7` |
-| Merging the same sale recorded twice (auto for strong matches, suggestions, by hand, unmerge); Etsy in-person copies imported and merged | Live 2026-12-17 (rules, functions, hosting); on branch | `bfec793` and after |
+| Merging the same sale recorded twice (auto for strong matches, suggestions, by hand, unmerge); Etsy in-person copies imported and merged | Live 2026-12-17 (rules, functions, hosting) | `bfec793` and after |
+| Storybook look (from the VendorsMap-style mockups): Garamond titles with Inter text as the default font, warm cocoa dark mode, lowercase interface, pill menu across the top, live headlines on Home, Orders, Inventory and Money | Live (rules and hosting deployed 2026-12-18); on main | `dc98c33` |
+| Both lines of work combined (merge of main into the session branch) | 2026-12-18: the storybook deploy at 05:57 UTC came from main, which lacked the Square/Etsy/merge screens and order-field rule checks; the combined build and rules were then redeployed. Order headlines no longer count merged copies (new index: orders status + mergedInto) | see git log |
 
 Tests at last run (2026-12-17): 52 app unit, 67 security rule, 77 server
 function (20 Square, 15 Etsy, 6 matching), all passing, plus a 23-step
@@ -160,6 +167,11 @@ folder and are gone; the checks they made are described in each commit).
 
 ## Next steps
 
+0. **Storybook look is live** (rules and hosting deployed 2026-12-18; functions
+   and indexes unchanged, not redeployed). The owner checks it in a browser.
+   Profiles that saved "Modern" keep it; switch in Settings. A fresh session
+   must rebuild `apps/web/.env.production` before any hosting deploy (see
+   Ledger), or the build has no project settings.
 1. **First checks on the live app**, done by the owner in a browser (a
    session cannot open `web.app`): sign in, set up the business, add a product,
    record a sale and see it reach Money, upload a file in Brand & Media.

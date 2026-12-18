@@ -79,7 +79,7 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
   return (
     <>
       <div className="page-head">
-        <h1>{order.customerName || "Walk-up sale"}</h1>
+        <h1 className={order.customerName ? "keep-case" : undefined}>{order.customerName || "Walk-up sale"}</h1>
         <StatusMenu order={order} canEdit={canEdit} />
       </div>
       <p className="muted">{titleCase(order.channel)} · {shortDateTime(toDate(order.placedAt))}</p>

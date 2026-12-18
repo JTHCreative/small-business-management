@@ -4,9 +4,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
-import { STATUS_LABEL, useDuplicateSuggestions, useOrders, type Channel, type OrderStatus } from "../data/orders";
-import { money, shortDate, titleCase, toDate } from "../lib/format";
-import { Filters, PageData } from "../ui/bits";
+import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
+import { Filters, PageData, PageTitle } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
 import { StatusMenu } from "./StatusMenu";
 
@@ -54,8 +54,7 @@ export function OrdersPage() {
   return (
     <section className="page page-wide">
       <div className="page-head">
-        <h1>Orders</h1>
-        <div className="spacer" />
+        <PageTitle eyebrow="Orders"><OrdersHeadline /></PageTitle>
         {hasRole(role, "staff") && (
           <Link to="/orders/new" className="btn btn-primary"><Plus size={16} aria-hidden /> New order</Link>
         )}
@@ -121,4 +120,15 @@ export function OrdersPage() {
       )}
     </section>
   );
+}
+
+/** "six to ship, one unpaid." Plain "orders" until the counts arrive. */
+function OrdersHeadline() {
+  const { businessId } = useBusiness();
+  const counts = useOrderCounts(businessId);
+  if (counts.status !== "ready") return <>Orders</>;
+  const { toShip, unpaid } = counts.data;
+  if (toShip === 0 && unpaid === 0) return <>All caught <span className="accent-word">up.</span></>;
+  if (unpaid === 0) return <>{countWord(toShip)} to <span className="accent-word">ship.</span></>;
+  return <>{countWord(toShip)} to ship, <span className="accent-word">{countWord(unpaid)} unpaid.</span></>;
 }

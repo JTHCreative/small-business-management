@@ -47,3 +47,9 @@ export function monthKey(d = new Date()): string {
 }
 
 export const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const SMALL = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** A count as a word for headlines ("six orders"), digits past twelve. */
+export function countWord(n: number): string {
+  return SMALL[n] ?? n.toLocaleString();
+}

@@ -7,64 +7,93 @@ choices, and later another business's theme swap in without touching a screen.
 
 ## Direction
 
-A dense, modern app look: flat cards with hairline borders, neutral surfaces,
-small corner radii, a sans-serif interface, and colour used sparingly for
-action and status. The brand colours (balloon red, honey, cobalt, cream and
-felt) come from ourjkadventures.com and are unchanged; what changed is how
-they are applied.
+A storybook look on cream, from the j+k adventures design system and the
+VendorsMap-style mockups (Design canvas "j+k adventures app — VendorsMap-style
+mockup"): a large lowercase Garamond title on each page, Inter for text and
+every figure, soft rounded cards that stand a little off the page, pill-shaped
+buttons, filters and menus, and colour used sparingly. Each view has one red
+element, its main button; one word of a title can carry the warm honey accent
+(`.accent-word`). Brand colours (balloon red, honey, cobalt, cream) are
+unchanged.
+
+## Voice: lowercase
+
+Menus, buttons, filters, labels, table headers and headings are lowercase
+(`--ui-case: lowercase`), as the brand guide asks. It is done in CSS, so the
+source text stays in sentence case and screen readers read it normally. Words
+people type keep their own case: headings that show a customer, product,
+client, partner or agreement name carry `.keep-case`, and tags (which can hold
+category names) are never transformed.
+
+## Layout
+
+- A floating pill menu across the top: the business name with the balloon, the
+  primary sections (home, orders, inventory, money), "more" for the rest, the
+  light/dark switch and an "ask luna" button. On a phone it is a slim top bar
+  plus a floating pill tab bar; "more" opens a sheet.
+- Pages open with `PageTitle` (`apps/web/src/ui/bits.tsx`): an eyebrow, the
+  display title and an optional line under it. Home, Orders, Inventory and
+  Money titles are written from live counts ("six to ship, one unpaid.").
 
 ## Fonts
 
 Each person picks a font in Settings. The choice is saved to their account
 (`users/{uid}.preferences.font`) and follows them between devices.
 
-| Choice | Words | Figures | Base size |
-|---|---|---|---|
-| **Modern** (default) | Inter | Inter | 15px |
-| **Classic** | EB Garamond | Inter | 17px |
-| **Friendly** | DM Sans | DM Sans | 15px |
+| Choice | Headings | Text | Figures | Base size |
+|---|---|---|---|---|
+| **Storybook** (default) | EB Garamond | Inter | Inter | 15px |
+| **Modern** | Inter | Inter | Inter | 15px |
+| **Classic** | EB Garamond | EB Garamond | Inter | 17px |
+| **Friendly** | DM Sans | DM Sans | DM Sans | 15px |
 
-Classic is the j+k adventures website pairing: Garamond for reading, Inter for
-numbers so columns of digits line up. All three typefaces are bundled with the
-app, so nothing is fetched from an outside font service and they work offline
-in the desktop and phone apps.
+All typefaces are bundled with the app, so nothing is fetched from an outside
+font service and they work offline in the desktop and phone apps. A profile
+that saved a font explicitly keeps it; only people who never chose one get the
+new default.
 
 To add a font: add the family and a `:root[data-font="name"]` block in
 `tokens.css`, add the name to `FONTS` in `packages/schema/src/core.ts` and to
-the list in the Firestore rules, and add an entry to `FONT_CHOICES` in
-Settings.
+the list in the Firestore rules (with a rule test), and add an entry to
+`FONT_CHOICES` in Settings.
 
 ## Colour roles
 
-| Role | Light | Dark |
+Light is the design system's **cream** theme; dark is its **evening** theme,
+a warm cocoa rather than blue-black.
+
+| Role | Light (cream) | Dark (evening) |
 |---|---|---|
-| `--surface` (page) | cream-50 `#f9f9f7` | felt `#151515` |
-| `--surface-raised` (cards, fields) | `#ffffff` | `#1f1f1f` |
-| `--surface-sunken` (hover, tags, inset controls) | cream-200 `#efeee8` | `#2a2a2a` |
-| `--ink` | ink-900 `#3a3532` | `#f5f5f4` |
-| `--ink-soft` | ink-600 `#5d5d5d` | `#c9c9c6` |
-| `--ink-muted` | ink-500 `#6a645e` | `#9d9d99` |
-| `--line` | cream-400 `#e5e3d9` | `#2e2e2e` |
-| `--accent` (primary buttons) | balloon-500 `#bf5249` | balloon-500 `#bf5249` |
-| `--accent-text` | balloon-700 `#a8423a` | `#f0938b` |
-| `--honey` (needs-action badges) | honey-400 `#e9a75f` | honey-400 `#e9a75f` |
-| `--link`, `--focus-ring` | cobalt-700 `#10407b` | `#8fb3e6` |
+| `--surface` (page) | cream-50 `#f9f9f7` | cocoa `#231f1c` |
+| `--surface-raised` (cards, menu) | cream-100 `#f4f3ef` | `#2e2925` |
+| `--surface-sunken` (hover, tags, segmented track) | cream-300 `#eae8e0` | `#1b1815` |
+| `--surface-paper` (assistant notes, row hover) | parchment `#efe6dd` | `#332c27` |
+| `--ink` | ink-900 `#3a3532` | `#f3ece3` |
+| `--ink-soft` | ink-600 `#5d5d5d` | `#d7cdc2` |
+| `--ink-muted` | ink-500 `#6a645e` | `#b9afa4` |
+| `--line` | cream-400 `#e5e3d9` | `#453d37` |
+| `--accent` (the one main button) | balloon-500 `#bf5249` | `#e07a6f` |
+| `--accent-text` | balloon-700 `#a8423a` | `#e07a6f` |
+| `--honey` (needs-action badges, "ask luna") | honey-400 `#e9a75f` | honey-400 |
+| `--honey-text` (eyebrows, accent word) | honey-800 `#8a5a1c` | honey-400 |
+| `--link`, `--focus-ring` | cobalt-700 `#10407b` | `#8fb0dd` |
+| `--wash-warm`, `--wash-cool` (soft tag fills) | honey-100, cobalt-100 | 16% honey, 16% cobalt |
 
-In dark mode the "sunken" role is a step *lighter* than a card, so hover
-states and tags stay visible on it.
-
-Every text and background pair in both themes meets WCAG AA (4.5:1); borders
-on controls meet 3:1.
+Text on fills uses `--on-accent`, `--on-honey` and `--on-link` (white or cream
+in light mode, cocoa in dark). The evening values are the design system's,
+which it lists at AA (4.5:1) for text.
 
 ## Data and status colours
 
 | Token | Use | Light | Dark |
 |---|---|---|---|
-| `--data-1` | Single-series chart marks (bars, columns) | cobalt-700 | `#8fb3e6` |
-| `--status-warning` | Needs attention soon (low stock) | honey-800 | `#e9a75f` |
-| `--status-critical` | Needs attention now (out of stock, overdue) | balloon-700 | `#f0938b` |
+| `--data-1` | Single-series chart marks (bars, columns) | cobalt-700 | `#8fb0dd` |
+| `--status-warning` | Needs attention soon (low stock) | honey-800 | honey-400 `#e9a75f` |
+| `--status-critical` | Needs attention now (overdue, errors) | balloon-700 | `#e07a6f` |
 
-Status colours always appear with an icon and a word, never as colour alone,
+Stock and order states are badges with an icon and a word: honey for needs
+action (to ship, unpaid, running low), the dark ink badge for out of stock, the
+cool wash for in stock. Status colours always appear with an icon and a word, never as colour alone,
 and are not reused as chart series colours. Chart labels and values use the
 normal text colours.
 
@@ -78,9 +107,11 @@ normal text colours.
 
 ## Shape
 
-Corner radii 6 / 10 / 14 px (pill only for avatars and status badges); spacing
-scale 4, 8, 12, 16, 24, 32, 48, 72 px. Cards are flat with a 1px border; only
-floating things (dialogs, the chat panel, the assistant button) cast a shadow.
+Corner radii 6 / 12 / 20 px, and pills (999px) for buttons, filters, inputs
+that search, the menu and badges. Spacing scale 4, 8, 12, 16, 24, 32, 48, 72
+px. Shadows are warm, never black: cards use `--shadow-soft`; floating things
+(the "more" menu, dialogs, the chat panel, the phone tab bar) use
+`--shadow-card`. The main button puts its icon in a round chip at its end.
 
 ## Luna avatar
 

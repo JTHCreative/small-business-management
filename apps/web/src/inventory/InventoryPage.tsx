@@ -4,8 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { addLocation, useCatalog, type Catalog } from "../data/inventory";
-import { money } from "../lib/format";
-import { Filters, PageData, explain } from "../ui/bits";
+import { countWord, money } from "../lib/format";
+import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { StockBadge } from "./StockBadge";
 
 type View = "active" | "low" | "out" | "archived";
@@ -16,12 +16,28 @@ export function InventoryPage() {
   return (
     <section className="page page-wide">
       <div className="page-head">
-        <h1>Inventory</h1>
-        <div className="spacer" />
+        <InventoryTitle catalog={catalog.status === "ready" ? catalog.data : null} />
         {hasRole(role, "staff") && <Link to="/inventory/new" className="btn btn-primary"><Plus size={16} aria-hidden /> New product</Link>}
       </div>
       <PageData state={catalog}>{(c) => <InventoryList catalog={c} canEdit={hasRole(role, "staff")} />}</PageData>
     </section>
+  );
+}
+
+/** "three items are running low." with the out-of-stock count beneath. */
+function InventoryTitle({ catalog }: { catalog: Catalog | null }) {
+  if (!catalog) return <PageTitle eyebrow="Inventory">Inventory</PageTitle>;
+  const current = catalog.rows.filter((r) => r.product.status !== "archived");
+  const low = current.filter((r) => r.state === "low").length;
+  const out = current.filter((r) => r.state === "out").length;
+  const onHand = current.reduce((n, r) => n + r.onHand, 0);
+  const lede = `${out === 0 ? "Nothing is" : `${countWord(out)} ${out === 1 ? "item is" : "items are"}`} out of stock. ${onHand.toLocaleString()} on hand in all.`;
+  return (
+    <PageTitle eyebrow="Inventory" lede={lede}>
+      {low === 0
+        ? <>Everything is in <span className="accent-word">stock.</span></>
+        : <>{countWord(low)} {low === 1 ? "item is" : "items are"} running <span className="accent-word">low.</span></>}
+    </PageTitle>
   );
 }
 

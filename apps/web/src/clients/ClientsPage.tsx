@@ -91,7 +91,7 @@ export function ClientPage() {
         {(c) => (
           <>
             <div className="page-head">
-              <h1>{c.name}</h1>
+              <h1 className="keep-case">{c.name}</h1>
               <div className="spacer" />
               {hasRole(role, "staff") && <button className="btn" onClick={() => setEditing(true)}>Edit</button>}
             </div>

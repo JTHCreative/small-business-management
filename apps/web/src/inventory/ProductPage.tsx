@@ -40,7 +40,7 @@ function ProductView({ catalog, productId }: { catalog: Catalog; productId: stri
   return (
     <>
       <div className="page-head">
-        <h1>{product.name}</h1>
+        <h1 className="keep-case">{product.name}</h1>
         {product.status !== "active" && <span className="tag tag-lg">{titleCase(product.status)}</span>}
       </div>
       {product.source && product.source !== "manual" && (
@@ -77,7 +77,7 @@ function VariantCard({ row, catalog, canEdit, onEdit, showName }: { row: Catalog
   return (
     <div className="card">
       <div className="card-head">
-        <h2>{showName ? row.variant.name || row.variant.sku : "Price and stock"}</h2>
+        <h2 className={showName ? "keep-case" : undefined}>{showName ? row.variant.name || row.variant.sku : "Price and stock"}</h2>
         <StockBadge state={row.state} />
       </div>
       <dl className="facts">
