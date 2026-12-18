@@ -332,7 +332,7 @@
   --shadow-card: 0 2px 6px rgba(31, 42, 55, 0.08), 0 16px 40px rgba(31, 42, 55, 0.16);
 }
 :root[data-palette="ocean"][data-theme="dark"] {
-  --surface: #121a24;
+  --surface: #1b1d1e;
   --surface-raised: #19232f;
   --surface-sunken: #0d141c;
   --surface-paper: #1f2b39;
