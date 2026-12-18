@@ -112,7 +112,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Google sign-in and guest list (rules and app deployed live; Google sign-in confirmed working live by the owner) | Done, on main | `ed7c06b` |
 | Square connector, phase 1 (server, Connections page, tests, sandbox run) | Live; real shop connected 2026-12-17, first sync OK (45 products, 56 variants, 36 stock counts, 38 orders, $678.34 income). On main | `c17593d`…`f153750` |
 | Order page table spacing fix | Live | `c19b3c6` |
-| Storybook look (from the VendorsMap-style mockups): Garamond titles with Inter text as the default font, warm cocoa dark mode, lowercase interface, pill menu across the top, live headlines on Home, Orders, Inventory and Money | On branch `claude/zen-dijkstra-pyws1b`, not merged, not deployed | see branch |
+| Storybook look (from the VendorsMap-style mockups): Garamond titles with Inter text as the default font, warm cocoa dark mode, lowercase interface, pill menu across the top, live headlines on Home, Orders, Inventory and Money | On main, not deployed | `dc98c33` |
 
 Tests at last run (2026-12-17): 50 app unit, 62 security rule, 55 server
 function (19 of them Square), all passing, plus a sync against Square's
@@ -150,8 +150,8 @@ folder and are gone; the checks they made are described in each commit).
 
 ## Next steps
 
-0. **Storybook look: review, merge, deploy.** The owner reviews the branch
-   (mockups: Design canvas "j+k adventures app — VendorsMap-style mockup").
+0. **Storybook look: deploy.** Merged into main on 2026-12-18 (mockups:
+   Design canvas "j+k adventures app — VendorsMap-style mockup").
    When it goes live, deploy the Firestore rules **with** the app: the rules
    now allow the `storybook` font, and without them a person's choice of
    Storybook in Settings is refused on save (the local copy still applies).
