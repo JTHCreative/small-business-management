@@ -25,7 +25,7 @@
   "bundle": {
     "active": false,
     "category": "Business",
-    "shortDescription": "Outpost by j+k adventures: small business manager",
+    "shortDescription": "Outpost by j+k adventures: small business hub",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -34,6 +34,6 @@
       "icons/icon.ico"
     ],
     "copyright": "© 2026 j+k adventures",
-    "longDescription": "Outpost by j+k adventures: small business manager. Orders, inventory, money and clients in one place."
+    "longDescription": "Outpost by j+k adventures: small business hub. Orders, inventory, money and clients in one place."
   }
 }

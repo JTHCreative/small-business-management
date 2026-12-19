@@ -139,7 +139,7 @@ export function GoogleMark() {
 /** The Outpost logo: dark lettering on the cream theme, the original pale artwork on the dark theme. */
 export function OutpostLogo() {
   return (
-    <span className="outpost-logo" role="img" aria-label="outpost, small business manager">
+    <span className="outpost-logo" role="img" aria-label="outpost, small business hub">
       <img className="on-light" src="/outpost-logo-ink.png" alt="" />
       <img className="on-dark" src="/outpost-logo-light.png" alt="" />
     </span>

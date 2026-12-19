@@ -203,7 +203,7 @@ mod windows {
         let shortcut_error = |e: mslnk::MSLinkError| std::io::Error::other(e.to_string());
         let mut sl = mslnk::ShellLink::new(target).map_err(shortcut_error)?;
         sl.set_working_dir(Some(dir.to_string_lossy().into_owned()));
-        sl.set_name(Some("Outpost, small business manager".into()));
+        sl.set_name(Some("Outpost, small business hub".into()));
         sl.create_lnk(at).map_err(shortcut_error)
     }
 

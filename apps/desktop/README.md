@@ -53,7 +53,7 @@ run the new setup program: it updates the installed copy.
 
 ## The name and icon
 
-The program is **Outpost** (Outpost by j+k adventures: small business manager).
+The program is **Outpost** (Outpost by j+k adventures: small business hub).
 Logo files are in `design/assets/`: `outpost-logo-light.png` is the original
 artwork, for dark grounds; `outpost-logo-ink.png` has its pale parts in the app's
 ink, for cream grounds; `outpost-icon.png` is the awning on a rounded dark tile,
