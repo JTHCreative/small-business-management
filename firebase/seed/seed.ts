@@ -166,6 +166,20 @@ async function seedPinShop() {
   await put(`${root}/categories/shipping`, S.category, { name: "Shipping", kind: "expense", ...audit });
   await put(`${root}/categories/donations`, S.category, { name: "Donations", kind: "expense", ...audit });
 
+  // Two events; orders placed on their days are linked to them below.
+  const EVENTS = [
+    { id: "ev-craft-fair", name: "Holiday craft fair", location: "Riverside Community Hall", from: 5, to: 6, notes: "Booth 12. Setup from 7am." },
+    { id: "ev-winter-market", name: "Winter night market", location: "Old Town Square", from: 12, to: 12, notes: "" },
+    { id: "ev-spring-fair", name: "Spring maker fair", location: "Harbor Pavilion", from: 20, to: 21, notes: "Applied; waiting to hear back." },
+  ];
+  for (const e of EVENTS) {
+    await put(`${root}/events/${e.id}`, S.event, {
+      name: e.name, location: e.location, ...(e.notes ? { notes: e.notes } : {}),
+      startsAt: ts(`2026-12-${String(e.from).padStart(2, "0")}T09:00:00-08:00`),
+      endsAt: ts(`2026-12-${String(e.to).padStart(2, "0")}T17:00:00-08:00`), ...audit,
+    });
+  }
+
   // 36 orders across three sources over 14 days.
   const r = rng(42);
   const SOURCES = [
@@ -206,7 +220,9 @@ async function seedPinShop() {
     await put(`${root}/orders/${id}`, S.order, {
       channel: src.channel, status, currency: "USD",
       subtotal, discount: 0, shipping, tax, fees, total, placedAt,
-      customerId: customer.id, customerName: customer.name, ...sync, ...at,
+      customerId: customer.id, customerName: customer.name, ...S.summarizeItems(lines.map((l) => ({ name: l.name, quantity: l.quantity, variantId: l.variantId }))),
+      ...(EVENTS.find((e) => dayNum >= e.from && dayNum <= e.to) ? { eventId: EVENTS.find((e) => dayNum >= e.from && dayNum <= e.to)!.id } : {}),
+      ...sync, ...at,
     });
     for (const [n, line] of lines.entries()) await put(`${root}/orders/${id}/lines/${n + 1}`, S.orderLine, line);
 

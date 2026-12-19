@@ -2,7 +2,7 @@
  * Etsy → app translation. Pure functions: no network, no database.
  * Document ids are `etsy_<Etsy id>`, so each order is filed once, ever.
  */
-import type { OrderStatus } from "@sbm/schema";
+import { summarizeItems, type OrderStatus } from "@sbm/schema";
 
 export type EtsyMoney = { amount?: number; divisor?: number; currency_code?: string };
 
@@ -154,6 +154,7 @@ export function mapReceipt(r: EtsyReceipt, fallbackCurrency: string, payments: E
       placedAt: new Date(createdAt(r) * 1000),
       customerId: r.buyer_user_id && name ? etsyId(`buyer_${r.buyer_user_id}`) : undefined,
       customerName: name,
+      ...summarizeItems(lines.map((l) => l.data as { name: string; quantity: number; variantId?: string })),
       source: "etsy",
       externalId: String(r.receipt_id),
     }),

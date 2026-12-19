@@ -1,7 +1,7 @@
 import {
   Timestamp, arrayRemove, arrayUnion, deleteField, getCountFromServer, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
-import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
+import { stockLevelId, summarizeItems, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
@@ -38,14 +38,19 @@ export function nextSteps(status: OrderStatus): { to: OrderStatus; label: string
   }
 }
 
-export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel }, pageSize: number) {
+export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel; itemKey?: string; eventId?: string; from?: Date; to?: Date }, pageSize: number) {
   return useLiveQuery<Order>(() => {
     const parts: QueryConstraint[] = [];
     if (filter.status) parts.push(where("status", "==", filter.status));
     if (filter.channel) parts.push(where("channel", "==", filter.channel));
+    if (filter.itemKey) parts.push(where("itemKeys", "array-contains", filter.itemKey));
+    if (filter.eventId) parts.push(where("eventId", "==", filter.eventId));
+    // A range on the field the list is already sorted by, so it needs no index of its own.
+    if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
+    if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
-  }, [businessId, filter.status, filter.channel, pageSize]);
+  }, [businessId, filter.status, filter.channel, filter.itemKey, filter.eventId, filter.from?.getTime(), filter.to?.getTime(), pageSize]);
 }
 
 /** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
@@ -65,10 +70,20 @@ export function useOrder(businessId: string, orderId: string) {
   return { order, lines };
 }
 
+/** Total items on an order, summed from its lines. Only for orders saved before they carried `itemCount`. */
+export function useOrderQty(businessId: string, orderId: string) {
+  return useAsync(async () => {
+    const snap = await getDocs(col(businessId, "orders", orderId, "lines"));
+    return snap.docs.reduce((n, d) => n + ((d.get("quantity") as number | undefined) ?? 0), 0);
+  }, [businessId, orderId]);
+}
+
 export type NewOrder = {
   channel: Channel; status: "open" | "paid" | "completed"; currency: string; customerName?: string; notes?: string;
   /** A saved client this sale belongs to, so it shows in their history and totals. */
   customerId?: string;
+  /** The event (craft fair, market…) this sale was made at. */
+  eventId?: string;
   lines: LineInput[]; discount?: number; shipping?: number; tax?: number;
   /** Where the stock comes from. Omit to record the sale without touching stock. */
   locationId?: string;
@@ -97,8 +112,8 @@ export async function createManualOrder(businessId: string, uid: string, input: 
     }));
 
     tx.set(ref(businessId, "orders", orderId), {
-      channel: input.channel, status: input.status, currency: input.currency, ...totals, fees: 0,
-      placedAt: onCreate(uid).createdAt, ...compact({ customerName: input.customerName, customerId: input.customerId, notes: input.notes }), ...onCreate(uid),
+      channel: input.channel, status: input.status, currency: input.currency, ...totals, fees: 0, ...summarizeItems(input.lines),
+      placedAt: onCreate(uid).createdAt, ...compact({ customerName: input.customerName, customerId: input.customerId, eventId: input.eventId, notes: input.notes }), ...onCreate(uid),
     });
     input.lines.forEach((l, i) => {
       tx.set(ref(businessId, "orders", orderId, "lines", String(i + 1)), {

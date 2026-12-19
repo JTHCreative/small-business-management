@@ -51,6 +51,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
       await put(`${root}/orders/o1`, { channel: "market", status: "paid", currency: "USD", total: 1200, placedAt: fixed, source: "manual", ...sys });
       await put(`${root}/orders/square_sq1`, { channel: "square", status: "paid", currency: "USD", total: 2400, placedAt: fixed, source: "square", externalId: "sq1", syncedAt: fixed, ...sys });
       await put(`${root}/orders/o1/lines/ln1`, { name: "Pin", quantity: 1, unitPrice: 1200, ...sys });
+      await put(`${root}/events/ev1`, { name: "Craft fair", location: "Town hall", startsAt: fixed, ...sys });
       await put(`${root}/customers/c1`, { name: "Sam Sample", lifetimeSpend: 1200, orderCount: 1, ...sys });
       await put(`${root}/transactions/t1`, { type: "income", amount: 1200, currency: "USD", date: "2026-12-01", ...sys });
       await put(`${root}/transactions/income-o1`, { type: "income", amount: 1200, currency: "USD", date: "2026-12-01", orderId: "o1", channel: "market", auto: true, ...sys });
@@ -85,7 +86,7 @@ export async function seedFixtures(env: RulesTestEnvironment): Promise<void> {
 /** One readable document per collection under a business, used for sweep tests. */
 export const OPERATIONAL = [
   "products/p1", "variants/v1", "locations/l1", "stockLevels/v1_l1", "stockMovements/m1",
-  "orders/o1", "orders/o1/lines/ln1", "customers/c1", "partners/pa1", "partnerships/ps1",
+  "orders/o1", "orders/o1/lines/ln1", "events/ev1", "customers/c1", "partners/pa1", "partnerships/ps1",
   "partnerships/ps1/deliverables/d1", "socialPosts/sp1", "campaigns/ca1", "mediaAssets/ma1", "brand/profile",
 ];
 export const RESTRICTED = ["transactions/t1", "categories/cat1", "legalDocs/ld1"];

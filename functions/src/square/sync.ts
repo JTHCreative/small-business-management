@@ -8,7 +8,7 @@
  */
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { detectDuplicates } from "../connectors/duplicates";
-import { handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert as save, type Item, type SyncOutcome as Outcome } from "../connectors/common";
+import { backfillOrderItems, handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert as save, type Item, type SyncOutcome as Outcome } from "../connectors/common";
 import { allPages, obtainToken, squareClient, SquareError, type Fetch, type SquareClient, type SquareEnv } from "./api";
 import { open, seal } from "./crypto";
 import {
@@ -213,6 +213,7 @@ async function syncOnce(db: Firestore, businessId: string, sq: SquareClient, sto
     await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)), "square");
   }
 
+  await backfillOrderItems(db, businessId, db.doc(tokenPath(businessId)));
   const dupes = await detectDuplicates(db, businessId, mapped.map((o) => o.id), SQUARE_ACTOR);
 
   const newest = changed.map((o) => o.updated_at).filter((s): s is string => Boolean(s)).sort().pop();

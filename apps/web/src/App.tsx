@@ -7,6 +7,8 @@ import { BusinessProvider, hasRole, useBusiness } from "./business/BusinessProvi
 import { BrandPage } from "./brand/BrandPage";
 import { ClientPage, ClientsPage } from "./clients/ClientsPage";
 import { NewClientPage } from "./clients/NewClientPage";
+import { EventPage } from "./events/EventPage";
+import { EventsPage } from "./events/EventsPage";
 import { Home } from "./home/Home";
 import { LegalPage } from "./legal/LegalPage";
 import { PartnerPage, PartnersPage } from "./partners/PartnersPage";
@@ -42,6 +44,8 @@ function Gate() {
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/new" element={<StaffOnly to="/orders"><NewOrderPage /></StaffOnly>} />
           <Route path="orders/:orderId" element={<OrderPage />} />
+          <Route path="events" element={<EventsPage />} />
+          <Route path="events/:eventId" element={<EventPage />} />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="clients/new" element={<StaffOnly to="/clients"><NewClientPage /></StaffOnly>} />
           <Route path="clients/:clientId" element={<ClientPage />} />
