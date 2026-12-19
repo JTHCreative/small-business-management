@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { GripVertical, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
@@ -9,6 +9,31 @@ import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData, PageTitle } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
 import { StatusMenu } from "./StatusMenu";
+import type { Customer, Order } from "@sbm/schema";
+import type { WithId } from "../data/common";
+
+type ColumnKey = "date" | "client" | "channel" | "status" | "qty" | "total";
+const COLUMNS: { key: ColumnKey; label: string; right?: boolean }[] = [
+  { key: "date", label: "Date" }, { key: "client", label: "Client" }, { key: "channel", label: "Channel" },
+  { key: "status", label: "Status" }, { key: "qty", label: "Qty", right: true }, { key: "total", label: "Total", right: true },
+];
+const DEFAULT_ORDER = COLUMNS.map((c) => c.key);
+
+/** Saved column order, tolerating columns added or removed since it was saved. */
+function loadColumnOrder(key: string): ColumnKey[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
+    const valid = Array.isArray(saved) ? saved.filter((k): k is ColumnKey => DEFAULT_ORDER.includes(k as ColumnKey)) : [];
+    const unique = [...new Set(valid)];
+    return [...unique, ...DEFAULT_ORDER.filter((k) => !unique.includes(k))];
+  } catch { return DEFAULT_ORDER; }
+}
+function moveColumn(order: ColumnKey[], from: ColumnKey, to: ColumnKey): ColumnKey[] {
+  if (from === to) return order;
+  const next = order.filter((k) => k !== from);
+  next.splice(order.indexOf(to), 0, from);
+  return next;
+}
 
 const PAGE = 25;
 type StatusFilter = "all" | OrderStatus;
@@ -26,6 +51,20 @@ export function OrdersPage() {
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(PAGE);
   const [reviewing, setReviewing] = useState(false);
+  const columnsKey = `sbm.orders.columns.${businessId}`;
+  const [columnOrder, setColumnOrder] = useState<ColumnKey[]>(() => loadColumnOrder(columnsKey));
+  const [dragging, setDragging] = useState<ColumnKey | null>(null);
+  const reorder = (from: ColumnKey, to: ColumnKey) => {
+    const next = moveColumn(columnOrder, from, to);
+    setColumnOrder(next);
+    try { localStorage.setItem(columnsKey, JSON.stringify(next)); } catch { /* storage full or blocked: the order just won't be remembered */ }
+  };
+  const onHeaderKey = (e: KeyboardEvent, key: ColumnKey) => {
+    if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const i = columnOrder.indexOf(key) + (e.key === "ArrowLeft" ? -1 : 1);
+    if (i >= 0 && i < columnOrder.length) reorder(key, columnOrder[i]);
+  };
   const suggestions = useDuplicateSuggestions(businessId);
   const canEdit = hasRole(role, "staff");
   const customers = useCustomers(businessId);
@@ -91,23 +130,32 @@ export function OrdersPage() {
           <div className="card table-card">
             <table className="table">
               <thead>
-                <tr><th>Date</th><th>Client</th><th>Channel</th><th>Status</th><th className="right">Qty</th><th className="right">Total</th></tr>
+                <tr>
+                  {columnOrder.map((key) => {
+                    const col = COLUMNS.find((c) => c.key === key)!;
+                    return (
+                      <th
+                        key={key}
+                        className={`${col.right ? "right " : ""}col-head${dragging === key ? " dragging" : ""}`}
+                        draggable
+                        tabIndex={0}
+                        title="Drag to reorder (or Alt + arrow keys)"
+                        onKeyDown={(e) => onHeaderKey(e, key)}
+                        onDragStart={(e: DragEvent) => { setDragging(key); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", key); }}
+                        onDragOver={(e: DragEvent) => { if (dragging) e.preventDefault(); }}
+                        onDrop={(e: DragEvent) => { e.preventDefault(); if (dragging) reorder(dragging, key); setDragging(null); }}
+                        onDragEnd={() => setDragging(null)}
+                      >
+                        <GripVertical size={12} aria-hidden className="grip" />{col.label}
+                      </th>
+                    );
+                  })}
+                </tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
-                    <td data-label="Date" className="primary">
-                      <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Order from ${shortDate(toDate(o.placedAt))}, ${o.customerName || "walk-up sale"}`}>
-                        {shortDate(toDate(o.placedAt))}
-                      </Link>
-                      {!!o.mergedFrom?.length && <span className="tag tag-merged" title="The same sale was also recorded elsewhere and merged into this order">Merged</span>}
-                      {o.possibleDuplicateOf && <span className="tag tag-merged" title="Might be the same sale as another order">Duplicate?</span>}
-                    </td>
-                    <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>
-                    <td data-label="Channel">{titleCase(o.channel)}</td>
-                    <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>
-                    <td data-label="Qty" className="right num"><OrderQty orderId={o.id} /></td>
-                    <td data-label="Total" className="right num">{money(o.total, o.currency || business.currency)}</td>
+                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} />)}
                   </tr>
                 ))}
               </tbody>
@@ -121,6 +169,27 @@ export function OrdersPage() {
       )}
     </section>
   );
+}
+
+type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string };
+
+function Cell({ column, order: o, clients, canEdit, currency }: CellProps): ReactNode {
+  switch (column) {
+    case "date": return (
+      <td data-label="Date" className="primary">
+        <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Order from ${shortDate(toDate(o.placedAt))}, ${o.customerName || "walk-up sale"}`}>
+          {shortDate(toDate(o.placedAt))}
+        </Link>
+        {!!o.mergedFrom?.length && <span className="tag tag-merged" title="The same sale was also recorded elsewhere and merged into this order">Merged</span>}
+        {o.possibleDuplicateOf && <span className="tag tag-merged" title="Might be the same sale as another order">Duplicate?</span>}
+      </td>
+    );
+    case "client": return <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>;
+    case "channel": return <td data-label="Channel">{titleCase(o.channel)}</td>;
+    case "status": return <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>;
+    case "qty": return <td data-label="Qty" className="right num"><OrderQty orderId={o.id} /></td>;
+    case "total": return <td data-label="Total" className="right num">{money(o.total, o.currency || currency)}</td>;
+  }
 }
 
 /** Items on one order: the sum of its line quantities. */

@@ -412,6 +412,10 @@ textarea { width: 100%; padding: var(--space-2) var(--space-3); font: inherit; c
 .ledger-head { margin-top: var(--space-4); }
 .ledger-head h2 { font-size: clamp(1.9rem, 1.4rem + 1.4vw, 2.8rem); letter-spacing: var(--display-tracking); line-height: 1; }
 .btn-danger { color: var(--status-critical); border-color: var(--status-critical); }
+.table th.col-head { cursor: grab; user-select: none; white-space: nowrap; }
+.table th.col-head .grip { margin-right: var(--space-1); opacity: 0.35; vertical-align: -1px; }
+.table th.col-head:hover .grip, .table th.col-head:focus-visible .grip { opacity: 0.8; }
+.table th.col-head.dragging { opacity: 0.4; }
 .table .narrow { width: 1%; white-space: nowrap; }
 .inline-form select { min-height: 40px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
 .inline-form { flex-wrap: wrap; }
