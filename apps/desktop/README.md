@@ -20,7 +20,7 @@ no other site loaded in the window can call anything.
 ## The installer's look
 
 The setup program (`…-setup.exe`) and the `.msi` use the app's cream and ink
-colours, Luna, and its lowercase voice. The artwork is drawn in
+colours, the Outpost icon, and its lowercase voice. The artwork is drawn in
 `installer/art.html` from the design tokens and saved as the `.bmp` files next
 to it (Windows installers only take bitmaps at these exact sizes). Colours and
 wording are in `installer/hooks.nsh`. The installer works for the current user
@@ -37,8 +37,8 @@ changes (workflow `.github/workflows/windows-app.yml`), or on demand from the
 repository's **Actions** tab, "Windows app", "Run workflow". On the finished
 run's page, download **windows-installers** under "Artifacts". It holds:
 
-- `Small Business Management_0.1.1_x64_en-US.msi`: the usual Windows installer
-- `Small Business Management_0.1.1_x64-setup.exe`: the setup program in the app's style (recommended)
+- `Outpost_0.1.2_x64_en-US.msi`: the usual Windows installer
+- `Outpost_0.1.2_x64-setup.exe`: the setup program in the app's style (recommended)
 
 Either one installs the program. The installer is not signed with a
 code-signing certificate yet, so Windows SmartScreen says "Windows protected
@@ -68,3 +68,14 @@ and `src-tauri/Cargo.toml`, let the workflow build, and install over the old one
 - **Code-signing certificate** to remove the SmartScreen warning.
 - **Self-updating program** (Tauri's updater) if program-side changes become frequent.
 - **Offline screen**: with no internet the window shows a plain error page.
+
+## The name and icon
+
+The program is **Outpost** (Outpost by j+k adventures: small business manager).
+Logo files are in `design/assets/`: `outpost-logo-light.png` is the original
+artwork, for dark grounds; `outpost-logo-ink.png` has its pale parts in the app's
+ink, for cream grounds; `outpost-icon.png` is the awning on a rounded dark tile,
+the source of every program icon (`npm run icons -w @sbm/desktop`).
+
+Renaming from "Small Business Management" (0.1.1 and earlier) makes Windows see a
+new program: uninstall the old one from Settings, Apps.

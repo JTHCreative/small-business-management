@@ -606,3 +606,10 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .merge-main { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: var(--space-2) 0; }
 .merge-main legend { font-weight: 600; margin-bottom: var(--space-1); }
 .tag-merged { margin-left: var(--space-2); }
+
+/* The Outpost logo on the sign-in card: one version per theme (see OutpostLogo). */
+.outpost-logo { justify-self: center; display: block; width: min(260px, 80%); }
+.outpost-logo img { display: block; width: 100%; height: auto; }
+.outpost-logo .on-dark { display: none; }
+[data-theme="dark"] .outpost-logo .on-light { display: none; }
+[data-theme="dark"] .outpost-logo .on-dark { display: block; }

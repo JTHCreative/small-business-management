@@ -1,4 +1,6 @@
-# Small Business Management
+# Outpost
+
+*Outpost by j+k adventures: small business manager.*
 
 One place to run a small business: orders, inventory, money, clients, partners,
 social planning, brand assets and legal documents, with connectors to the
