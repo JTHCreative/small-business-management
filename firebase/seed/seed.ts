@@ -220,7 +220,7 @@ async function seedPinShop() {
     await put(`${root}/orders/${id}`, S.order, {
       channel: src.channel, status, currency: "USD",
       subtotal, discount: 0, shipping, tax, fees, total, placedAt,
-      customerId: customer.id, customerName: customer.name, ...S.summarizeItems(lines),
+      customerId: customer.id, customerName: customer.name, ...S.summarizeItems(lines.map((l) => ({ name: l.name, quantity: l.quantity, variantId: l.variantId }))),
       ...(EVENTS.find((e) => dayNum >= e.from && dayNum <= e.to) ? { eventId: EVENTS.find((e) => dayNum >= e.from && dayNum <= e.to)!.id } : {}),
       ...sync, ...at,
     });
