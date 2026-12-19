@@ -65,6 +65,14 @@ export function useOrder(businessId: string, orderId: string) {
   return { order, lines };
 }
 
+/** Total items on an order (the sum of its line quantities). Read once per order; the list does not need it live. */
+export function useOrderQty(businessId: string, orderId: string) {
+  return useAsync(async () => {
+    const snap = await getDocs(col(businessId, "orders", orderId, "lines"));
+    return snap.docs.reduce((n, d) => n + ((d.get("quantity") as number | undefined) ?? 0), 0);
+  }, [businessId, orderId]);
+}
+
 export type NewOrder = {
   channel: Channel; status: "open" | "paid" | "completed"; currency: string; customerName?: string; notes?: string;
   /** A saved client this sale belongs to, so it shows in their history and totals. */

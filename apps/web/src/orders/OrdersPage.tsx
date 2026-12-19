@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
-import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrders, type Channel, type OrderStatus } from "../data/orders";
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData, PageTitle } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
@@ -91,7 +91,7 @@ export function OrdersPage() {
           <div className="card table-card">
             <table className="table">
               <thead>
-                <tr><th>Date</th><th>Client</th><th>Channel</th><th>Status</th><th className="right">Total</th></tr>
+                <tr><th>Date</th><th>Client</th><th>Channel</th><th>Status</th><th className="right">Qty</th><th className="right">Total</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
@@ -106,6 +106,7 @@ export function OrdersPage() {
                     <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>
                     <td data-label="Channel">{titleCase(o.channel)}</td>
                     <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>
+                    <td data-label="Qty" className="right num"><OrderQty orderId={o.id} /></td>
                     <td data-label="Total" className="right num">{money(o.total, o.currency || business.currency)}</td>
                   </tr>
                 ))}
@@ -120,6 +121,15 @@ export function OrdersPage() {
       )}
     </section>
   );
+}
+
+/** Items on one order: the sum of its line quantities. */
+function OrderQty({ orderId }: { orderId: string }) {
+  const { businessId } = useBusiness();
+  const qty = useOrderQty(businessId, orderId);
+  if (qty.status === "loading") return <span className="muted">…</span>;
+  if (qty.status === "error") return <span className="muted">–</span>;
+  return <>{qty.data}</>;
 }
 
 /** "six to ship, one unpaid." Plain "orders" until the counts arrive. */
