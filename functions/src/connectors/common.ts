@@ -4,6 +4,7 @@
  * record of each run. Square and Etsy both use these.
  */
 import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Firestore } from "firebase-admin/firestore";
+import { summarizeItems } from "@sbm/schema";
 
 export type Item = { id: string; data: Record<string, unknown> };
 
@@ -52,6 +53,31 @@ export async function pruneLines(db: Firestore, orderPath: string, keep: Set<str
   const batch = db.batch();
   stale.forEach((d) => batch.delete(d.ref));
   await batch.commit();
+}
+
+/**
+ * Fills in the item summary (quantity, items, filter keys) on orders saved
+ * before it existed, from their lines. Runs once per connection: `flagRef`
+ * remembers it is done. Orders that already have a summary are left alone.
+ */
+export async function backfillOrderItems(db: Firestore, businessId: string, flagRef: DocumentReference): Promise<number> {
+  if ((await flagRef.get()).get("itemsBackfilled") === true) return 0;
+  const orders = await db.collection(`businesses/${businessId}/orders`).select("itemCount").get();
+  const missing = orders.docs.filter((d) => d.get("itemCount") === undefined);
+  let done = 0;
+  for (let i = 0; i < missing.length; i += 200) {
+    const chunk = missing.slice(i, i + 200);
+    const lines = await Promise.all(chunk.map((d) => d.ref.collection("lines").get()));
+    const batch = db.batch();
+    chunk.forEach((d, j) => {
+      const summary = summarizeItems(lines[j].docs.map((l) => ({ name: String(l.get("name") ?? "Item"), quantity: Number(l.get("quantity") ?? 1), variantId: l.get("variantId") as string | undefined })));
+      batch.update(d.ref, summary);
+    });
+    await batch.commit();
+    done += chunk.length;
+  }
+  await flagRef.set({ itemsBackfilled: true }, { merge: true });
+  return done;
 }
 
 /** Orders a person handed back to the platform: read again even if unchanged there. Returns their platform ids. */

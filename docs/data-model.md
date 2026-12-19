@@ -76,6 +76,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `…/stockMovements/{id}` | `stockMovement` | members | staff, create only |
 | `…/orders/{id}` | `order` | members | staff |
 | `…/orders/{id}/lines/{id}` | `orderLine` | members | staff |
+| `…/events/{id}` | `event` | members | staff (delete: owner) |
 | `…/customers/{id}` | `customer` | members | staff (totals server only) |
 | `…/partners/{id}` | `partner` | members | staff |
 | `…/partnerships/{id}` | `partnership` | members | staff |
@@ -145,6 +146,29 @@ Each rule evaluation is allowed a limited number of extra document reads.
 Assistant messages repeat `ownerUid` from their thread so reading a message
 needs no extra lookup.
 
+## Events
+
+An event (`events/{id}`: name, optional location, start, optional end, notes) is
+a craft fair, market or pop-up. A person links an order to it with `eventId` on
+the order, from the order's page or when entering it by hand. Syncs never write
+`eventId`, so a Square or Etsy order stays linked. The events page shows each
+event's totals, worked out in the app from its linked orders: **orders** is
+every live linked order (unpaid included); **revenue** is the total of those
+that are paid, shipped or completed. Cancelled, refunded, merged-copy and
+deleted orders count for neither. Deleting an event (owners only) unlinks its
+orders. Filtering the Orders list by event and by item at once matches the item
+in the app, because one query cannot filter on both without an index for every
+pairing.
+
+## Item summary on orders
+
+Every order carries `itemCount` (total quantity), `items` (distinct items with
+quantity) and `itemKeys` (what the item filter matches: the inventory variant
+id, or `name:<lowercased name>` for items not linked to inventory). The Square
+and Etsy syncs and hand-entered orders write them with `summarizeItems`
+(`packages/schema/src/items.ts`) at the same time as the lines. The first sync
+after this shipped fills them in on existing orders (`backfillOrderItems`).
+
 ## How the app changes stock and orders
 
 - **Selling by hand** writes the order, its lines, one `sale` stock movement
@@ -193,6 +217,9 @@ Composite indexes are in
 | Orders by status and channel | `orders` where `status ==`, `channel ==` order by `placedAt desc` | `status, channel, placedAt desc` |
 | Orders by channel | `orders` where `channel ==` order by `placedAt desc` | `channel, placedAt desc` |
 | Customer history | `orders` where `customerId ==` order by `placedAt desc` | `customerId, placedAt desc` |
+| Orders at an event (alone, or with status and/or channel) | `orders` where `eventId ==`, optionally `status ==`, `channel ==`, order by `placedAt desc` | `eventId, [status], [channel], placedAt desc` |
+| Orders in a date and time range | any of the above plus `placedAt >=` / `<=` | none extra: the range is on the field already sorted by |
+| Orders containing an item (alone, or with status and/or channel) | `orders` where `itemKeys array-contains`, optionally `status ==`, `channel ==`, order by `placedAt desc` | `itemKeys (contains), [status], [channel], placedAt desc` |
 | Money by type | `transactions` where `type ==` order by `date desc` | `type, date desc` |
 | Money by category | `transactions` where `categoryId ==` order by `date desc` | `categoryId, date desc` |
 | Low stock | `stockLevels` where `locationId ==` order by `quantity asc` | `locationId, quantity` |

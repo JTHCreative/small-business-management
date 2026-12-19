@@ -188,9 +188,13 @@ service cloud.firestore {
         && optionalString(d, 'mergedInto')
         && d.get('mergeKind', 'hand') in ['auto', 'hand']
         && d.get('mergedFrom', []) is list
+        && optionalString(d, 'eventId')
         && optionalString(d, 'possibleDuplicateOf')
         && d.get('notDuplicateOf', []) is list
-        && d.get('inPerson', false) is bool;
+        && d.get('inPerson', false) is bool
+        && d.get('itemCount', 0) is int
+        && d.get('items', []) is list
+        && d.get('itemKeys', []) is list;
     }
 
     function validOrderLine(d) {
@@ -199,6 +203,16 @@ service cloud.firestore {
         && d.unitPrice is int
         && optionalMoney(d, 'discount')
         && optionalString(d, 'variantId');
+    }
+
+    function validEvent(d) {
+      return isText(d.name, 200)
+        && optionalString(d, 'location')
+        && d.get('location', '').size() <= 300
+        && optionalString(d, 'notes')
+        && d.get('notes', '').size() <= 5000
+        && d.startsAt is timestamp
+        && (!('endsAt' in d) || (d.endsAt is timestamp && d.endsAt >= d.startsAt));
     }
 
     function validCustomer(d) {
@@ -477,6 +491,13 @@ service cloud.firestore {
           allow update: if isStaff(b) && validUpdate() && validOrderLine(incoming());
           allow delete: if isOwner(b);
         }
+      }
+
+      match /events/{eventId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validEvent(incoming());
+        allow update: if isStaff(b) && validUpdate() && validEvent(incoming());
+        allow delete: if isOwner(b);
       }
 
       // Lifetime totals are computed by the server from orders.
