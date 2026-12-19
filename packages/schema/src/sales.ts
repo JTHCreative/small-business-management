@@ -38,6 +38,12 @@ export const order = z.object({
   possibleDuplicateOf: z.string().optional(),
   /** Orders a person said are not the same sale: never merged or suggested again. */
   notDuplicateOf: z.array(z.string()).optional(),
+  /** Total quantity across the order's lines. Kept in step with the lines by the syncs and by hand entry. */
+  itemCount: z.number().int().nonnegative().optional(),
+  /** The distinct items on the order, so lists can show and search them without reading the lines. */
+  items: z.array(z.object({ name: z.string(), quantity: z.number().int(), variantId: z.string().optional() })).optional(),
+  /** What the orders list filters on: a variant id, or `name:<lowercased name>` for items not linked to inventory. */
+  itemKeys: z.array(z.string()).optional(),
   /** Etsy: matches the shop's "sold in person" rule (an Etsy copy of a Square sale). */
   inPerson: z.boolean().optional(),
   ...synced,

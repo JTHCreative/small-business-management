@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
+import { useCatalog } from "../data/inventory";
 import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrders, type Channel, type OrderStatus } from "../data/orders";
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData, PageTitle } from "../ui/bits";
@@ -49,6 +50,11 @@ export function OrdersPage() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [channel, setChannel] = useState<"all" | Channel>("all");
   const [search, setSearch] = useState("");
+  const [item, setItem] = useState("");
+  const catalog = useCatalog(businessId);
+  const itemOptions = useMemo(() => (catalog.status === "ready"
+    ? catalog.data.rows.map((r) => ({ value: r.variant.id, label: [r.product.name, r.variant.name].filter(Boolean).join(" – ") || r.variant.sku }))
+    : []), [catalog]);
   const [pageSize, setPageSize] = useState(PAGE);
   const [reviewing, setReviewing] = useState(false);
   const columnsKey = `sbm.orders.columns.${businessId}`;
@@ -73,6 +79,7 @@ export function OrdersPage() {
   const state = useOrders(businessId, {
     status: status === "all" ? undefined : status,
     channel: channel === "all" ? undefined : channel,
+    itemKey: item || undefined,
   }, pageSize);
 
   const view = useMemo(() => {
@@ -85,7 +92,8 @@ export function OrdersPage() {
     const waiting = suggestions.status === "ready" ? suggestions.data.filter((o) => !o.deletedAt && !o.mergedInto)
       .sort((a, b) => (toDate(b.placedAt)?.getTime() ?? 0) - (toDate(a.placedAt)?.getTime() ?? 0)) : [];
     const shown = reviewing ? waiting : page;
-    const orders = term ? shown.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)) : shown;
+    const orders = term ? shown.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)
+      || (o.items ?? []).some((i) => i.name.toLowerCase().includes(term))) : shown;
     return { status: "ready" as const, data: { orders, hasMore: hasMore && !reviewing, searched: Boolean(term), possible: waiting.length } };
   }, [state, pageSize, search, reviewing, suggestions]);
 
@@ -104,8 +112,12 @@ export function OrdersPage() {
         <div className="filter-row">
           <label className="search">
             <Search size={16} aria-hidden />
-            <input type="search" placeholder="Search by client" aria-label="Search orders by client" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" placeholder="Search client or item" aria-label="Search orders by client or item" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
+          <select aria-label="Item" value={item} onChange={(e) => { setItem(e.target.value); setPageSize(PAGE); }}>
+            <option value="">All items</option>
+            {itemOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           <select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
             <option value="all">All channels</option>
             {CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
@@ -123,7 +135,7 @@ export function OrdersPage() {
       <PageData state={view}>
         {({ orders, hasMore, searched }) => orders.length === 0 ? (
           <div className="card empty">
-            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" ? "No orders yet." : "No orders match these filters."}</p>
+            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" && !item ? "No orders yet." : "No orders match these filters."}</p>
             {searched && hasMore && <p className="muted small">Search looks through the orders loaded so far. Load more to search further back.</p>}
           </div>
         ) : (
@@ -187,13 +199,18 @@ function Cell({ column, order: o, clients, canEdit, currency }: CellProps): Reac
     case "client": return <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>;
     case "channel": return <td data-label="Channel">{titleCase(o.channel)}</td>;
     case "status": return <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>;
-    case "qty": return <td data-label="Qty" className="right num"><OrderQty orderId={o.id} /></td>;
+    case "qty": return <td data-label="Qty" className="right num"><OrderQty order={o} /></td>;
     case "total": return <td data-label="Total" className="right num">{money(o.total, o.currency || currency)}</td>;
   }
 }
 
 /** Items on one order: the sum of its line quantities. */
-function OrderQty({ orderId }: { orderId: string }) {
+function OrderQty({ order }: { order: WithId<Order> }) {
+  // Orders saved before the item summary existed are counted from their lines until the next sync fills it in.
+  return order.itemCount !== undefined ? <>{order.itemCount}</> : <LegacyQty orderId={order.id} />;
+}
+
+function LegacyQty({ orderId }: { orderId: string }) {
   const { businessId } = useBusiness();
   const qty = useOrderQty(businessId, orderId);
   if (qty.status === "loading") return <span className="muted">…</span>;

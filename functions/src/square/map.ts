@@ -5,7 +5,7 @@
  * Document ids are `square_<Square id>` (see syncedDocId), so a repeat sync
  * overwrites what it wrote before instead of adding a copy.
  */
-import type { OrderStatus } from "@sbm/schema";
+import { summarizeItems, type OrderStatus } from "@sbm/schema";
 
 // ------------------------------------------------------------------ Square shapes
 // Only the fields this app reads. Square sends many more.
@@ -309,6 +309,7 @@ export function mapOrder(o: SqOrder, customers: Map<string, SqCustomer>, fallbac
       placedAt: placed ? new Date(placed) : new Date(),
       customerId: named ? sqId(customer.id) : undefined,
       customerName: named ? customerName(customer) : undefined,
+      ...summarizeItems(lines.map((l) => l.data as { name: string; quantity: number; variantId?: string })),
       source: "square",
       externalId: o.id,
     }),

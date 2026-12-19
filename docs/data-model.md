@@ -145,6 +145,15 @@ Each rule evaluation is allowed a limited number of extra document reads.
 Assistant messages repeat `ownerUid` from their thread so reading a message
 needs no extra lookup.
 
+## Item summary on orders
+
+Every order carries `itemCount` (total quantity), `items` (distinct items with
+quantity) and `itemKeys` (what the item filter matches: the inventory variant
+id, or `name:<lowercased name>` for items not linked to inventory). The Square
+and Etsy syncs and hand-entered orders write them with `summarizeItems`
+(`packages/schema/src/items.ts`) at the same time as the lines. The first sync
+after this shipped fills them in on existing orders (`backfillOrderItems`).
+
 ## How the app changes stock and orders
 
 - **Selling by hand** writes the order, its lines, one `sale` stock movement
@@ -193,6 +202,7 @@ Composite indexes are in
 | Orders by status and channel | `orders` where `status ==`, `channel ==` order by `placedAt desc` | `status, channel, placedAt desc` |
 | Orders by channel | `orders` where `channel ==` order by `placedAt desc` | `channel, placedAt desc` |
 | Customer history | `orders` where `customerId ==` order by `placedAt desc` | `customerId, placedAt desc` |
+| Orders containing an item (alone, or with status and/or channel) | `orders` where `itemKeys array-contains`, optionally `status ==`, `channel ==`, order by `placedAt desc` | `itemKeys (contains), [status], [channel], placedAt desc` |
 | Money by type | `transactions` where `type ==` order by `date desc` | `type, date desc` |
 | Money by category | `transactions` where `categoryId ==` order by `date desc` | `categoryId, date desc` |
 | Low stock | `stockLevels` where `locationId ==` order by `quantity asc` | `locationId, quantity` |

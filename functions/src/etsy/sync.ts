@@ -8,7 +8,7 @@
  * skips in-person orders by the business's rule, and files the rest once each.
  */
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
-import { handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert, type SyncOutcome } from "../connectors/common";
+import { backfillOrderItems, handedBackOrders, handSetOrderFields, pruneLines, runConnectorSync, upsert, type SyncOutcome } from "../connectors/common";
 import { detectDuplicates } from "../connectors/duplicates";
 import { open, seal } from "../square/crypto";
 import { etsyClient, etsyToken, EtsyError, type EtsyApp, type EtsyClient, type EtsyToken, type Fetch } from "./api";
@@ -156,6 +156,7 @@ async function syncOnce(db: Firestore, businessId: string, et: EtsyClient, store
     await pruneLines(db, `${root}/orders/${o.id}`, new Set(o.lines.map((l) => l.id)), "etsy");
   }
 
+  await backfillOrderItems(db, businessId, db.doc(etsyTokenPath(businessId)));
   const dupes = await detectDuplicates(db, businessId, mapped.map((o) => o.id), ETSY_ACTOR);
 
   const newest = Math.max(0, ...changed.map(updatedAt));

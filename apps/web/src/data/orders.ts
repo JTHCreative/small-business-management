@@ -1,7 +1,7 @@
 import {
   Timestamp, arrayRemove, arrayUnion, deleteField, getCountFromServer, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
-import { stockLevelId, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
+import { stockLevelId, summarizeItems, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
@@ -38,14 +38,15 @@ export function nextSteps(status: OrderStatus): { to: OrderStatus; label: string
   }
 }
 
-export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel }, pageSize: number) {
+export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel; itemKey?: string }, pageSize: number) {
   return useLiveQuery<Order>(() => {
     const parts: QueryConstraint[] = [];
     if (filter.status) parts.push(where("status", "==", filter.status));
     if (filter.channel) parts.push(where("channel", "==", filter.channel));
+    if (filter.itemKey) parts.push(where("itemKeys", "array-contains", filter.itemKey));
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
-  }, [businessId, filter.status, filter.channel, pageSize]);
+  }, [businessId, filter.status, filter.channel, filter.itemKey, pageSize]);
 }
 
 /** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
@@ -65,7 +66,7 @@ export function useOrder(businessId: string, orderId: string) {
   return { order, lines };
 }
 
-/** Total items on an order (the sum of its line quantities). Read once per order; the list does not need it live. */
+/** Total items on an order, summed from its lines. Only for orders saved before they carried `itemCount`. */
 export function useOrderQty(businessId: string, orderId: string) {
   return useAsync(async () => {
     const snap = await getDocs(col(businessId, "orders", orderId, "lines"));
@@ -105,7 +106,7 @@ export async function createManualOrder(businessId: string, uid: string, input: 
     }));
 
     tx.set(ref(businessId, "orders", orderId), {
-      channel: input.channel, status: input.status, currency: input.currency, ...totals, fees: 0,
+      channel: input.channel, status: input.status, currency: input.currency, ...totals, fees: 0, ...summarizeItems(input.lines),
       placedAt: onCreate(uid).createdAt, ...compact({ customerName: input.customerName, customerId: input.customerId, notes: input.notes }), ...onCreate(uid),
     });
     input.lines.forEach((l, i) => {

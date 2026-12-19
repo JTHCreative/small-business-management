@@ -190,7 +190,10 @@ service cloud.firestore {
         && d.get('mergedFrom', []) is list
         && optionalString(d, 'possibleDuplicateOf')
         && d.get('notDuplicateOf', []) is list
-        && d.get('inPerson', false) is bool;
+        && d.get('inPerson', false) is bool
+        && d.get('itemCount', 0) is int
+        && d.get('items', []) is list
+        && d.get('itemKeys', []) is list;
     }
 
     function validOrderLine(d) {
