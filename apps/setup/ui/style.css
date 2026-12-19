@@ -1,0 +1,85 @@
+/* Outpost setup: the design canvas "Windows setup screens", built for real.
+   Colours are the j+k adventures tokens (design/tokens.css); the window is a
+   transparent 640 x 460 frame holding one 600 x 420 card with a soft shadow. */
+@font-face { font-family: "EB Garamond"; font-weight: 500; src: url("fonts/eb-garamond-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 100 900; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); }
+
+:root {
+  --surface: #f9f9f7; --sunken: #eae8e0; --raised: #f4f3ef; --line: #e5e3d9; --strong: #86807a;
+  --ink: #3a3532; --muted: #6a645e; --accent: #bf5249; --accent-hover: #a8423a; --on-accent: #ffffff;
+  --hover: #efeee8; --focus: #10407b; --shadow: rgba(58, 53, 50, 0.18);
+  --logo: url("img/outpost-logo-ink.png");
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #231f1c; --sunken: #1b1815; --raised: #2e2925; --line: #453d37; --strong: #8c8278;
+    --ink: #f3ece3; --muted: #b9afa4; --accent: #e07a6f; --accent-hover: #e88f85; --on-accent: #231f1c;
+    --hover: #2e2925; --focus: #8fb0dd; --shadow: rgba(0, 0, 0, 0.45);
+    --logo: url("img/outpost-logo-light.png");
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { padding: 20px; font-family: Inter, system-ui, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; }
+
+.card {
+  position: relative; width: 600px; height: 420px; border-radius: 20px; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: 0 2px 4px var(--shadow), 0 10px 22px var(--shadow); overflow: hidden;
+}
+.screen {
+  position: absolute; inset: 0; padding-bottom: 20px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; animation: in 180ms ease-out;
+}
+.screen[hidden] { display: none; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .fill { transition: none !important; } }
+
+.winbtns { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; z-index: 2; }
+.winbtn { width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.winbtn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.winbtn:hover { background: var(--hover); }
+.winbtn:disabled { opacity: 0.35; cursor: default; background: transparent; }
+
+.logo { display: block; flex: none; width: 230px; height: 58px; background: var(--logo) center / contain no-repeat; }
+.logo-lg { width: 340px; height: 86px; }
+.logo-sm { width: 190px; height: 48px; }
+
+.h1 { margin: 28px 0 0; font: 500 40px/44px "EB Garamond", Georgia, serif; letter-spacing: -0.02em; text-align: center; }
+.h1.tight { margin-top: 18px; }
+.lead { margin: 10px 0 0; max-width: 400px; font-size: 15px; line-height: 22px; color: var(--muted); text-align: center; }
+#welcome .lead { margin-top: 30px; max-width: 380px; }
+.lead.wide { max-width: 420px; }
+.lead.wider { max-width: 460px; }
+
+.buttons { margin-top: 28px; display: flex; align-items: center; gap: 14px; }
+#welcome .buttons { margin-top: 30px; }
+#options .buttons { margin-top: 20px; }
+button { font: inherit; }
+.pill, .quiet { height: 48px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.pill { padding: 0 32px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 16px; }
+.pill:hover { background: var(--accent-hover); }
+.quiet { padding: 0 22px; border: 1px solid var(--strong); background: transparent; color: var(--ink); font-weight: 500; font-size: 15px; }
+.quiet:hover { background: var(--hover); }
+.quiet.small { height: 40px; padding: 0 16px; border-radius: 12px; font-size: 14px; }
+/* The first button is focused so Enter works at once; its ring appears only once the keyboard is in use. */
+button:focus-visible, input:focus-visible { outline: none; }
+.keys button:focus-visible, .keys input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:disabled { opacity: 0.6; cursor: default; }
+
+.fields { margin-top: 18px; width: 440px; display: flex; flex-direction: column; gap: 12px; }
+.field { font-size: 13px; font-weight: 500; margin-bottom: -6px; }
+.dirrow { display: flex; gap: 8px; }
+.dirrow input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--strong); background: var(--raised); color: var(--ink); font: 400 13px Inter, system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+
+.progress { margin-top: 26px; width: 360px; display: flex; flex-direction: column; gap: 10px; }
+.bar { height: 8px; border-radius: 999px; background: var(--sunken); overflow: hidden; }
+.fill { width: 0; height: 100%; border-radius: 999px; background: var(--ink); transition: width 400ms ease; }
+.progress-row { display: flex; justify-content: space-between; font-size: 13px; line-height: 18px; color: var(--muted); }
+
+.footer { position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12px; line-height: 16px; color: var(--muted); }
+#problem .footer { z-index: 1; }
