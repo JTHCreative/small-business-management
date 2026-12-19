@@ -636,5 +636,7 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .calendar-chip:hover { border-color: var(--accent); }
 @media (max-width: 640px) {
   .calendar-day { min-height: 4rem; padding: 2px; }
-  .calendar-chip { font-size: 0.7rem; }
+  .calendar-chip { font-size: 0.62rem; padding: 0 3px; }
+  /* No room for the pin on a phone: the name is what tells events apart. */
+  .calendar-chip svg { display: none; }
 }
