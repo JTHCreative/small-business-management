@@ -1,0 +1,79 @@
+# Deploys the live app whenever something lands on main.
+#
+# 1. "check" runs the typecheck, the web unit tests and the database rule tests.
+#    If any fail, nothing is deployed.
+# 2. "deploy" builds the app with the live project's settings and deploys the
+#    database rules, storage rules and the website, in that order.
+#
+# Server functions are not deployed here: they change rarely and need the
+# assistant's secret key. Deploy them by hand (docs/going-live.md).
+#
+# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT_LIVE: the JSON key of a
+# Google service account allowed to deploy to the live project. See
+# "Automatic deploys" in docs/going-live.md.
+
+name: Deploy to live
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # also allows a manual run from the Actions tab
+
+# One deploy at a time; a newer merge waits for the running one instead of
+# cutting it off halfway.
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # The Firestore and Storage emulators used by the rule tests run on Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -w @sbm/web
+      - name: Database rule tests (on the emulators)
+        run: npm test
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: live
+    env:
+      # The live web app's settings. They identify the project and are sent to
+      # every browser that opens the site, so they are not secrets.
+      VITE_USE_EMULATORS: "false"
+      VITE_FIREBASE_API_KEY: AIzaSyBiQsFiitzU9HJCVGoSnrY3CyVxGnIvRMw
+      VITE_FIREBASE_AUTH_DOMAIN: small-business-manager-e879e.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: small-business-manager-e879e
+      VITE_FIREBASE_STORAGE_BUCKET: small-business-manager-e879e.firebasestorage.app
+      VITE_FIREBASE_APP_ID: 1:723172961860:web:2d9289a95a3f773b611611
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sign in to Google Cloud as the deploy account
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LIVE }}
+      # firebase.json builds the app before uploading it (hosting predeploy).
+      - name: Deploy rules and website
+        run: npx firebase deploy --only firestore,storage,hosting --project live --non-interactive

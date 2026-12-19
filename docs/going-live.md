@@ -71,3 +71,61 @@ owner adds a `members` record for them, or it is done from the console.
 - **Custom domain**: the app is served from the project's `web.app` address
   until a domain is connected in Hosting.
 - **Team invitations**, described above.
+
+## Automatic deploys
+
+Every merge to `main` deploys the live app through GitHub Actions
+(`.github/workflows/deploy.yml`):
+
+1. **Check:** the typecheck, the web unit tests and the database rule tests run.
+   If any fail, nothing is deployed.
+2. **Deploy:** the app is built with the live project's settings, then the
+   Firestore rules and indexes, the Storage rules and the website are deployed.
+
+Server functions are **not** deployed automatically. They change rarely and
+need the assistant's secret key; deploy them by hand with
+`firebase deploy --only functions --project live`.
+
+A run can also be started by hand: GitHub, **Actions**, **Deploy to live**,
+**Run workflow**. Each run's result shows as a tick or cross beside the commit,
+and GitHub emails the person who merged if it fails.
+
+### One-time setup: the deploy account
+
+GitHub deploys as a Google **service account**, a robot account whose key is
+kept as a GitHub secret. Set it up once, in the browser:
+
+**In Google Cloud** (signed in as the project owner):
+
+1. Open
+   [Service accounts for the live project](https://console.cloud.google.com/iam-admin/serviceaccounts?project=small-business-manager-e879e)
+   and click **Create service account**.
+2. Name it `github-deploy` and click **Create and continue**.
+3. Give it these roles (type each name into the role box), then click
+   **Continue** and **Done**:
+   - **Firebase Admin**: deploy the website and the database and storage rules
+   - **Service Usage Consumer**: check the needed Google services are on
+   - **Cloud Run Viewer** and **Cloud Functions Viewer**: the website sends
+     `/api/...` addresses to the functions, and the deploy checks they exist
+   - **API Keys Viewer**: read the web app's settings
+4. Click the new account, open the **Keys** tab, choose **Add key**, **Create
+   new key**, **JSON**, **Create**. A small file downloads. It is a password
+   for the account: do not email it or put it in the repository.
+
+**In GitHub:**
+
+5. Open the repository's
+   [Actions secrets](https://github.com/JTHCreative/small-business-management/settings/secrets/actions)
+   and click **New repository secret**.
+6. Name: `FIREBASE_SERVICE_ACCOUNT_LIVE`. Secret: open the downloaded file in a
+   text editor and paste **all** of it. Click **Add secret**.
+7. Delete the downloaded file. GitHub keeps the only copy it needs, and nobody
+   can read the secret back, only replace it.
+
+To stop automatic deploys, delete the secret (runs then fail at the sign-in
+step) or disable the workflow under **Actions**. To revoke access entirely,
+delete the key or the `github-deploy` account in Google Cloud.
+
+If a run fails with "Permission denied", the account is missing a role: the
+error names the permission, and the role that holds it can be added on the
+[IAM page](https://console.cloud.google.com/iam-admin/iam?project=small-business-manager-e879e).
