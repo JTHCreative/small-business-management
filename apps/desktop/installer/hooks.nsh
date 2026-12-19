@@ -11,9 +11,15 @@
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 !define MUI_WELCOMEPAGE_TEXT "orders, inventory, money and clients, all in one place.$\r$\n$\r$\nthis adds the program to your computer and your start menu. it only takes a moment."
 
-; Installing page: a smooth bar, and the details list in the same colours.
-!define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
-!define MUI_INSTFILESPAGE_COLORS "3A3532 F9F9F7"
+; Pages with a top strip: Luna sits at its right-hand end.
+!define MUI_HEADERIMAGE_RIGHT
+
+; Folder page: plainer words.
+!define MUI_DIRECTORYPAGE_TEXT_TOP "the program goes in this folder. most people leave it as it is."
+
+; Installing page: a warm ink bar on cream instead of the standard green.
+!define MUI_INSTFILESPAGE_PROGRESSBAR "colored"
+!define MUI_INSTFILESPAGE_COLORS "3A3532 EAE8E0"
 
 ; Ask before quitting halfway.
 !define MUI_ABORTWARNING
