@@ -48,3 +48,26 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 30
+
+      # TEMPORARY: photographs the setup program's pages for a design check.
+      - name: Preview installer pages
+        continue-on-error: true
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+            [Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $ms = New-Object IO.MemoryStream
+            $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
+            Write-Output "SHOT $name $([Convert]::ToBase64String($ms.ToArray()))"
+          }
+          $exe = (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
+          $p = Start-Process $exe -PassThru
+          $ws = New-Object -ComObject WScript.Shell
+          Start-Sleep 8; $ws.AppActivate($p.Id) | Out-Null; Shot welcome
+          $ws.SendKeys('{ENTER}'); Start-Sleep 4; Shot directory
+          $ws.SendKeys('{ENTER}'); Start-Sleep 20; Shot installing
+          $ws.SendKeys('{ENTER}'); Start-Sleep 4; Shot finish
+          Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
