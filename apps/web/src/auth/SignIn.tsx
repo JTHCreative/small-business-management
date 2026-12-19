@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "./AuthProvider";
 import { usingEmulators } from "../lib/firebase";
+import { isDesktop } from "../lib/desktop";
 
 const SAMPLE = [
   { email: "olive.owner@example.com", label: "Owner" },
@@ -57,11 +58,12 @@ export function SignIn() {
   async function google() {
     setBusy(true);
     setError(null);
-    setNotice(null);
+    setNotice(isDesktop ? "Finish signing in with Google in your browser, then come back here." : null);
     try {
       await signInWithGoogle();
     } catch (err) {
       setError(friendlyGoogle(err));
+      setNotice(null);
       setBusy(false);
     }
   }
@@ -123,7 +125,7 @@ export function SignIn() {
 }
 
 /** Google's "G", drawn inline so no image has to load. */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
       <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z" />

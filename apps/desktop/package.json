@@ -1,0 +1,14 @@
+{
+  "name": "@sbm/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Windows program: a window around the live app, with Google sign-in through the person's own browser.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../../design/assets/luna.svg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

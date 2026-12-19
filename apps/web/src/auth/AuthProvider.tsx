@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, type User,
+  GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, type User,
 } from "firebase/auth";
 import { auth } from "../lib/firebase";
+import { desktopGoogleSignIn, isDesktop } from "../lib/desktop";
 
 type AuthState = {
   /** undefined while the saved session is being restored. */
@@ -24,6 +25,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     signIn: async (email, password) => { await signInWithEmailAndPassword(auth, email, password); },
     signInWithGoogle: async () => {
+      if (isDesktop) {
+        // Google refuses sign-ins inside a program's window, so the Windows program
+        // signs in through the person's browser and hands Google's tokens back.
+        const { idToken, accessToken } = await desktopGoogleSignIn();
+        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken, accessToken));
+        return;
+      }
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       await signInWithPopup(auth, provider);

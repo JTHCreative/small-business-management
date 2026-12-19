@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the live app may ask the Windows program to do: sign in with Google through the browser, and open links outside the app.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://small-business-manager-e879e.web.app/*"]
+  },
+  "permissions": [
+    "core:default",
+    "allow-google-sign-in",
+    "allow-open-external"
+  ]
+}

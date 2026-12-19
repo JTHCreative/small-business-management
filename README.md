@@ -27,7 +27,8 @@ Nothing is deployed; everything runs on local emulators.
 ## Layout
 
 ```
-apps/web/     React + TypeScript app (to be wrapped by Capacitor and Tauri)
+apps/web/     React + TypeScript app (to be wrapped by Capacitor for phones)
+apps/desktop/ Windows program (Tauri) around the live app; see its README
 functions/    Cloud Functions: bookkeeping and the assistant; connectors later
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data
 packages/     Shared code; packages/schema defines every document shape

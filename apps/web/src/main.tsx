@@ -8,6 +8,9 @@ import "@fontsource/eb-garamond/600.css";
 import "../../../design/tokens.css";
 import "./styles/app.css";
 import { App } from "./App";
+import { routeExternalLinks } from "./lib/desktop";
+
+routeExternalLinks();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

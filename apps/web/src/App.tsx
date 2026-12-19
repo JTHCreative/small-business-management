@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { SignIn } from "./auth/SignIn";
+import { DesktopSignIn } from "./auth/DesktopSignIn";
 import type { ReactNode } from "react";
 import { BusinessProvider, hasRole, useBusiness } from "./business/BusinessProvider";
 import { BrandPage } from "./brand/BrandPage";
@@ -67,7 +68,11 @@ export function App() {
     <BrowserRouter>
       <AuthProvider>
         <ThemeProvider>
-          <Gate />
+          <Routes>
+            {/* Opened in the browser by the Windows program; works signed in or out. */}
+            <Route path="desktop-sign-in" element={<DesktopSignIn />} />
+            <Route path="*" element={<Gate />} />
+          </Routes>
         </ThemeProvider>
       </AuthProvider>
     </BrowserRouter>

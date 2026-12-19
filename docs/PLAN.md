@@ -14,7 +14,7 @@ about the business.
 | App | React + TypeScript, one codebase |
 | Web | Firebase Hosting |
 | Android / iOS | Same app wrapped with Capacitor |
-| Windows | Same app wrapped with Tauri |
+| Windows | Same app wrapped with Tauri (`apps/desktop`): the window loads the live site; Google sign-in goes through the browser |
 | Database | Firestore |
 | Files | Firebase Storage |
 | Sign-in | Firebase Authentication |
@@ -120,7 +120,7 @@ Platform tokens are held server-side only.
 7. Etsy connector
 8. Social planner (done) and Meta connector (waiting on a Meta developer app)
 9. Clients, Partners, Legal, Brand & Media (done)
-10. Android, iOS and Windows packaging
+10. Android, iOS and Windows packaging (Windows program built; phones next)
 
 ## Open items
 
