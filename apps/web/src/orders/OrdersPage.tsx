@@ -4,19 +4,21 @@ import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
+import { fromLocalInput, useEvents } from "../data/events";
 import { useCatalog } from "../data/inventory";
 import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrders, type Channel, type OrderStatus } from "../data/orders";
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData, PageTitle } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
+import { eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
 import type { Customer, Order } from "@sbm/schema";
 import type { WithId } from "../data/common";
 
-type ColumnKey = "date" | "client" | "channel" | "status" | "qty" | "total";
+type ColumnKey = "date" | "client" | "channel" | "event" | "status" | "qty" | "total";
 const COLUMNS: { key: ColumnKey; label: string; right?: boolean }[] = [
   { key: "date", label: "Date" }, { key: "client", label: "Client" }, { key: "channel", label: "Channel" },
-  { key: "status", label: "Status" }, { key: "qty", label: "Qty", right: true }, { key: "total", label: "Total", right: true },
+  { key: "event", label: "Event" }, { key: "status", label: "Status" }, { key: "qty", label: "Qty", right: true }, { key: "total", label: "Total", right: true },
 ];
 const DEFAULT_ORDER = COLUMNS.map((c) => c.key);
 
@@ -51,6 +53,15 @@ export function OrdersPage() {
   const [channel, setChannel] = useState<"all" | Channel>("all");
   const [search, setSearch] = useState("");
   const [item, setItem] = useState("");
+  const [eventId, setEventId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const eventsState = useEvents(businessId);
+  const events = useMemo(() => (eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : []), [eventsState]);
+  const eventNames = useMemo(() => new Map(events.map((e) => [e.id, e.name])), [events]);
+  const fromDate = fromLocalInput(from);
+  const toDateTime = fromLocalInput(to);
+  const badRange = Boolean(fromDate && toDateTime && fromDate > toDateTime);
   const catalog = useCatalog(businessId);
   const itemOptions = useMemo(() => (catalog.status === "ready"
     ? catalog.data.rows.map((r) => ({ value: r.variant.id, label: [r.product.name, r.variant.name].filter(Boolean).join(" – ") || r.variant.sku }))
@@ -79,7 +90,11 @@ export function OrdersPage() {
   const state = useOrders(businessId, {
     status: status === "all" ? undefined : status,
     channel: channel === "all" ? undefined : channel,
-    itemKey: item || undefined,
+    // With an event chosen too, the item is matched below instead: one query cannot filter on both without an index for every pairing.
+    itemKey: eventId ? undefined : item || undefined,
+    eventId: eventId || undefined,
+    from: badRange ? undefined : fromDate,
+    to: badRange ? undefined : toDateTime,
   }, pageSize);
 
   const view = useMemo(() => {
@@ -87,7 +102,7 @@ export function OrdersPage() {
     const hasMore = state.data.length > pageSize;
     const term = search.trim().toLowerCase();
     // Merged copies are the same sale as another order: they live on that order's page, not in the list.
-    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto);
+    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && (!eventId || !item || (o.itemKeys ?? []).includes(item)));
     // Suggestions come from their own query, so an older one still shows even when it is not on this page.
     const waiting = suggestions.status === "ready" ? suggestions.data.filter((o) => !o.deletedAt && !o.mergedInto)
       .sort((a, b) => (toDate(b.placedAt)?.getTime() ?? 0) - (toDate(a.placedAt)?.getTime() ?? 0)) : [];
@@ -95,7 +110,7 @@ export function OrdersPage() {
     const orders = term ? shown.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)
       || (o.items ?? []).some((i) => i.name.toLowerCase().includes(term))) : shown;
     return { status: "ready" as const, data: { orders, hasMore: hasMore && !reviewing, searched: Boolean(term), possible: waiting.length } };
-  }, [state, pageSize, search, reviewing, suggestions]);
+  }, [state, pageSize, search, reviewing, suggestions, eventId, item]);
 
 
   return (
@@ -118,10 +133,20 @@ export function OrdersPage() {
             <option value="">All items</option>
             {itemOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
+          <select aria-label="Event" value={eventId} onChange={(e) => { setEventId(e.target.value); setPageSize(PAGE); }}>
+            <option value="">All events</option>
+            {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
+          </select>
           <select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
             <option value="all">All channels</option>
             {CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
           </select>
+        </div>
+        <div className="filter-row date-range">
+          <label>From <input type="datetime-local" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPageSize(PAGE); }} /></label>
+          <label>To <input type="datetime-local" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPageSize(PAGE); }} /></label>
+          {(from || to) && <button type="button" className="linklike" onClick={() => { setFrom(""); setTo(""); setPageSize(PAGE); }}>Clear dates</button>}
+          {badRange && <span className="form-error small" role="alert">“From” is after “To”, so the dates are ignored.</span>}
         </div>
       </div>
 
@@ -135,7 +160,7 @@ export function OrdersPage() {
       <PageData state={view}>
         {({ orders, hasMore, searched }) => orders.length === 0 ? (
           <div className="card empty">
-            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" && !item ? "No orders yet." : "No orders match these filters."}</p>
+            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" && !item && !eventId && !from && !to ? "No orders yet." : "No orders match these filters."}</p>
             {searched && hasMore && <p className="muted small">Search looks through the orders loaded so far. Load more to search further back.</p>}
           </div>
         ) : (
@@ -167,7 +192,7 @@ export function OrdersPage() {
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
-                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} />)}
+                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} />)}
                   </tr>
                 ))}
               </tbody>
@@ -183,9 +208,9 @@ export function OrdersPage() {
   );
 }
 
-type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string };
+type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string; eventNames: Map<string, string> };
 
-function Cell({ column, order: o, clients, canEdit, currency }: CellProps): ReactNode {
+function Cell({ column, order: o, clients, canEdit, currency, eventNames }: CellProps): ReactNode {
   switch (column) {
     case "date": return (
       <td data-label="Date" className="primary">
@@ -198,6 +223,7 @@ function Cell({ column, order: o, clients, canEdit, currency }: CellProps): Reac
     );
     case "client": return <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>;
     case "channel": return <td data-label="Channel">{titleCase(o.channel)}</td>;
+    case "event": return <td data-label="Event">{o.eventId ? <Link to={`/events/${o.eventId}`} onClick={(e) => e.stopPropagation()}>{eventNames.get(o.eventId) ?? "Event"}</Link> : <span className="muted">–</span>}</td>;
     case "status": return <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>;
     case "qty": return <td data-label="Qty" className="right num"><OrderQty order={o} /></td>;
     case "total": return <td data-label="Total" className="right num">{money(o.total, o.currency || currency)}</td>;

@@ -610,3 +610,31 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .merge-main { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: var(--space-2) 0; }
 .merge-main legend { font-weight: 600; margin-bottom: var(--space-1); }
 .tag-merged { margin-left: var(--space-2); }
+
+/* ---- Orders: date range ---- */
+.filter-row.date-range { align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.filter-row.date-range label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 0.9rem; }
+
+/* ---- Events ---- */
+.section-title { margin: var(--space-6) 0 var(--space-3); font-size: 1rem; color: var(--ink-muted); }
+.stat-row { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-4) 0 var(--space-6); }
+.stat-row .stat { display: grid; gap: var(--space-1); min-width: 10rem; padding: var(--space-4) var(--space-5); }
+.stat-row .stat strong { font-size: 1.6rem; font-family: var(--font-heading); }
+
+.calendar { padding: var(--space-4); }
+.calendar-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.calendar-head h2 { flex: 1; margin: 0; text-align: center; font-size: 1.15rem; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.calendar-dow { padding: var(--space-2); text-align: center; font-size: 0.78rem; letter-spacing: 0.08em; color: var(--ink-muted); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.calendar-day { min-height: 5.5rem; padding: var(--space-1) var(--space-2); display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.calendar-day.outside { background: var(--surface-sunken); color: var(--ink-soft); }
+.calendar-day.today .calendar-num { color: var(--accent); font-weight: 700; }
+.calendar-num { font-size: 0.85rem; }
+.calendar-num .linklike { font: inherit; color: inherit; text-decoration: none; }
+.calendar-num .linklike:hover { text-decoration: underline; }
+.calendar-chip { display: block; padding: 1px var(--space-2); border-radius: var(--radius-sm); background: var(--surface-paper); border: 1px solid var(--line-strong); color: var(--ink); font-size: 0.78rem; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-chip:hover { border-color: var(--accent); }
+@media (max-width: 640px) {
+  .calendar-day { min-height: 4rem; padding: 2px; }
+  .calendar-chip { font-size: 0.7rem; }
+}

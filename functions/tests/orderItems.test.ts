@@ -123,4 +123,17 @@ describe("item filter indexes", () => {
   ])("has an index for %s", (_label, extra) => {
     expect(has(...extra)).toBe(true);
   });
+
+  /** The same, for an event: equality on eventId, then any of status and channel, newest first. */
+  const hasEvent = (...extra: string[]) => indexes.some((ix) =>
+    ix.collectionGroup === "orders"
+    && ix.fields.map((f) => `${f.fieldPath}:${f.arrayConfig ?? f.order}`).join(",") === ["eventId:ASCENDING", ...extra.map((f) => `${f}:ASCENDING`), "placedAt:DESCENDING"].join(","));
+  it.each([
+    ["event alone", []],
+    ["event and status", ["status"]],
+    ["event and channel", ["channel"]],
+    ["event, status and channel", ["status", "channel"]],
+  ])("has an index for %s", (_label, extra) => {
+    expect(hasEvent(...extra)).toBe(true);
+  });
 });

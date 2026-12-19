@@ -38,6 +38,8 @@ export const order = z.object({
   possibleDuplicateOf: z.string().optional(),
   /** Orders a person said are not the same sale: never merged or suggested again. */
   notDuplicateOf: z.array(z.string()).optional(),
+  /** The event (craft fair, market…) this order was sold at. Set by hand; syncs leave it alone. */
+  eventId: z.string().optional(),
   /** Total quantity across the order's lines. Kept in step with the lines by the syncs and by hand entry. */
   itemCount: z.number().int().nonnegative().optional(),
   /** The distinct items on the order, so lists can show and search them without reading the lines. */

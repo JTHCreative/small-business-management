@@ -47,7 +47,7 @@ describe("2. tenant isolation", () => {
       for (const p of ALL) await assertFails(getDoc(doc(as(who), inB(p))));
     });
     it(`${who} cannot list any collection in business B`, async () => {
-      for (const c of ["members", "products", "orders", "customers", "transactions", "legalDocs", "connections",
+      for (const c of ["members", "products", "orders", "events", "customers", "transactions", "legalDocs", "connections",
         "stats", "auditLog", "dashboards", "assistantThreads", "socialPosts", "mediaAssets", "stockLevels"]) {
         await assertFails(getDocs(collection(as(who), inB(c))));
       }
@@ -274,6 +274,40 @@ describe("5c. changing orders by hand", () => {
   });
   it("hand changes cannot touch what marks an order as synced", async () => {
     await assertFails(updateDoc(doc(as(STAFF_A), sq()), { source: "manual", statusSetByHand: true, ...restamp(STAFF_A) }));
+  });
+});
+
+describe("5e. events", () => {
+  const ev = (uid: string, extra: object = {}) => ({ name: "Summer fair", startsAt: Timestamp.now(), ...stamp(uid), ...extra });
+  it("staff can create and edit events, with a location and an end", async () => {
+    const db = as(STAFF_A);
+    const later = Timestamp.fromMillis(Date.now() + 86_400_000);
+    await assertSucceeds(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { location: "Park", endsAt: later, notes: "Booth 4" })));
+    await assertSucceeds(updateDoc(doc(db, inA("events/ev1")), { location: "Main street", ...restamp(STAFF_A) }));
+  });
+  it("an event needs a name and a start, and cannot end before it starts", async () => {
+    const db = as(STAFF_A);
+    await assertFails(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { name: "" })));
+    await assertFails(setDoc(doc(db, inA("events/x")), { name: "No start", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { endsAt: Timestamp.fromMillis(Date.now() - 86_400_000) })));
+    await assertFails(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { location: 12 })));
+  });
+  it("viewers can read events but not change them; only owners delete", async () => {
+    await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("events/ev1"))));
+    await assertFails(setDoc(doc(as(VIEWER_A), inA("events/x")), ev(VIEWER_A)));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("events/ev1")), { name: "Hacked", ...restamp(VIEWER_A) }));
+    await assertFails(deleteDoc(doc(as(STAFF_A), inA("events/ev1"))));
+    await assertSucceeds(deleteDoc(doc(as(OWNER_A), inA("events/ev1"))));
+  });
+  it("staff can link and unlink any order, synced ones too; the link must be text", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { eventId: "ev1", ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/square_sq1")), { eventId: "ev1", ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { eventId: deleteField(), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { eventId: 5, ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("orders/o1")), { eventId: "ev1", ...restamp(VIEWER_A) }));
+  });
+  it("nothing in another business's events is readable", async () => {
+    await assertFails(getDoc(doc(as(OWNER_A), inB("events/ev1"))));
   });
 });
 

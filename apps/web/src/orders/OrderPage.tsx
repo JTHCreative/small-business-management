@@ -10,6 +10,8 @@ import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
 import { ClientPicker } from "./ClientPicker";
+import { EventPicker } from "./EventPicker";
+import { useEvents } from "../data/events";
 import { MergePanel } from "./MergePanel";
 import { StatusMenu } from "./StatusMenu";
 
@@ -38,6 +40,8 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
   const [asking, setAsking] = useState<"ship" | "cancel" | null>(null);
   const customers = useCustomers(businessId);
   const clients = customers.status === "ready" ? customers.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const eventsState = useEvents(businessId);
+  const events = eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : [];
   const handSet = [order.statusSetByHand && "status", order.clientSetByHand && "client"].filter(Boolean) as string[];
 
   async function followSource() {
@@ -87,6 +91,12 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
         <div className="field-inline">
           <span className="muted">Client</span>
           <ClientPicker order={order} clients={clients} canEdit={canEdit} />
+        </div>
+      )}
+      {(canEdit || order.eventId) && (
+        <div className="field-inline">
+          <span className="muted">Event</span>
+          <EventPicker order={order} events={events} canEdit={canEdit} />
         </div>
       )}
 
