@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"EB Garamond";font-weight:500;src:url("file:///home/user/small-business-management/node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-500-normal.woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url("file:///home/user/small-business-management/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")}
+html,body{margin:0;padding:0}
+.art{position:relative;overflow:hidden;background:#efe6dd;color:#3a3532;font-family:"EB Garamond",serif}
+/* soft paper glow and a balloon-red horizon line, as on the app's cards */
+.art::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 30%,#f9f9f7 0%,rgba(249,249,247,0) 70%)}
+.luna{position:absolute;border-radius:50%;background:#f9f9f7;box-shadow:0 0 0 1px #e5e3d9,0 6px 18px rgba(58,53,50,.12);display:grid;place-items:center}
+.luna img{width:78%}
+.title{position:absolute;font-weight:500;letter-spacing:-.02em;line-height:1.02}
+.rule{position:absolute;height:2px;background:#bf5249;border-radius:2px}
+.small{font-family:"Inter",sans-serif;color:#6a645e;position:absolute;letter-spacing:.02em}
+/* NSIS welcome/finish sidebar: 164x314 */
+#side{width:164px;height:314px}
+#side .luna{width:96px;height:96px;left:34px;top:58px}
+#side .title{left:0;right:0;top:176px;text-align:center;font-size:23px}
+#side .rule{left:62px;width:40px;top:244px}
+#side .small{left:0;right:0;bottom:18px;text-align:center;font-size:9px}
+/* NSIS page header: 150x57 */
+#head{width:150px;height:57px;background:#ffffff}
+#head::before{display:none}
+#head .luna{width:41px;height:41px;right:10px;top:8px;box-shadow:0 0 0 1px #e5e3d9}
+/* WiX welcome/finish dialog: 493x312, art in the left 164px, the rest stays plain for the text */
+#dlg{width:493px;height:312px;background:#f9f9f7}
+#dlg::before{display:none}
+#dlg .panel{position:absolute;left:0;top:0;width:164px;height:312px;background:#efe6dd;overflow:hidden}
+#dlg .panel::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 30%,#f9f9f7 0%,rgba(249,249,247,0) 70%)}
+#dlg .luna{width:96px;height:96px;left:34px;top:62px}
+#dlg .title{left:0;width:164px;top:178px;text-align:center;font-size:23px}
+#dlg .rule{left:62px;width:40px;top:246px}
+/* WiX banner across the top of the other dialogs: 493x58 */
+#ban{width:493px;height:58px;background:#f9f9f7}
+#ban::before{display:none}
+#ban .luna{width:42px;height:42px;right:12px;top:8px;box-shadow:0 0 0 1px #e5e3d9}
+#ban .rule{left:0;right:0;bottom:0;height:1px;border-radius:0;background:#e5e3d9}
+</style></head><body>
+<div class="art" id="side"><div class="luna"><img src="file:///home/user/small-business-management/design/assets/luna.svg"></div><div class="title">small business<br>management</div><div class="rule"></div><div class="small">j+k adventures</div></div>
+<div class="art" id="head"><div class="luna"><img src="file:///home/user/small-business-management/design/assets/luna.svg"></div></div>
+<div class="art" id="dlg"><div class="panel"><div class="luna"><img src="file:///home/user/small-business-management/design/assets/luna.svg"></div><div class="title">small business<br>management</div><div class="rule"></div></div></div>
+<div class="art" id="ban"><div class="luna"><img src="file:///home/user/small-business-management/design/assets/luna.svg"></div><div class="rule"></div></div>
+</body></html>

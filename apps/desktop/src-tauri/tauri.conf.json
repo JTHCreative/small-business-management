@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Small Business Management",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.jthcreative.sbm",
   "build": {
     "frontendDist": "https://small-business-manager-e879e.web.app"
@@ -24,7 +24,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"],
+    "targets": [
+      "msi",
+      "nsis"
+    ],
     "category": "Business",
     "shortDescription": "Run a small business in one place",
     "icon": [
@@ -35,7 +38,22 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
-    }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "../installer/nsis-sidebar.bmp",
+        "headerImage": "../installer/nsis-header.bmp",
+        "uninstallerHeaderImage": "../installer/nsis-header.bmp",
+        "installerHooks": "../installer/hooks.nsh",
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "bannerPath": "../installer/msi-banner.bmp",
+        "dialogImagePath": "../installer/msi-dialog.bmp"
+      }
+    },
+    "copyright": "© 2026 j+k adventures"
   }
 }
