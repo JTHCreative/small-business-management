@@ -17,9 +17,21 @@
 ; Folder page: plainer words.
 !define MUI_DIRECTORYPAGE_TEXT_TOP "the program goes in this folder. most people leave it as it is."
 
-; Installing page: a warm ink bar on cream instead of the standard green.
-!define MUI_INSTFILESPAGE_PROGRESSBAR "colored"
-!define MUI_INSTFILESPAGE_COLORS "3A3532 EAE8E0"
+; Installing page: the details list in ink on cream.
+!define MUI_INSTFILESPAGE_COLORS "3A3532 F9F9F7"
+
+; ...and a warm ink progress bar instead of Windows' green. Windows only
+; honours bar colours once the bar's theme is switched off, so do that as
+; installing starts. (1004 is the bar on NSIS's installing page.)
+!macro NSIS_HOOK_PREINSTALL
+  Push $0
+  FindWindow $0 "#32770" "" $HWNDPARENT
+  GetDlgItem $0 $0 1004
+  System::Call 'UxTheme::SetWindowTheme(p r0, w " ", w " ")'
+  SendMessage $0 0x0409 0 0x0032353A ; PBM_SETBARCOLOR, ink 3A3532 as 0x00BBGGRR
+  SendMessage $0 0x2001 0 0x00E0E8EA ; PBM_SETBKCOLOR, cream EAE8E0
+  Pop $0
+!macroend
 
 ; Ask before quitting halfway.
 !define MUI_ABORTWARNING
