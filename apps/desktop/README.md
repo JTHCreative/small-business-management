@@ -17,6 +17,19 @@ the program too**: there is nothing to reinstall for ordinary changes.
 The live site may only call the two commands above (`capabilities/default.json`);
 no other site loaded in the window can call anything.
 
+## The installer's look
+
+The setup program (`…-setup.exe`) and the `.msi` use the app's cream and ink
+colours, Luna, and its lowercase voice. The artwork is drawn in
+`installer/art.html` from the design tokens and saved as the `.bmp` files next
+to it (Windows installers only take bitmaps at these exact sizes). Colours and
+wording are in `installer/hooks.nsh`. The installer works for the current user
+only, so it asks for no administrator password.
+
+To change the artwork: edit `art.html`, render each box (`#side`, `#head`,
+`#dlg`, `#ban`) at its exact size with a headless browser at 1x, and save them
+as 24-bit `.bmp` under the same names.
+
 ## Getting the installer
 
 GitHub builds it on a Windows machine whenever anything under `apps/desktop/`
@@ -24,8 +37,8 @@ changes (workflow `.github/workflows/windows-app.yml`), or on demand from the
 repository's **Actions** tab, "Windows app", "Run workflow". On the finished
 run's page, download **windows-installers** under "Artifacts". It holds:
 
-- `Small Business Management_0.1.0_x64_en-US.msi`: the usual Windows installer
-- `Small Business Management_0.1.0_x64-setup.exe`: a smaller setup program
+- `Small Business Management_0.1.1_x64_en-US.msi`: the usual Windows installer
+- `Small Business Management_0.1.1_x64-setup.exe`: the setup program in the app's style (recommended)
 
 Either one installs the program. The installer is not signed with a
 code-signing certificate yet, so Windows SmartScreen says "Windows protected
