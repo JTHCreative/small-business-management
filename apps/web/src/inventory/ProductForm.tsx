@@ -1,11 +1,15 @@
 import type { Product } from "@sbm/schema";
+import { useBusiness } from "../business/BusinessProvider";
+import { useGroups } from "../data/inventory";
 import { Field } from "../ui/bits";
 
-export type ProductFields = { name: string; category: string; description: string; status: Product["status"] };
+export type ProductFields = { name: string; category: string; description: string; status: Product["status"]; groupId: string };
 
 export function ProductFieldset({ value, onChange, nameError }: {
   value: ProductFields; onChange(v: ProductFields): void; nameError?: string | null;
 }) {
+  const { businessId } = useBusiness();
+  const groups = useGroups(businessId);
   const set = <K extends keyof ProductFields>(k: K) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   return (
     <>
@@ -20,6 +24,14 @@ export function ProductFieldset({ value, onChange, nameError }: {
           </select>
         </Field>
       </div>
+      {groups.status === "ready" && groups.data.length > 0 && (
+        <Field label="Group" hint="Optional. Where it shows on the inventory page.">
+          <select value={groups.data.some((g) => g.id === value.groupId) ? value.groupId : ""} onChange={set("groupId")}>
+            <option value="">No group</option>
+            {groups.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </Field>
+      )}
       <Field label="Description" hint="Optional"><textarea rows={2} value={value.description} onChange={set("description")} maxLength={2000} /></Field>
     </>
   );

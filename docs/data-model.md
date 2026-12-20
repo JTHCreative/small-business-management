@@ -77,6 +77,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `…/orders/{id}` | `order` | members | staff |
 | `…/orders/{id}/lines/{id}` | `orderLine` | members | staff |
 | `…/events/{id}` | `event` | members | staff (delete: owner) |
+| `…/groups/{id}` | `productGroup` | members | staff (delete: staff) |
 | `…/customers/{id}` | `customer` | members | staff (totals server only) |
 | `…/partners/{id}` | `partner` | members | staff |
 | `…/partnerships/{id}` | `partnership` | members | staff |
@@ -145,6 +146,15 @@ Each rule evaluation is allowed a limited number of extra document reads.
 
 Assistant messages repeat `ownerUid` from their thread so reading a message
 needs no extra lookup.
+
+## Inventory groups
+
+A group (`groups/{id}`: name and one of 25 icons, `GROUP_ICONS` in the schema)
+sorts products on the inventory page: pins, boards, stickers. A product is in
+at most one group, through `groupId` on the product. Syncs never write
+`groupId`, so a synced product stays where a person put it. Deleting a group
+unlinks its products and does not delete them. The icon list lives in the
+schema and in the security rules, and a rules test checks the two agree.
 
 ## Events
 

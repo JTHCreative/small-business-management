@@ -3,12 +3,29 @@ import { audit, currency, money, synced } from "./common";
 
 export const PRODUCT_STATUSES = ["draft", "active", "archived"] as const;
 
+/** The icons a group can wear. The app maps each name to a drawing; keep this list and the app's in step. */
+export const GROUP_ICONS = [
+  "package", "tag", "pin", "sticker", "layers", "shirt", "gem", "palette", "brush", "scissors", "coffee", "cookie", "flower",
+  "gift", "heart", "star", "book", "candy", "paw", "leaf", "music", "camera", "gamepad", "hammer", "sparkles",
+] as const;
+export type GroupIcon = (typeof GROUP_ICONS)[number];
+
+/** businesses/{b}/groups/{groupId}: a way to sort products on the inventory page (pins, boards, stickers…). */
+export const productGroup = z.object({
+  name: z.string().min(1).max(100),
+  icon: z.enum(GROUP_ICONS),
+  ...audit,
+});
+export type ProductGroup = z.infer<typeof productGroup>;
+
 /** businesses/{b}/products/{productId} */
 export const product = z.object({
   name: z.string().min(1).max(200),
   status: z.enum(PRODUCT_STATUSES),
   description: z.string().optional(),
   category: z.string().optional(),
+  /** The group this product is filed under on the inventory page. Set by hand; syncs leave it alone. */
+  groupId: z.string().optional(),
   imagePaths: z.array(z.string()).optional(),
   ...synced,
   ...audit,

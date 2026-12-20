@@ -134,7 +134,14 @@ service cloud.firestore {
         && d.status in ['draft', 'active', 'archived']
         && optionalString(d, 'description')
         && optionalString(d, 'category')
+        && optionalString(d, 'groupId')
         && d.get('imagePaths', []) is list;
+    }
+
+    function validGroup(d) {
+      return isText(d.name, 100)
+        && d.icon in ['package', 'tag', 'pin', 'sticker', 'layers', 'shirt', 'gem', 'palette', 'brush', 'scissors', 'coffee', 'cookie', 'flower',
+        'gift', 'heart', 'star', 'book', 'candy', 'paw', 'leaf', 'music', 'camera', 'gamepad', 'hammer', 'sparkles'];
     }
 
     function validVariant(d) {
@@ -441,6 +448,14 @@ service cloud.firestore {
       // ---------------------------------------------------- operational data
       // Read: any member. Write: staff and owner. Hard delete: owner only
       // (staff soft-delete by setting deletedAt).
+
+      // Groups only label products, so staff may remove them too.
+      match /groups/{groupId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && validCreate() && validGroup(incoming());
+        allow update: if isStaff(b) && validUpdate() && validGroup(incoming());
+        allow delete: if isStaff(b);
+      }
 
       match /products/{productId} {
         allow read: if isMember(b);
