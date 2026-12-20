@@ -712,3 +712,4 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .bulk-target { display: inline-flex; align-items: center; gap: var(--space-2); }
 .table th.narrow input, .table td.narrow input { margin: 0; }
+.bulk-bar .pill-select { background: var(--surface-raised); border: 1px solid var(--line-strong); }
