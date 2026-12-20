@@ -3,10 +3,14 @@
 # 1. "check" runs the typecheck, the web unit tests and the database rule tests.
 #    If any fail, nothing is deployed.
 # 2. "deploy" builds the app with the live project's settings and deploys the
-#    database rules, storage rules and the website, in that order.
+#    database rules, storage rules and the website, in that order, then the
+#    server functions as a step of their own. Functions come last on purpose:
+#    if they fail (a missing permission, say), the rules and the website have
+#    already gone out, and the run still shows as failed.
 #
-# Server functions are not deployed here: they change rarely and need the
-# assistant's secret key. Deploy them by hand (docs/going-live.md).
+# The functions use secrets (such as the assistant's key) that are kept in
+# Google Cloud Secret Manager and were set when the app went live; this
+# workflow never sees them.
 #
 # Needs one repository secret, FIREBASE_SERVICE_ACCOUNT_LIVE: the JSON key of a
 # Google service account allowed to deploy to the live project. See
@@ -77,3 +81,7 @@ jobs:
       # firebase.json builds the app before uploading it (hosting predeploy).
       - name: Deploy rules and website
         run: npx firebase deploy --only firestore,storage,hosting --project live --non-interactive
+      # Server functions: the Square and Etsy syncs, the ledger and the assistant.
+      # firebase.json builds them first (functions predeploy).
+      - name: Deploy server functions
+        run: npx firebase deploy --only functions --project live --non-interactive
