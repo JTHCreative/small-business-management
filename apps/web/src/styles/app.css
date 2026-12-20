@@ -708,3 +708,7 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .pill-select-option[aria-selected="true"] { font-weight: 600; }
 .pill-select-option[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .pill-select-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.bulk-target { display: inline-flex; align-items: center; gap: var(--space-2); }
+.table th.narrow input, .table td.narrow input { margin: 0; }
