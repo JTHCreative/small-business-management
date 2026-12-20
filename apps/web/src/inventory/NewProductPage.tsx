@@ -6,6 +6,7 @@ import { createProduct, useCatalog, type Catalog } from "../data/inventory";
 import { parseCount, parseMoney } from "../lib/money";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { ProductFieldset, type ProductFields } from "./ProductForm";
+import { Select } from "../ui/Select";
 
 export function NewProductPage() {
   const { businessId } = useBusiness();
@@ -89,10 +90,10 @@ function NewProductForm({ catalog }: { catalog: Catalog }) {
         ) : (
           <div className="form-grid">
             <Field label="Kept at">
-              <select value={locationId} onChange={(x) => setLocation(x.target.value)}>
+              <Select value={locationId} onChange={(x) => setLocation(x.target.value)}>
                 {catalog.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                 <option value="">Don't track stock yet</option>
-              </select>
+              </Select>
             </Field>
             {locationId && (
               <>

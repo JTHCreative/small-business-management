@@ -11,6 +11,7 @@ import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { GroupDialog } from "./GroupDialog";
 import { GroupGlyph } from "./groupIcons";
 import { StockBadge } from "./StockBadge";
+import { Select } from "../ui/Select";
 
 type View = "active" | "low" | "out" | "archived";
 
@@ -188,10 +189,10 @@ function GroupPicker({ productId, groupId, groups }: { productId: string; groupI
   }
   return (
     <span onClick={(e) => e.stopPropagation()}>
-      <select aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
+      <Select aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
         <option value="">No group</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-      </select>
+      </Select>
       {error && <span className="form-error small" role="alert">{error}</span>}
     </span>
   );

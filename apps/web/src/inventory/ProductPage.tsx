@@ -13,6 +13,7 @@ import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
 import { ProductFieldset, type ProductFields } from "./ProductForm";
 import { StockBadge } from "./StockBadge";
+import { Select } from "../ui/Select";
 
 export function ProductPage() {
   const { productId = "" } = useParams();
@@ -183,9 +184,9 @@ function AdjustDialog({ row, locationId, locationName, current, reorderPoint, on
             <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
           </Field>
           <Field label="Why">
-            <select value={reason} onChange={(e) => setReason(e.target.value as StockMovement["reason"])}>
+            <Select value={reason} onChange={(e) => setReason(e.target.value as StockMovement["reason"])}>
               {ADJUST_REASONS.map((r) => <option key={r} value={r}>{REASON_LABEL[r]}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label="Warn me at" hint="Optional" error={show && w === null ? "Whole number" : null}>
             <input inputMode="numeric" value={warnAt} onChange={(e) => setWarnAt(e.target.value)} />

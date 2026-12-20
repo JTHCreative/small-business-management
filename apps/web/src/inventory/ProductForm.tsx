@@ -2,6 +2,7 @@ import type { Product } from "@sbm/schema";
 import { useBusiness } from "../business/BusinessProvider";
 import { useGroups } from "../data/inventory";
 import { Field } from "../ui/bits";
+import { Select } from "../ui/Select";
 
 export type ProductFields = { name: string; category: string; description: string; status: Product["status"]; groupId: string };
 
@@ -17,19 +18,19 @@ export function ProductFieldset({ value, onChange, nameError }: {
       <div className="form-grid">
         <Field label="Category" hint="Optional"><input value={value.category} onChange={set("category")} maxLength={100} /></Field>
         <Field label="Status">
-          <select value={value.status} onChange={set("status")}>
+          <Select value={value.status} onChange={set("status")}>
             <option value="active">Active: on sale</option>
             <option value="draft">Draft: not on sale yet</option>
             <option value="archived">Archived: no longer sold</option>
-          </select>
+          </Select>
         </Field>
       </div>
       {groups.status === "ready" && groups.data.length > 0 && (
         <Field label="Group" hint="Optional. Where it shows on the inventory page.">
-          <select value={groups.data.some((g) => g.id === value.groupId) ? value.groupId : ""} onChange={set("groupId")}>
+          <Select value={groups.data.some((g) => g.id === value.groupId) ? value.groupId : ""} onChange={set("groupId")}>
             <option value="">No group</option>
             {groups.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </select>
+          </Select>
         </Field>
       )}
       <Field label="Description" hint="Optional"><textarea rows={2} value={value.description} onChange={set("description")} maxLength={2000} /></Field>

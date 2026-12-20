@@ -13,6 +13,7 @@ import { daysUntil, money, parseDay, relativeDay, shortDate, titleCase } from ".
 import { moneyInput, parseMoney } from "../lib/money";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -216,9 +217,9 @@ function Deliverables({ agreementId, items, canEdit }: { agreementId: string; it
       {canEdit && (
         <form className="inline-form" onSubmit={add}>
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a task" aria-label="New task" maxLength={300} />
-          <select value={owedBy} onChange={(e) => setOwedBy(e.target.value as "us" | "partner")} aria-label="Who owes it">
+          <Select value={owedBy} onChange={(e) => setOwedBy(e.target.value as "us" | "partner")} aria-label="Who owes it">
             <option value="us">You owe it</option><option value="partner">Partner owes it</option>
-          </select>
+          </Select>
           <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-label="Due date" />
           <button className="btn" disabled={busy}>Add</button>
         </form>
@@ -261,7 +262,7 @@ function PartnerDialog({ partner, onClose, onSaved }: { partner?: WithId<Partner
         <div className="form-grid">
           <Field label="Name" error={show && !name.trim() ? "Give them a name" : null}><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus /></Field>
           <Field label="Type">
-            <select value={type} onChange={(e) => setType(e.target.value as Partner["type"])}>{PARTNER_TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</select>
+            <Select value={type} onChange={(e) => setType(e.target.value as Partner["type"])}>{PARTNER_TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select>
           </Field>
           <Field label="Contact person" hint="Optional"><input value={contactName} onChange={(e) => setContactName(e.target.value)} maxLength={200} /></Field>
           <Field label="Contact email" hint="Optional" error={show ? emailError : null}><input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} maxLength={200} /></Field>
@@ -315,7 +316,7 @@ function AgreementDialog({ partnerId, agreement, onClose }: { partnerId: string;
         <Field label="What is it?" error={show ? errors.title : null}><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Holiday market sponsorship" autoFocus /></Field>
         <div className="form-grid">
           <Field label="Status">
-            <select value={status} onChange={(e) => setStatus(e.target.value as Partnership["status"])}>{PARTNERSHIP_STATUSES.map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select>
+            <Select value={status} onChange={(e) => setStatus(e.target.value as Partnership["status"])}>{PARTNERSHIP_STATUSES.map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</Select>
           </Field>
           <Field label="Worth" hint="Optional" error={show ? errors.value : null}><input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0.00" /></Field>
           <Field label="Starts" hint="Optional"><input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} /></Field>
