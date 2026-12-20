@@ -18,6 +18,10 @@ type View = "calendar" | "list";
 type Editing = { post?: Post; day?: string; status?: PostStatus } | null;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const monthLabel = (key: string) => { const [y, m] = key.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }); };
+/** Enter or Space on a focused post opens it, as they would on a button. */
+const openOnKey = (open: () => void) => (e: { key: string; preventDefault(): void; target: unknown; currentTarget: unknown }) => {
+  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); }
+};
 /** The drag carries only the post's id, under a type of our own so stray drags (files, text) are ignored. */
 const DRAG_TYPE = "application/x-sbm-post";
 
@@ -30,19 +34,23 @@ const HOLD_MS = 350;
 
 /** Which drop target a finger is over, by its key, so it can light up like a mouse hover. */
 const TouchOver = createContext<string | null>(null);
+/** The post being dragged right now, so a drop target need not depend on what the browser exposes of the drag's data. */
+const DragId = createContext<string | null>(null);
 
 /** A place a post can be dropped. Its key ("day:2026-12-23", "bucket", "status:draft") is how a
  *  finger finds it. `over` is true while a post is held above it, for the highlight. */
 function useDropTarget(enabled: boolean, key: string, onDrop: (id: string) => void) {
   const [over, setOver] = useState(false);
   const touchOver = useContext(TouchOver);
+  const dragId = useContext(DragId);
   if (!enabled) return { over: false, props: {} };
   return {
     over: over || touchOver === key,
     props: {
       "data-drop": key,
       onDragOver: (e: DragEvent) => {
-        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        // One of our posts is being dragged: ours by state, or by the data it carries (a copy of the list, as some browsers hand over a list that is not an array).
+        if (!dragId && !Array.from(e.dataTransfer.types).includes(DRAG_TYPE)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         setOver(true);
@@ -51,7 +59,7 @@ function useDropTarget(enabled: boolean, key: string, onDrop: (id: string) => vo
       onDrop: (e: DragEvent) => {
         e.preventDefault();
         setOver(false);
-        const id = e.dataTransfer.getData(DRAG_TYPE);
+        const id = e.dataTransfer.getData(DRAG_TYPE) || dragId;
         if (id) onDrop(id);
       },
     },
@@ -176,7 +184,12 @@ export function SocialPage() {
   const drag: Drag = (p) => !canEdit ? {} : TOUCH_ONLY ? touchDrag(p) : {
     ...touchDrag(p),
     draggable: true,
-    onDragStart: (e: DragEvent) => { e.dataTransfer.setData(DRAG_TYPE, p.id); e.dataTransfer.effectAllowed = "move"; setDragging(p.id); },
+    onDragStart: (e: DragEvent) => {
+      e.dataTransfer.setData(DRAG_TYPE, p.id);
+      e.dataTransfer.setData("text/plain", p.id); // some browsers will not start a drag that carries only a custom type
+      e.dataTransfer.effectAllowed = "move";
+      setDragging(p.id);
+    },
     onDragEnd: () => setDragging(null),
   };
 
@@ -209,6 +222,7 @@ export function SocialPage() {
 
   return (
     <TouchOver.Provider value={touchOver}>
+    <DragId.Provider value={dragging}>
     <section className="page page-wide">
       <div className="page-head">
         <h1>Social</h1>
@@ -218,7 +232,6 @@ export function SocialPage() {
       <p className="lede">Plan what goes out and when. Posting to Instagram and Facebook from here arrives with the Meta connection.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className={`social-layout${dragging ? " is-dragging" : ""}`}>
-        <div className="social-main">
           <div className="period-bar">
             <div className="segmented" role="radiogroup" aria-label="View">
               <button role="radio" aria-checked={view === "calendar"} className={view === "calendar" ? "on" : ""} onClick={() => setView("calendar")}>Calendar</button>
@@ -232,13 +245,15 @@ export function SocialPage() {
               </div>
             )}
           </div>
+          {canEdit && <div className="bucket-new"><button className="btn btn-primary" onClick={() => setEditing({})}><Plus size={16} aria-hidden /> New post</button></div>}
+        <div className="social-main">
           <PageData state={live}>
             {(posts) => view === "calendar"
               ? <Calendar month={month} posts={posts} canEdit={canEdit} drag={drag} dragging={dragging} onOpen={(post) => setEditing({ post })} onAdd={(day) => setEditing({ day })} onDrop={toDay} />
               : <StatusList posts={posts} campaigns={camps} canEdit={canEdit} drag={drag} dragging={dragging} onOpen={(post) => setEditing({ post })} onDrop={toStatus} />}
           </PageData>
         </div>
-        <Bucket posts={list} loading={live.status !== "ready"} canEdit={canEdit} drag={drag} dragging={dragging} onOpen={(post) => setEditing({ post })} onNew={() => setEditing({})} onDrop={toBucket} />
+        <Bucket posts={list} loading={live.status !== "ready"} canEdit={canEdit} drag={drag} dragging={dragging} onOpen={(post) => setEditing({ post })} onDrop={toBucket} />
       </div>
       {picking && (
         <TimePicker post={picking.post} day={picking.day} others={list.filter((p) => p.id !== picking.post.id)} onClose={() => setPicking(null)}
@@ -246,6 +261,7 @@ export function SocialPage() {
       )}
       {editing && <PostDialog post={editing.post} day={editing.day} presetStatus={editing.status} campaigns={camps} canEdit={canEdit} onClose={() => setEditing(null)} />}
     </section>
+    </DragId.Provider>
     </TouchOver.Provider>
   );
 }
@@ -320,8 +336,8 @@ function TimePicker({ post, day, others, onPick, onClose }: { post: Post; day: s
 }
 
 /** The side window: every post, undated ones first, ready to be dragged onto the plan. */
-function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onNew, onDrop }: {
-  posts: Post[]; loading: boolean; canEdit: boolean; drag: Drag; dragging: string | null; onOpen(p: Post): void; onNew(): void; onDrop(id: string): void;
+function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onDrop }: {
+  posts: Post[]; loading: boolean; canEdit: boolean; drag: Drag; dragging: string | null; onOpen(p: Post): void; onDrop(id: string): void;
 }) {
   const [show, setShow] = useState<"all" | "undated">("all");
   const target = useDropTarget(canEdit, "bucket", onDrop);
@@ -335,7 +351,6 @@ function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onNew, onDrop
     <aside className={`card post-bucket${target.over ? " drop-over" : ""}`} aria-label="Posts" {...target.props}>
       <div className="bucket-head">
         <h2>Posts</h2>
-        {canEdit && <button className="btn btn-primary" onClick={onNew}><Plus size={16} aria-hidden /> New post</button>}
       </div>
       <Filters<"all" | "undated"> label="Show" value={show} onChange={setShow}
         options={[{ value: "all", label: `All (${posts.length})` }, { value: "undated", label: `No date (${undated.length})` }]} />
@@ -348,14 +363,14 @@ function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onNew, onDrop
             const at = toDate(p.scheduledFor);
             return (
               <li key={p.id}>
-                <button type="button" className={`bucket-post s-${p.status}${dragging === p.id ? " dragging" : ""}`} onClick={() => onOpen(p)} {...drag(p)}>
+                <div role="button" tabIndex={0} className={`bucket-post s-${p.status}${dragging === p.id ? " dragging" : ""}`} onClick={() => onOpen(p)} onKeyDown={openOnKey(() => onOpen(p))} {...drag(p)}>
                   <span className="bucket-meta">
                     <span className="cal-platform">{titleCase(p.platform)}</span>
                     <span className={`badge${p.status === "scheduled" ? " badge-action" : ""}`}>{POST_STATUS_LABEL[p.status]}</span>
                   </span>
                   <span className="bucket-caption">{p.caption || "No caption yet"}</span>
                   <small className="muted">{at ? shortDateTime(at) : "No date"}</small>
-                </button>
+                </div>
               </li>
             );
           })}
@@ -399,9 +414,9 @@ function CalDay({ day: d, today, posts, canEdit, drag, dragging, onOpen, onAdd, 
         {canEdit && <button className="cal-add" onClick={() => onAdd(d.key)} aria-label={`Add a post on ${d.date.toLocaleDateString(undefined, { month: "long", day: "numeric" })}`}><Plus size={14} aria-hidden /></button>}
       </div>
       {posts.map((p) => (
-        <button key={p.id} className={`cal-post s-${p.status}${dragging === p.id ? " dragging" : ""}`} onClick={() => onOpen(p)} title={p.caption} {...drag(p)}>
+        <div key={p.id} role="button" tabIndex={0} className={`cal-post s-${p.status}${dragging === p.id ? " dragging" : ""}`} onClick={() => onOpen(p)} onKeyDown={openOnKey(() => onOpen(p))} title={p.caption} {...drag(p)}>
           <span className="cal-platform">{titleCase(p.platform).slice(0, 2)}</span> {p.caption || POST_STATUS_LABEL[p.status]}
-        </button>
+        </div>
       ))}
     </div>
   );
