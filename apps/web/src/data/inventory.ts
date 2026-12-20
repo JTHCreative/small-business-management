@@ -222,3 +222,20 @@ export async function setProductGroup(businessId: string, uid: string, productId
   batch.update(ref(businessId, "products", productId), { groupId: groupId ?? deleteField(), ...onUpdate(uid) });
   await batch.commit();
 }
+
+/** Whether none, some or all of the visible products are ticked, for the "select all" box. */
+export function selectionState(visible: string[], selected: Set<string>): "none" | "some" | "all" {
+  const n = new Set(visible).size === 0 ? 0 : [...new Set(visible)].filter((id) => selected.has(id)).length;
+  return n === 0 ? "none" : n === new Set(visible).size ? "all" : "some";
+}
+
+/** File several products under one group (or none) in one go. Returns how many were moved. */
+export async function setProductsGroup(businessId: string, uid: string, productIds: string[], groupId: string | null): Promise<number> {
+  const ids = [...new Set(productIds)];
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => batch.update(ref(businessId, "products", id), { groupId: groupId ?? deleteField(), ...onUpdate(uid) }));
+    await batch.commit();
+  }
+  return ids.length;
+}
