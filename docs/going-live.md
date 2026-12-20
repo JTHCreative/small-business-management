@@ -81,9 +81,12 @@ Every merge to `main` deploys the live app through GitHub Actions
    If any fail, nothing is deployed.
 2. **Deploy:** the app is built with the live project's settings, then the
    Firestore rules and indexes, the Storage rules and the website are deployed.
+   After that, the server functions (the Square and Etsy syncs, the ledger and
+   the assistant) are deployed as a step of their own, so a problem with them
+   never holds back the rules or the website. The assistant's secret key stays
+   in Google Cloud and is never given to GitHub.
 
-Server functions are **not** deployed automatically. They change rarely and
-need the assistant's secret key; deploy them by hand with
+You can still deploy the functions by hand with
 `firebase deploy --only functions --project live`.
 
 A run can also be started by hand: GitHub, **Actions**, **Deploy to live**,
@@ -108,6 +111,11 @@ kept as a GitHub secret. Set it up once, in the browser:
    - **Cloud Run Viewer** and **Cloud Functions Viewer**: the website sends
      `/api/...` addresses to the functions, and the deploy checks they exist
    - **API Keys Viewer**: read the web app's settings
+   - To deploy the server functions too: **Cloud Functions Admin**,
+     **Service Account User** and **Secret Manager Admin** (the functions are
+     given access to their secrets as they deploy). If the first run that
+     deploys functions fails with "Permission denied", the error names the one
+     still missing.
 4. Click the new account, open the **Keys** tab, choose **Add key**, **Create
    new key**, **JSON**, **Create**. A small file downloads. It is a password
    for the account: do not email it or put it in the repository.
