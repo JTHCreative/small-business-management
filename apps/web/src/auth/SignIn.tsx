@@ -83,7 +83,7 @@ export function SignIn() {
   return (
     <main className="signin">
       <form className="signin-card" onSubmit={submit}>
-        <span className="luna-chip luna-chip-lg"><img src="/luna.svg" alt="" /></span>
+        <OutpostLogo />
         <h1>Welcome back</h1>
         <p className="muted">Sign in to see your business.</p>
 
@@ -133,5 +133,15 @@ export function GoogleMark() {
       <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z" />
       <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
     </svg>
+  );
+}
+
+/** The Outpost logo: dark lettering on the cream theme, the original pale artwork on the dark theme. */
+export function OutpostLogo() {
+  return (
+    <span className="outpost-logo" role="img" aria-label="outpost, small business hub">
+      <img className="on-light" src="/outpost-logo-ink.png" alt="" />
+      <img className="on-dark" src="/outpost-logo-light.png" alt="" />
+    </span>
   );
 }

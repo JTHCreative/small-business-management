@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { desktopCallbackUrl, readDesktopRequest } from "../lib/desktop";
-import { friendlyGoogle, GoogleMark } from "./SignIn";
+import { friendlyGoogle, GoogleMark, OutpostLogo } from "./SignIn";
 
 /**
  * Opened in the person's own browser by the Windows program (apps/desktop),
@@ -45,9 +45,9 @@ export function DesktopSignIn() {
   return (
     <main className="signin">
       <div className="signin-card">
-        <span className="luna-chip luna-chip-lg"><img src="/luna.svg" alt="" /></span>
+        <OutpostLogo />
         <h1>Sign in to the program</h1>
-        <p className="muted">Choose your Google account. You'll then go straight back to Small Business Management.</p>
+        <p className="muted">Choose your Google account. You'll then go straight back to Outpost.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button type="button" className="btn btn-google" onClick={google} disabled={busy}>
           <GoogleMark />

@@ -1,11 +1,14 @@
-# Builds the Windows program (apps/desktop) on a Windows machine at GitHub and
-# keeps the installers as a download on the run's page, under "Artifacts".
+# Builds the Windows program (apps/desktop) and its own setup program
+# (apps/setup) on a Windows machine at GitHub, checks that the setup program
+# really installs and uninstalls, and keeps "Outpost-Setup-<version>.exe" as a
+# download on the run's page, under "Artifacts".
 name: Windows app
 
 on:
   push:
     paths:
       - "apps/desktop/**"
+      - "apps/setup/**"
       - ".github/workflows/windows-app.yml"
   workflow_dispatch:
 
@@ -15,7 +18,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -28,23 +31,74 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/setup/src-tauri
 
       - name: Install
         run: npm ci
 
       - name: Test
-        working-directory: apps/desktop/src-tauri
-        run: cargo test --release
+        shell: bash
+        run: |
+          (cd apps/desktop/src-tauri && cargo test --release)
+          (cd apps/setup/src-tauri && cargo test --release)
 
-      - name: Build installers
+      - name: Versions match
+        shell: bash
+        run: |
+          a=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          b=$(node -p "require('./apps/setup/src-tauri/tauri.conf.json').version")
+          echo "outpost $a, setup $b"
+          test "$a" = "$b"
+          echo "VERSION=$a" >> "$GITHUB_ENV"
+
+      - name: Build Outpost
         run: npm run build -w @sbm/desktop
+
+      - name: Build the setup program, with Outpost inside
+        shell: pwsh
+        run: |
+          $release = "apps/desktop/src-tauri/target/release"
+          $exe = @("$release/Outpost.exe", "$release/sbm-desktop.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { Get-ChildItem $release -Filter *.exe; throw "Outpost.exe not found" }
+          $env:OUTPOST_PAYLOAD = (Resolve-Path $exe).Path
+          "Packing $env:OUTPOST_PAYLOAD ($((Get-Item $exe).Length) bytes)"
+          npm run build -w @sbm/setup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item apps/setup/src-tauri/target/release/outpost-setup.exe "dist/Outpost-Setup-$env:VERSION.exe"
+          Get-ChildItem dist
+
+      - name: Install and uninstall for real
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "dist/Outpost-Setup-$env:VERSION.exe").Path
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Outpost"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Outpost"
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Outpost.lnk"
+
+          $p = Start-Process $setup -ArgumentList "--install-quiet" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "install exited $($p.ExitCode)" }
+          foreach ($f in "$dir\Outpost.exe", "$dir\Uninstall Outpost.exe", $lnk) { if (-not (Test-Path $f)) { throw "missing $f" } }
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayVersion -ne $env:VERSION) { throw "installed version $($entry.DisplayVersion)" }
+          if ($entry.InstalledBy -ne "outpost-setup") { throw "entry not marked as ours" }
+          "Installed: $($entry.DisplayName) $($entry.DisplayVersion) in $($entry.InstallLocation)"
+
+          # Installing again over the top (an update) must work too.
+          $p = Start-Process $setup -ArgumentList "--install-quiet" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "reinstall exited $($p.ExitCode)" }
+
+          $p = Start-Process "$dir\Uninstall Outpost.exe" -ArgumentList "--uninstall-quiet" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall exited $($p.ExitCode)" }
+          Start-Sleep 6
+          foreach ($f in $dir, $lnk, $key) { if (Test-Path $f) { throw "still there: $f" } }
+          "Uninstalled cleanly"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-installers
-          path: |
-            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
-            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          name: outpost-setup
+          path: dist/*.exe
           if-no-files-found: error
           retention-days: 30

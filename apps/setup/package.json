@@ -1,0 +1,13 @@
+{
+  "name": "@sbm/setup",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Outpost's own setup program for Windows: the designed install, update and uninstall screens.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build --no-bundle"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

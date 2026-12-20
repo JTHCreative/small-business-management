@@ -1,4 +1,6 @@
-# Small Business Management
+# Outpost
+
+*Outpost by j+k adventures: small business hub.*
 
 One place to run a small business: orders, inventory, money, clients, partners,
 social planning, brand assets and legal documents, with connectors to the
@@ -29,6 +31,7 @@ Local work runs on the emulators. Merges to `main` deploy to the live project au
 ```
 apps/web/     React + TypeScript app (to be wrapped by Capacitor for phones)
 apps/desktop/ Windows program (Tauri) around the live app; see its README
+apps/setup/   Outpost's own Windows setup program (install, update, uninstall)
 functions/    Cloud Functions: bookkeeping and the assistant; connectors later
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data
 packages/     Shared code; packages/schema defines every document shape

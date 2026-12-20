@@ -160,11 +160,14 @@ fn parse_callback(request_line: &str, state: &str) -> Callback {
 }
 
 fn respond(stream: &mut TcpStream, status: &str, message: &str) {
+    // Same cream and ink as the app (design/tokens.css), with the Outpost icon from the live site.
     let body = format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Small Business Management</title>\
-         <style>body{{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;color:#31261d;background:#faf6f0}}\
-         p{{font-size:1.1rem;max-width:28rem;text-align:center;line-height:1.5}}</style></head>\
-         <body><p>{message}</p></body></html>"
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Outpost</title>\
+         <style>body{{font-family:'EB Garamond',Garamond,Georgia,serif;display:grid;place-items:center;align-content:center;gap:12px;\
+         min-height:90vh;margin:0;color:#3a3532;background:#f9f9f7}}\
+         img{{width:72px;height:72px}}\
+         p{{font-size:1.35rem;max-width:26rem;text-align:center;line-height:1.4;margin:0}}</style></head>\
+         <body><img src=\"{SITE}/outpost-icon.png\" alt=\"\"><p>{message}</p></body></html>"
     );
     let response = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\

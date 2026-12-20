@@ -5,8 +5,8 @@
   "description": "Windows program: a window around the live app, with Google sign-in through the person's own browser.",
   "scripts": {
     "dev": "tauri dev",
-    "build": "tauri build",
-    "icons": "tauri icon ../../design/assets/luna.svg"
+    "build": "tauri build --no-bundle",
+    "icons": "tauri icon ../../design/assets/outpost-icon.png"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"
