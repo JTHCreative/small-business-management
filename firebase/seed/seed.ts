@@ -139,9 +139,16 @@ async function seedPinShop() {
     { id: "board-large", name: "Large pin board", category: "Boards", sku: "BRD-L", price: 11000, cost: 3900 },
   ];
   const stock = rng(7);
+  // Groups for the inventory page; products join the group named like their category.
+  const GROUPS = [
+    { id: "grp-pins", name: "Pins", icon: "pin", category: "Pins" },
+    { id: "grp-boards", name: "Boards", icon: "layers", category: "Boards" },
+    { id: "grp-stickers", name: "Stickers", icon: "sticker", category: "Stickers" },
+  ] as const;
+  for (const g of GROUPS) await put(`${root}/groups/${g.id}`, S.productGroup, { name: g.name, icon: g.icon, ...audit });
   for (const p of catalog) {
     await put(`${root}/products/${p.id}`, S.product, {
-      name: p.name, status: "active", category: p.category, description: `Sample ${p.name.toLowerCase()}.`, ...audit,
+      name: p.name, status: "active", category: p.category, ...(GROUPS.find((g) => g.category === p.category) ? { groupId: GROUPS.find((g) => g.category === p.category)!.id } : {}), description: `Sample ${p.name.toLowerCase()}.`, ...audit,
     });
     await put(`${root}/variants/${p.id}-default`, S.variant, {
       productId: p.id, sku: p.sku, price: p.price, cost: p.cost, currency: "USD", ...audit,

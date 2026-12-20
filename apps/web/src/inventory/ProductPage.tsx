@@ -231,7 +231,7 @@ function ProductDetails({ catalog, productId }: { catalog: Catalog; productId: s
   const user = useUser();
   const { businessId } = useBusiness();
   const product = catalog.products.find((p) => p.id === productId)!;
-  const saved: ProductFields = { name: product.name, category: product.category ?? "", description: product.description ?? "", status: product.status };
+  const saved: ProductFields = { name: product.name, category: product.category ?? "", description: product.description ?? "", status: product.status, groupId: product.groupId ?? "" };
   const [value, setValue] = useState(saved);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -247,7 +247,7 @@ function ProductDetails({ catalog, productId }: { catalog: Catalog; productId: s
     setError(null);
     try {
       await updateProduct(businessId, user.uid, productId,
-        { name: value.name.trim(), category: value.category.trim(), description: value.description.trim(), status: value.status });
+        { name: value.name.trim(), category: value.category.trim(), description: value.description.trim(), status: value.status, groupId: value.groupId });
       setState("saved");
     } catch (err) {
       setError(explain(err, "Couldn't save. Try again."));

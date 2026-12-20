@@ -1,3 +1,4 @@
+import { GROUP_ICONS } from "@sbm/schema";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import {
@@ -47,7 +48,7 @@ describe("2. tenant isolation", () => {
       for (const p of ALL) await assertFails(getDoc(doc(as(who), inB(p))));
     });
     it(`${who} cannot list any collection in business B`, async () => {
-      for (const c of ["members", "products", "orders", "events", "customers", "transactions", "legalDocs", "connections",
+      for (const c of ["members", "products", "orders", "events", "groups", "customers", "transactions", "legalDocs", "connections",
         "stats", "auditLog", "dashboards", "assistantThreads", "socialPosts", "mediaAssets", "stockLevels"]) {
         await assertFails(getDocs(collection(as(who), inB(c))));
       }
@@ -308,6 +309,41 @@ describe("5e. events", () => {
   });
   it("nothing in another business's events is readable", async () => {
     await assertFails(getDoc(doc(as(OWNER_A), inB("events/ev1"))));
+  });
+});
+
+describe("5f. inventory groups", () => {
+  const grp = (uid: string, extra: object = {}) => ({ name: "Stickers", icon: "sticker", ...stamp(uid), ...extra });
+  it("there are 25 icons, and the rules accept every one of them and nothing else", async () => {
+    expect(new Set(GROUP_ICONS).size).toBe(25);
+    const db = as(STAFF_A);
+    for (const icon of GROUP_ICONS) await assertSucceeds(setDoc(doc(db, inA(`groups/${icon}`)), grp(STAFF_A, { icon })));
+    await assertFails(setDoc(doc(db, inA("groups/bad")), grp(STAFF_A, { icon: "rocket" })));
+    await assertFails(setDoc(doc(db, inA("groups/none")), { name: "No icon", ...stamp(STAFF_A) }));
+  });
+  it("a group needs a name of a sensible length", async () => {
+    const db = as(STAFF_A);
+    await assertFails(setDoc(doc(db, inA("groups/x")), grp(STAFF_A, { name: "" })));
+    await assertFails(setDoc(doc(db, inA("groups/x")), grp(STAFF_A, { name: "x".repeat(101) })));
+  });
+  it("staff can rename, change the icon and delete; viewers can only read", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("groups/g1")), { name: "Enamel pins", icon: "gem", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("groups/g1")), { icon: "rocket", ...restamp(STAFF_A) }));
+    await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("groups/g1"))));
+    await assertFails(setDoc(doc(as(VIEWER_A), inA("groups/x")), grp(VIEWER_A)));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("groups/g1")), { name: "Hacked", ...restamp(VIEWER_A) }));
+    await assertFails(deleteDoc(doc(as(VIEWER_A), inA("groups/g1"))));
+    await assertSucceeds(deleteDoc(doc(as(STAFF_A), inA("groups/g1"))));
+  });
+  it("staff can file a product under a group and take it out again", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { groupId: "g1", ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { groupId: deleteField(), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { groupId: 7, ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("products/p1")), { groupId: "g1", ...restamp(VIEWER_A) }));
+  });
+  it("another business's groups are out of reach", async () => {
+    await assertFails(getDoc(doc(as(OWNER_A), inB("groups/g1"))));
+    await assertFails(setDoc(doc(as(OWNER_A), inB("groups/x")), grp(OWNER_A)));
   });
 });
 

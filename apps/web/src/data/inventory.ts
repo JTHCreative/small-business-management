@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { getDoc, orderBy, query, runTransaction, where, writeBatch, limit } from "firebase/firestore";
-import { stockLevelId, type Location, type Product, type StockLevel, type StockMovement, type Variant } from "@sbm/schema";
+import { deleteField, getDoc, getDocs, orderBy, query, runTransaction, where, writeBatch, limit } from "firebase/firestore";
+import { stockLevelId, type GroupIcon, type Location, type Product, type ProductGroup, type StockLevel, type StockMovement, type Variant } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import type { Async } from "../lib/useAsync";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
@@ -70,7 +70,7 @@ export function useStockHistory(businessId: string, variantId: string) {
   );
 }
 
-export type ProductInput = { name: string; category?: string; description?: string; status: Product["status"] };
+export type ProductInput = { name: string; category?: string; description?: string; status: Product["status"]; groupId?: string };
 export type VariantInput = { sku: string; name?: string; price: number; cost?: number };
 
 export async function createProduct(
@@ -102,7 +102,7 @@ export async function updateProduct(businessId: string, uid: string, productId: 
   // merge so that fields this form does not show (images, sync fields) are kept
   const batch = writeBatch(db);
   batch.set(ref(businessId, "products", productId),
-    { name: input.name, status: input.status, category: input.category ?? "", description: input.description ?? "", ...onUpdate(uid) },
+    { name: input.name, status: input.status, category: input.category ?? "", description: input.description ?? "", ...(input.groupId !== undefined ? { groupId: input.groupId || deleteField() } : {}), ...onUpdate(uid) },
     { merge: true });
   await batch.commit();
 }
@@ -164,4 +164,61 @@ export async function addLocation(businessId: string, uid: string, name: string)
 
 export async function productExists(businessId: string, productId: string) {
   return (await getDoc(ref(businessId, "products", productId))).exists();
+}
+
+// ------------------------------------------------------------------ groups
+
+/** The groups, A to Z. */
+export function useGroups(businessId: string): Async<WithId<ProductGroup>[]> {
+  const groups = useLiveQuery<ProductGroup>(() => col(businessId, "groups"), [businessId]);
+  return useMemo(() => (groups.status === "ready"
+    ? { status: "ready", data: groups.data.filter((g) => !g.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) } as const
+    : groups), [groups]);
+}
+
+/** Products per group (archived ones left out), plus how many are in no group. */
+export function groupCounts(products: Pick<Product, "status" | "groupId">[], groupIds: Iterable<string>): { byGroup: Map<string, number>; ungrouped: number } {
+  const known = new Set(groupIds);
+  const byGroup = new Map<string, number>([...known].map((id) => [id, 0]));
+  let ungrouped = 0;
+  for (const p of products) {
+    if (p.status === "archived") continue;
+    if (p.groupId && known.has(p.groupId)) byGroup.set(p.groupId, (byGroup.get(p.groupId) ?? 0) + 1);
+    else ungrouped += 1;
+  }
+  return { byGroup, ungrouped };
+}
+
+export async function createGroup(businessId: string, uid: string, input: { name: string; icon: GroupIcon }): Promise<string> {
+  const id = newId(businessId, "groups");
+  const batch = writeBatch(db);
+  batch.set(ref(businessId, "groups", id), { name: input.name, icon: input.icon, ...onCreate(uid) });
+  await batch.commit();
+  return id;
+}
+
+export async function updateGroup(businessId: string, uid: string, id: string, input: { name: string; icon: GroupIcon }) {
+  const batch = writeBatch(db);
+  batch.update(ref(businessId, "groups", id), { name: input.name, icon: input.icon, ...onUpdate(uid) });
+  await batch.commit();
+}
+
+/** Delete a group. Its products stay; they just go back to being ungrouped. */
+export async function deleteGroup(businessId: string, uid: string, id: string) {
+  const members = await getDocs(query(col(businessId, "products"), where("groupId", "==", id)));
+  for (let i = 0; i < members.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    members.docs.slice(i, i + 400).forEach((d) => batch.update(d.ref, { groupId: deleteField(), ...onUpdate(uid) }));
+    await batch.commit();
+  }
+  const batch = writeBatch(db);
+  batch.delete(ref(businessId, "groups", id));
+  await batch.commit();
+}
+
+/** File a product under a group, or pass null to take it out of its group. */
+export async function setProductGroup(businessId: string, uid: string, productId: string, groupId: string | null) {
+  const batch = writeBatch(db);
+  batch.update(ref(businessId, "products", productId), { groupId: groupId ?? deleteField(), ...onUpdate(uid) });
+  await batch.commit();
 }

@@ -23,7 +23,7 @@ function NewProductForm({ catalog }: { catalog: Catalog }) {
   const user = useUser();
   const navigate = useNavigate();
   const { businessId, business } = useBusiness();
-  const [product, setProduct] = useState<ProductFields>({ name: "", category: "", description: "", status: "active" });
+  const [product, setProduct] = useState<ProductFields>({ name: "", category: "", description: "", status: "active", groupId: "" });
   const [sku, setSku] = useState("");
   const [price, setPrice] = useState("");
   const [cost, setCost] = useState("");
@@ -58,7 +58,7 @@ function NewProductForm({ catalog }: { catalog: Catalog }) {
     setError(null);
     try {
       const id = await createProduct(businessId, user.uid, business.currency, {
-        name: product.name.trim(), category: product.category.trim(), description: product.description.trim(), status: product.status,
+        name: product.name.trim(), category: product.category.trim(), description: product.description.trim(), status: product.status, ...(product.groupId ? { groupId: product.groupId } : {}),
         variant: { sku: sku.trim(), price: p!, cost: c ?? undefined },
         opening: locationId ? { locationId, quantity: q!, reorderPoint: r ?? undefined } : undefined,
       });
