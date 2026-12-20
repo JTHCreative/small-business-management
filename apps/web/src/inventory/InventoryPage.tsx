@@ -8,6 +8,7 @@ import type { WithId } from "../data/common";
 import { addLocation, groupCounts, selectionState, setProductGroup, setProductsGroup, useCatalog, useGroups, type Catalog } from "../data/inventory";
 import { countWord, money } from "../lib/format";
 import { Filters, PageData, PageTitle, explain } from "../ui/bits";
+import { Ticker } from "../ui/Ticker";
 import { GroupDialog } from "./GroupDialog";
 import { GroupGlyph } from "./groupIcons";
 import { StockBadge } from "./StockBadge";
@@ -167,7 +168,7 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, canEdit }: {
   const item = (id: string, label: string, count: number, icon: React.ReactNode, edit?: WithId<ProductGroup>) => (
     <li key={id} className={`group-item${selected === id ? " on" : ""}`}>
       <button type="button" className="group-pick" aria-pressed={selected === id} onClick={() => onSelect(id)}>
-        <span className="group-icon">{icon}</span><span className="group-name">{label}</span><span className="group-count">{count}</span>
+        <span className="group-icon">{icon}</span><Ticker className="group-name">{label}</Ticker><span className="group-count">{count}</span>
       </button>
       {edit && canEdit && <button type="button" className="icon-btn group-edit" aria-label={`Edit ${label}`} onClick={() => setDialog(edit)}><Pencil size={14} aria-hidden /></button>}
     </li>

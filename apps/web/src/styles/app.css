@@ -721,3 +721,12 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .bulk-target { display: inline-flex; align-items: center; gap: var(--space-2); }
 .table th.narrow input, .table td.narrow input { margin: 0; }
 .bulk-bar .pill-select { background: var(--surface-raised); border: 1px solid var(--line-strong); }
+
+/* ---- Long names: cut off with "…", then slide across now and then ---- */
+.ticker { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticker.is-scrolling { text-overflow: clip; }
+.ticker.is-scrolling .ticker-inner { display: inline-block; will-change: transform; }
+/* A long name must not stretch the groups window: its column is exactly as wide as the window. */
+.groups-panel { grid-template-columns: minmax(0, 1fr); }
+.group-list { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .group-list { grid-template-columns: none; } .group-pick { max-width: 14rem; } }
