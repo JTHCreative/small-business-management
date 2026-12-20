@@ -14,6 +14,7 @@ import { eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
 import type { Customer, Order } from "@sbm/schema";
 import type { WithId } from "../data/common";
+import { Select } from "../ui/Select";
 
 type ColumnKey = "date" | "client" | "channel" | "event" | "status" | "qty" | "total";
 const COLUMNS: { key: ColumnKey; label: string; right?: boolean }[] = [
@@ -129,18 +130,18 @@ export function OrdersPage() {
             <Search size={16} aria-hidden />
             <input type="search" placeholder="Search client or item" aria-label="Search orders by client or item" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <select aria-label="Item" value={item} onChange={(e) => { setItem(e.target.value); setPageSize(PAGE); }}>
+          <Select aria-label="Item" value={item} onChange={(e) => { setItem(e.target.value); setPageSize(PAGE); }}>
             <option value="">All items</option>
             {itemOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <select aria-label="Event" value={eventId} onChange={(e) => { setEventId(e.target.value); setPageSize(PAGE); }}>
+          </Select>
+          <Select aria-label="Event" value={eventId} onChange={(e) => { setEventId(e.target.value); setPageSize(PAGE); }}>
             <option value="">All events</option>
             {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
-          </select>
-          <select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
+          </Select>
+          <Select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
             <option value="all">All channels</option>
             {CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="filter-row date-range">
           <label>From <input type="datetime-local" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPageSize(PAGE); }} /></label>

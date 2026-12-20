@@ -6,6 +6,7 @@ import type { WithId } from "../data/common";
 import { setOrderEvent } from "../data/events";
 import { shortDate, toDate } from "../lib/format";
 import { explain } from "../ui/bits";
+import { Select } from "../ui/Select";
 
 /** "Craft fair · Jun 14", for pickers and filters. */
 export const eventLabel = (e: WithId<ShopEvent>) => `${e.name}${e.startsAt ? ` · ${shortDate(toDate(e.startsAt))}` : ""}`;
@@ -33,10 +34,10 @@ export function EventPicker({ order, events, canEdit }: { order: { id: string; e
 
   return (
     <span className="client-picker" onClick={(e) => e.stopPropagation()}>
-      <select aria-label="Event" value={current ? order.eventId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
+      <Select aria-label="Event" value={current ? current.id : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
         <option value="">No event</option>
         {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
-      </select>
+      </Select>
       {error && <span className="form-error small" role="alert">{error}</span>}
     </span>
   );

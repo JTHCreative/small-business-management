@@ -5,6 +5,7 @@ import { useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
 import { addCategory } from "../data/money";
 import { explain } from "../ui/bits";
+import { Select } from "../ui/Select";
 
 export function CategoriesCard({ categories, canEdit }: { categories: WithId<Category>[]; canEdit: boolean }) {
   const user = useUser();
@@ -44,10 +45,10 @@ export function CategoriesCard({ categories, canEdit }: { categories: WithId<Cat
       {canEdit && (
         <form className="inline-form" onSubmit={submit}>
           <input value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="Add a category" aria-label="New category name" maxLength={100} />
-          <select value={kind} onChange={(e) => setKind(e.target.value as Category["kind"])} aria-label="Category kind">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as Category["kind"])} aria-label="Category kind">
             <option value="expense">Expense</option>
             <option value="income">Money in</option>
-          </select>
+          </Select>
           <button className="btn" disabled={busy || !name.trim()}>Add</button>
         </form>
       )}

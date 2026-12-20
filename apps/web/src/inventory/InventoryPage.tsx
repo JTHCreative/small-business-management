@@ -5,12 +5,13 @@ import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { ProductGroup } from "@sbm/schema";
 import type { WithId } from "../data/common";
-import { addLocation, groupCounts, setProductGroup, useCatalog, useGroups, type Catalog } from "../data/inventory";
+import { addLocation, groupCounts, selectionState, setProductGroup, setProductsGroup, useCatalog, useGroups, type Catalog } from "../data/inventory";
 import { countWord, money } from "../lib/format";
 import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { GroupDialog } from "./GroupDialog";
 import { GroupGlyph } from "./groupIcons";
 import { StockBadge } from "./StockBadge";
+import { Select } from "../ui/Select";
 
 type View = "active" | "low" | "out" | "archived";
 
@@ -67,6 +68,8 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
     { value: "archived", label: "Archived" },
   ];
 
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [moved, setMoved] = useState<string | null>(null);
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return catalog.rows.filter((r) => {
@@ -79,6 +82,13 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
       return !term || `${r.product.name} ${r.variant.name ?? ""} ${r.variant.sku} ${r.product.category ?? ""}`.toLowerCase().includes(term);
     });
   }, [catalog.rows, view, search, selected, groups, groupOf]);
+
+  // Only products on screen are moved, so a tick left behind by a filter change can never move something unseen.
+  const visibleProducts = useMemo(() => [...new Set(rows.map((r) => r.product.id))], [rows]);
+  const chosen = visibleProducts.filter((id) => ticked.has(id));
+  const tickState = selectionState(visibleProducts, ticked);
+  const toggle = (id: string) => { setMoved(null); setTicked((t) => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const toggleAll = () => setTicked((t) => { const n = new Set(t); if (tickState === "all") visibleProducts.forEach((id) => n.delete(id)); else visibleProducts.forEach((id) => n.add(id)); return n; });
 
   return (
     <div className="inventory-layout">
@@ -95,6 +105,11 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
         </div>
       </div>
 
+      {canEdit && chosen.length > 0 && (
+        <BulkBar count={chosen.length} groups={groups} productIds={chosen} onDone={(msg) => { setTicked(new Set()); setMoved(msg); }} onClear={() => setTicked(new Set())} />
+      )}
+      {moved && chosen.length === 0 && <div className="notice" role="status">{moved}</div>}
+
       {rows.length === 0 ? (
         <div className="card empty">
           <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected !== "all" && selected !== "none" ? "Nothing in this group yet. Choose it in the Group column, or on a product's page." : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
@@ -102,10 +117,15 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
       ) : (
         <div className="card table-card">
           <table className="table">
-            <thead><tr><th>Product</th>{groups.length > 0 && <th>Group</th>}<th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
+            <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th>{groups.length > 0 && <th>Group</th>}<th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.variant.id} className="clickable" onClick={() => navigate(`/inventory/${r.product.id}`)}>
+                  {canEdit && (
+                    <td className="narrow" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Select ${r.product.name}`} checked={ticked.has(r.product.id)} onChange={() => toggle(r.product.id)} />
+                    </td>
+                  )}
                   <td data-label="Product" className="primary">
                     <Link to={`/inventory/${r.product.id}`} onClick={(e) => e.stopPropagation()}>{r.product.name}</Link>
                     {r.variant.name && <span className="row-sub"> {r.variant.name}</span>}
@@ -174,6 +194,43 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, canEdit }: {
   );
 }
 
+/** Appears when products are ticked: move them all to one group (or out of any group). */
+function BulkBar({ count, groups, productIds, onDone, onClear }: {
+  count: number; groups: WithId<ProductGroup>[]; productIds: string[]; onDone(message: string): void; onClear(): void;
+}) {
+  const user = useUser();
+  const { businessId } = useBusiness();
+  const [target, setTarget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function move() {
+    setBusy(true); setError(null);
+    try {
+      const n = await setProductsGroup(businessId, user.uid, productIds, target || null);
+      const where = groups.find((g) => g.id === target)?.name;
+      onDone(`Moved ${n} product${n === 1 ? "" : "s"} ${where ? `to ${where}` : "out of their groups"}.`);
+    } catch (e) {
+      setError(explain(e, "Couldn't move them. Nothing was changed; try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="notice bulk-bar" role="region" aria-label="Move selected products">
+      <span><strong>{count}</strong> selected</span>
+      <label className="bulk-target">Move to
+        <Select value={target} onChange={(e) => setTarget(e.target.value)} disabled={busy}>
+          <option value="">No group</option>
+          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </Select>
+      </label>
+      <button type="button" className="btn btn-primary" onClick={move} disabled={busy}>{busy ? "Moving…" : "Move"}</button>
+      <button type="button" className="linklike" onClick={onClear} disabled={busy}>Clear</button>
+      {error && <span className="form-error small" role="alert">{error}</span>}
+    </div>
+  );
+}
+
 /** Which group a product is in, changed in place. */
 function GroupPicker({ productId, groupId, groups }: { productId: string; groupId: string; groups: WithId<ProductGroup>[] }) {
   const user = useUser();
@@ -188,10 +245,10 @@ function GroupPicker({ productId, groupId, groups }: { productId: string; groupI
   }
   return (
     <span onClick={(e) => e.stopPropagation()}>
-      <select aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
+      <Select aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
         <option value="">No group</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-      </select>
+      </Select>
       {error && <span className="form-error small" role="alert">{error}</span>}
     </span>
   );

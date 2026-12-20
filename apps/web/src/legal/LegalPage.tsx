@@ -10,6 +10,7 @@ import { parseDay, relativeDay, shortDate, titleCase } from "../lib/format";
 import { parseCount } from "../lib/money";
 import { Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 type Doc = WithId<LegalDoc> & { fileName?: string };
 const longDate = (day: string) => parseDay(day).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -131,7 +132,7 @@ function LegalDialog({ doc, onClose }: { doc?: Doc; onClose(): void }) {
       <form className="form" onSubmit={submit} noValidate>
         <div className="form-grid">
           <Field label="Name" error={show ? errors.title : null}><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} placeholder="Seller's permit" autoFocus /></Field>
-          <Field label="Type"><select value={type} onChange={(e) => setType(e.target.value as LegalDoc["type"])}>{LEGAL_TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</select></Field>
+          <Field label="Type"><Select value={type} onChange={(e) => setType(e.target.value as LegalDoc["type"])}>{LEGAL_TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}</Select></Field>
         </div>
         <Field label="Who it's between" hint="Optional. Separate names with commas."><input value={parties} onChange={(e) => setParties(e.target.value)} maxLength={400} /></Field>
         <div className="form-grid">

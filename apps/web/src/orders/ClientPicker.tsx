@@ -6,6 +6,7 @@ import { useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
 import { setOrderClient } from "../data/orders";
 import { explain } from "../ui/bits";
+import { Select } from "../ui/Select";
 
 const NEW = "__new__";
 const NONE = "";
@@ -49,12 +50,12 @@ export function ClientPicker({ order, clients, canEdit }: {
 
   return (
     <span className="client-picker" onClick={(e) => e.stopPropagation()}>
-      <select aria-label="Client" value={order.customerId ?? NONE} disabled={busy} onChange={(e) => change(e.target.value)}>
+      <Select aria-label="Client" value={order.customerId ?? NONE} disabled={busy} onChange={(e) => change(e.target.value)}>
         <option value={NONE}>{!order.customerId && order.customerName ? `${order.customerName} (not saved)` : "Walk-up sale"}</option>
         {order.customerId && !known && <option value={order.customerId}>{order.customerName ?? "Client"}</option>}
         {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         <option value={NEW}>+ Create new client…</option>
-      </select>
+      </Select>
       {error && <span className="form-error small" role="alert">{error}</span>}
     </span>
   );

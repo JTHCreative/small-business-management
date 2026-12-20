@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useAuth, useUser } from "../auth/AuthProvider";
 import { CURRENCIES, createBusiness } from "../data/business";
 import { Field, explain } from "../ui/bits";
+import { Select } from "../ui/Select";
 
 function timezones(): string[] {
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -64,10 +65,10 @@ export function CreateBusiness() {
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus />
         </Field>
         <Field label="Currency">
-          <select value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</Select>
         </Field>
         <Field label="Time zone" hint="Decides which day a sale counts towards.">
-          <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>{timezones().map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}</select>
+          <Select value={timezone} onChange={(e) => setTimezone(e.target.value)}>{timezones().map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}</Select>
         </Field>
         <Field label="Assistant's name" hint="Optional. What to call your built-in assistant.">
           <input value={assistantName} onChange={(e) => setAssistantName(e.target.value)} maxLength={40} placeholder="Luna" />

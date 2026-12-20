@@ -11,6 +11,7 @@ import {
 import { shortDateTime, titleCase, toDate } from "../lib/format";
 import { Field, Filters, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 type Post = WithId<SocialPost>;
 type View = "calendar" | "list";
@@ -529,8 +530,8 @@ function PostDialog({ post, day, presetStatus, campaigns, canEdit, onClose }: { 
     <Dialog title={post ? "Edit post" : "New post"} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <div className="form-grid">
-          <Field label="Platform"><select value={platform} onChange={(e) => setPlatform(e.target.value as SocialPost["platform"])}>{PLATFORMS.map((p) => <option key={p} value={p}>{titleCase(p)}</option>)}</select></Field>
-          <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value as PostStatus)}>{POST_STATUSES.map((s) => <option key={s} value={s}>{POST_STATUS_LABEL[s]}</option>)}</select></Field>
+          <Field label="Platform"><Select value={platform} onChange={(e) => setPlatform(e.target.value as SocialPost["platform"])}>{PLATFORMS.map((p) => <option key={p} value={p}>{titleCase(p)}</option>)}</Select></Field>
+          <Field label="Status"><Select value={status} onChange={(e) => setStatus(e.target.value as PostStatus)}>{POST_STATUSES.map((s) => <option key={s} value={s}>{POST_STATUS_LABEL[s]}</option>)}</Select></Field>
         </div>
         <Field label="Caption" hint={`${caption.length} of 5,000 characters`} error={show ? errors.caption : null}>
           <textarea rows={5} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={5000} autoFocus />
@@ -538,11 +539,11 @@ function PostDialog({ post, day, presetStatus, campaigns, canEdit, onClose }: { 
         <div className="form-grid">
           <Field label="When" hint="Optional for ideas and drafts" error={show ? errors.when : null}><input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
           <Field label="Campaign" hint="Optional">
-            <select value={campaignId} onChange={(e) => setCampaign(e.target.value)}>
+            <Select value={campaignId} onChange={(e) => setCampaign(e.target.value)}>
               <option value="">None</option>
               {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               <option value="__new__">New campaign…</option>
-            </select>
+            </Select>
           </Field>
         </div>
         {campaignId === "__new__" && <Field label="Campaign name"><input value={newCampaign} onChange={(e) => setNewCampaign(e.target.value)} maxLength={200} /></Field>}

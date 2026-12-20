@@ -7,6 +7,7 @@ import { MANUAL_TYPES, createEntry, deleteEntry, updateEntry, type TxType } from
 import { moneyInput, parseMoney } from "../lib/money";
 import { Field, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 const TYPE_CHOICE: Record<TxType, string> = {
   expense: "Expense: something the business paid for",
@@ -84,9 +85,9 @@ export function EntryDialog({ entry, categories, defaultMonth, onClose }: {
     <Dialog title={entry ? "Edit entry" : "Add an entry"} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <Field label="What kind?">
-          <select value={type} onChange={(e) => setType(e.target.value as TxType)}>
+          <Select value={type} onChange={(e) => setType(e.target.value as TxType)}>
             {MANUAL_TYPES.map((t) => <option key={t} value={t}>{TYPE_CHOICE[t]}</option>)}
-          </select>
+          </Select>
         </Field>
         <div className="form-grid">
           <Field label="Amount" error={show ? errors.amount : null}>
@@ -101,10 +102,10 @@ export function EntryDialog({ entry, categories, defaultMonth, onClose }: {
         </Field>
         {type !== "payout" && (
           <Field label="Category" hint={options.length === 0 ? "No categories of this kind yet. An owner can add them at the bottom of the Money page." : "Optional"}>
-            <select value={chosen} onChange={(e) => setCategory(e.target.value)} disabled={options.length === 0}>
+            <Select value={chosen} onChange={(e) => setCategory(e.target.value)} disabled={options.length === 0}>
               <option value="">None</option>
               {options.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </Select>
           </Field>
         )}
         {type === "payout" && <p className="muted small">Payouts are your own money moving between accounts, so they don't change what you kept.</p>}

@@ -10,6 +10,7 @@ import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { StatusBadge } from "../orders/StatusBadge";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 type Sort = "name" | "spend" | "orders";
 
@@ -43,11 +44,11 @@ export function ClientsPage() {
         <label className="search"><Search size={16} aria-hidden />
           <input type="search" placeholder="Search by name, email or tag" aria-label="Search clients" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+        <Select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           {showMoney && <option value="spend">Biggest spenders first</option>}
           <option value="orders">Most orders first</option>
           <option value="name">Name, A to Z</option>
-        </select>
+        </Select>
       </div>
       <PageData state={view}>
         {({ rows, total }) => rows.length === 0 ? (

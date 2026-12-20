@@ -607,7 +607,7 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .status-menu-list button:hover, .status-menu-list button:focus-visible { background: var(--surface-sunken); }
 .status-menu-list button[aria-checked="true"] { background: var(--surface-sunken); }
 .client-picker { display: inline-grid; gap: 2px; }
-.client-picker select { max-width: 220px; min-height: 34px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
+.client-picker .pill-select { max-width: 220px; }
 .hand-set { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .field-inline { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .merged-list { margin: var(--space-1) 0; padding-left: 1.2em; }
@@ -685,3 +685,39 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
   .groups-panel { position: static; }
   .group-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: var(--space-1); }
 }
+
+/* ---- Drop-downs: the pill with a small arrow, like the order status ---- */
+.pill-select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: 100%;
+  padding: 3px 8px 3px 12px; border: 0; border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--ink-soft);
+  font-weight: 600; font-size: 0.85rem; text-align: left; white-space: nowrap; text-transform: var(--ui-case); cursor: pointer;
+}
+.pill-select:hover:not(:disabled) { filter: brightness(0.96); }
+.pill-select:disabled { opacity: 0.6; cursor: default; }
+.pill-select.is-empty { color: var(--ink-muted); font-weight: 500; }
+.pill-select-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pill-select-chevron { flex: none; margin-left: var(--space-2); color: var(--ink-muted); transition: transform 0.15s ease; }
+.pill-select[aria-expanded="true"] .pill-select-chevron { transform: rotate(180deg); }
+/* Where a drop-down stands in for a form field or a filter, it matches those: taller, outlined. */
+.field .pill-select, .filter-row .pill-select, .inline-form .pill-select {
+  min-height: 44px; padding: 0 var(--space-3) 0 var(--space-4); border: 1.5px solid var(--line-strong);
+  background: var(--surface-raised); color: var(--ink); font-size: 1rem; font-weight: 500;
+}
+.field .pill-select { width: 100%; background: var(--surface); }
+.pill-select-list {
+  position: fixed; z-index: 1000; margin: 0; padding: var(--space-1); list-style: none; overflow-y: auto; outline: none;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-paper);
+}
+.pill-select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 8px 10px; border-radius: var(--radius-sm, 6px);
+  cursor: pointer; font-size: 0.92rem; color: var(--ink); text-transform: var(--ui-case);
+}
+.pill-select-option[data-active="true"] { background: var(--surface-sunken); }
+.pill-select-option[aria-selected="true"] { font-weight: 600; }
+.pill-select-option[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.pill-select-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.bulk-target { display: inline-flex; align-items: center; gap: var(--space-2); }
+.table th.narrow input, .table td.narrow input { margin: 0; }
+.bulk-bar .pill-select { background: var(--surface-raised); border: 1px solid var(--line-strong); }

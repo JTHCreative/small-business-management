@@ -10,6 +10,7 @@ import { explain } from "../ui/bits";
 import { useBusiness } from "../business/BusinessProvider";
 import { useTheme, type FontChoice, type PaletteChoice, type ThemePref } from "../theme/ThemeProvider";
 import { titleCase } from "../lib/format";
+import { Select } from "../ui/Select";
 
 const THEMES: { value: ThemePref; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "Match device", icon: Monitor },
@@ -83,9 +84,9 @@ export function Settings() {
         {memberships.length > 1 ? (
           <label className="field">
             <span>Current business</span>
-            <select value={businessId} onChange={(e) => switchBusiness(e.target.value)}>
+            <Select value={businessId} onChange={(e) => switchBusiness(e.target.value)}>
               {memberships.map((m) => <option key={m.businessId} value={m.businessId}>{m.businessName}</option>)}
-            </select>
+            </Select>
           </label>
         ) : (
           <p>{memberships[0]?.businessName}</p>

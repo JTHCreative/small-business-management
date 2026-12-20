@@ -11,6 +11,7 @@ import { MANUAL_CHANNELS, computeTotals, createManualOrder, type Channel, type L
 import { money, titleCase } from "../lib/format";
 import { moneyInput, parseCount, parseMoney } from "../lib/money";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
+import { Select } from "../ui/Select";
 
 type DraftLine = { key: number; variantId: string; name: string; quantity: string; price: string };
 const CUSTOM = "__custom__";
@@ -120,11 +121,11 @@ function NewOrderForm({ rows, locations }: { rows: CatalogRow[]; locations: { id
         {parsed.map(({ l, errors }, i) => (
           <div className="line" key={l.key}>
             <Field label={`Item ${i + 1}`} error={err(errors.item)}>
-              <select value={l.variantId} onChange={(e) => pick(l.key, e.target.value)}>
+              <Select value={l.variantId} onChange={(e) => pick(l.key, e.target.value)}>
                 <option value="">Choose…</option>
                 {rows.map((r) => <option key={r.variant.id} value={r.variant.id}>{variantLabel(r)}</option>)}
                 <option value={CUSTOM}>Something else…</option>
-              </select>
+              </Select>
             </Field>
             {l.variantId === CUSTOM && (
               <Field label="Description"><input value={l.name} onChange={(e) => patch(l.key, { name: e.target.value })} maxLength={300} /></Field>
@@ -148,39 +149,39 @@ function NewOrderForm({ rows, locations }: { rows: CatalogRow[]; locations: { id
         <h2>Details</h2>
         <div className="form-grid">
           <Field label="Where was it sold?">
-            <select value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
+            <Select value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
               {MANUAL_CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label="Where does it stand?">
-            <select value={paid} onChange={(e) => setPaid(e.target.value as typeof paid)}>
+            <Select value={paid} onChange={(e) => setPaid(e.target.value as typeof paid)}>
               <option value="completed">Paid and handed over</option>
               <option value="paid">Paid, still to ship</option>
               <option value="open">Not paid yet</option>
-            </select>
+            </Select>
           </Field>
           {clients.length > 0 && (
             <Field label="Saved client" hint="Optional. Adds this sale to their history.">
-              <select value={customerId} onChange={(e) => { setCustomerId(e.target.value); const c = clients.find((x) => x.id === e.target.value); if (c) setCustomer(c.name); }}>
+              <Select value={customerId} onChange={(e) => { setCustomerId(e.target.value); const c = clients.find((x) => x.id === e.target.value); if (c) setCustomer(c.name); }}>
                 <option value="">Not a saved client</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              </Select>
             </Field>
           )}
           {events.length > 0 && (
             <Field label="Event" hint="Optional. For a craft fair, market or pop-up.">
-              <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
+              <Select value={eventId} onChange={(e) => setEventId(e.target.value)}>
                 <option value="">No event</option>
                 {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
-              </select>
+              </Select>
             </Field>
           )}
           <Field label="Customer" hint="Optional"><input value={customerName} onChange={(e) => setCustomer(e.target.value)} maxLength={200} /></Field>
           <Field label="Take stock from" hint={locationId ? undefined : "Stock won't be changed"}>
-            <select value={locationId} onChange={(e) => setLocation(e.target.value)}>
+            <Select value={locationId} onChange={(e) => setLocation(e.target.value)}>
               {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name}</option>)}
               <option value="">Don't change stock</option>
-            </select>
+            </Select>
           </Field>
           <Field label="Discount" hint="Optional" error={err(extras.discount === null ? "Enter an amount like 5.00" : discountTooBig ? "More than the items cost" : null)}>
             <input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0.00" />
