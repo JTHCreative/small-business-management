@@ -861,3 +861,5 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
   border-radius: 4px; background: color-mix(in srgb, var(--focus-ring) 12%, transparent);
 }
 body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshair; }
+
+.groups-panel .groups-hint { margin: calc(var(--space-2) * -1) 0 0; }
