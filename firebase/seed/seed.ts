@@ -179,6 +179,8 @@ async function seedPinShop() {
     { id: "ev-winter-market", name: "Winter night market", location: "Old Town Square", from: 12, to: 12, notes: "" },
     { id: "ev-spring-fair", name: "Spring maker fair", location: "Harbor Pavilion", from: 20, to: 21, notes: "Applied; waiting to hear back." },
   ];
+  // One with no date yet: it waits in the events list as TBD until dragged onto the calendar.
+  await put(`${root}/events/ev-pop-up-tbd`, S.event, { name: "Bookshop pop-up", location: "Corner Books", notes: "Waiting on the shop to confirm a weekend.", ...audit });
   for (const e of EVENTS) {
     await put(`${root}/events/${e.id}`, S.event, {
       name: e.name, location: e.location, ...(e.notes ? { notes: e.notes } : {}),

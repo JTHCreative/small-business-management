@@ -7,7 +7,7 @@ import { createEvent, fromLocalInput, toLocalInput, updateEvent, type EventInput
 import { toDate } from "../lib/format";
 import { Field, explain } from "../ui/bits";
 
-/** Create or edit an event: a name, where it is, and when. */
+/** Create or edit an event: a name, where it is, and when (or no date yet: TBD). */
 export function EventForm({ event, defaultStart, onCancel, onSaved }: {
   event?: WithId<ShopEvent>; defaultStart?: Date; onCancel(): void; onSaved(id: string): void | Promise<void>;
 }) {
@@ -26,14 +26,14 @@ export function EventForm({ event, defaultStart, onCancel, onSaved }: {
   const endsAt = fromLocalInput(ends);
   const errors = {
     name: name.trim() ? null : "Give the event a name",
-    starts: startsAt ? null : "Choose when it starts",
-    ends: endsAt && startsAt && endsAt < startsAt ? "It can't end before it starts" : null,
+    starts: starts && !startsAt ? "That isn't a date" : null,
+    ends: endsAt && !startsAt ? "Choose a start first, or leave both empty" : endsAt && startsAt && endsAt < startsAt ? "It can't end before it starts" : null,
   };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setShow(true);
-    if (errors.name || errors.starts || errors.ends || !startsAt) return;
+    if (errors.name || errors.starts || errors.ends) return;
     setBusy(true); setError(null);
     const input: EventInput = { name: name.trim(), location: location.trim(), notes: notes.trim(), startsAt, endsAt };
     try {
@@ -50,7 +50,9 @@ export function EventForm({ event, defaultStart, onCancel, onSaved }: {
       <Field label="Name" error={show ? errors.name : null}><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus placeholder="e.g. Summer craft fair" /></Field>
       <Field label="Location" hint="Optional. A venue, address or town."><input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={300} /></Field>
       <div className="form-grid">
-        <Field label="Starts" error={show ? errors.starts : null}><input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} /></Field>
+        <Field label="Starts" hint="Optional. Leave empty if the date isn't known yet (TBD), then drag the event onto the calendar later." error={show ? errors.starts : null}>
+          <input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />
+        </Field>
         <Field label="Ends" hint="Optional. Leave empty for a single moment." error={show ? errors.ends : null}><input type="datetime-local" value={ends} min={starts || undefined} onChange={(e) => setEnds(e.target.value)} /></Field>
       </div>
       <Field label="Notes" hint="Optional. Booth number, setup time, fees…"><textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} /></Field>

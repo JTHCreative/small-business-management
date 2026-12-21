@@ -714,6 +714,12 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 }
 .event-card:hover { border-color: var(--ink-muted); }
 .event-card.past { background: var(--surface-sunken); border-color: transparent; }
+.event-card.tbd { border-style: dashed; }
+.event-card.dragging, .calendar-chip.dragging { opacity: 0.45; }
+.tag-tbd { font-weight: 600; letter-spacing: 0.04em; }
+.calendar-day.drop-over, .event-window.drop-over { outline: 2px solid var(--focus-ring); outline-offset: -3px; background: var(--wash-cool); }
+.event-card, .calendar-chip { -webkit-touch-callout: none; }
+.events-layout.is-dragging .event-card, .events-layout.is-dragging .calendar-chip { cursor: grabbing; }
 .event-card-name { font-size: 0.95rem; overflow-wrap: anywhere; }
 .event-card-when { font-size: 0.88rem; color: var(--ink-soft); }
 .event-card-where { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--ink-muted); }

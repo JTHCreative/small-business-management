@@ -225,8 +225,10 @@ service cloud.firestore {
         && d.get('location', '').size() <= 300
         && optionalString(d, 'notes')
         && d.get('notes', '').size() <= 5000
-        && d.startsAt is timestamp
-        && (!('endsAt' in d) || (d.endsAt is timestamp && d.endsAt >= d.startsAt));
+        // No dates at all while the date is to be decided; an end only with a start, and not before it.
+        && (!('startsAt' in d)
+              ? !('endsAt' in d)
+              : d.startsAt is timestamp && (!('endsAt' in d) || (d.endsAt is timestamp && d.endsAt >= d.startsAt)));
     }
 
     function validCustomer(d) {

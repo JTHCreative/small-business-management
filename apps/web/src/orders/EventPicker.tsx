@@ -9,7 +9,7 @@ import { explain } from "../ui/bits";
 import { Select } from "../ui/Select";
 
 /** "Craft fair · Jun 14", for pickers and filters. */
-export const eventLabel = (e: WithId<ShopEvent>) => `${e.name}${e.startsAt ? ` · ${shortDate(toDate(e.startsAt))}` : ""}`;
+export const eventLabel = (e: WithId<ShopEvent>) => `${e.name} · ${e.startsAt ? shortDate(toDate(e.startsAt)) : "TBD"}`;
 
 /** Which event an order was sold at: a drop-down of events, or "No event". */
 export function EventPicker({ order, events, canEdit }: { order: { id: string; eventId?: string }; events: WithId<ShopEvent>[]; canEdit: boolean }) {
