@@ -1,7 +1,7 @@
 import {
   Timestamp, arrayRemove, arrayUnion, deleteField, getCountFromServer, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
-import { stockLevelId, summarizeItems, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
+import { MAX_ORDER_TAGS, MAX_TAG_LENGTH, stockLevelId, summarizeItems, type Order, type OrderLine, type OrderTag, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
@@ -38,19 +38,20 @@ export function nextSteps(status: OrderStatus): { to: OrderStatus; label: string
   }
 }
 
-export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel; itemKey?: string; eventId?: string; from?: Date; to?: Date }, pageSize: number) {
+export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel; itemKey?: string; eventId?: string; tagsAny?: string[]; from?: Date; to?: Date }, pageSize: number) {
   return useLiveQuery<Order>(() => {
     const parts: QueryConstraint[] = [];
     if (filter.status) parts.push(where("status", "==", filter.status));
     if (filter.channel) parts.push(where("channel", "==", filter.channel));
     if (filter.itemKey) parts.push(where("itemKeys", "array-contains", filter.itemKey));
     if (filter.eventId) parts.push(where("eventId", "==", filter.eventId));
+    if (filter.tagsAny?.length) parts.push(where("tags", "array-contains-any", filter.tagsAny));
     // A range on the field the list is already sorted by, so it needs no index of its own.
     if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
     if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
-  }, [businessId, filter.status, filter.channel, filter.itemKey, filter.eventId, filter.from?.getTime(), filter.to?.getTime(), pageSize]);
+  }, [businessId, filter.status, filter.channel, filter.itemKey, filter.eventId, filter.tagsAny?.join("\u0000"), filter.from?.getTime(), filter.to?.getTime(), pageSize]);
 }
 
 /** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
@@ -315,6 +316,64 @@ export async function dismissDuplicate(businessId: string, uid: string, orderId:
 export async function saveOrderNotes(businessId: string, uid: string, orderId: string, notes: string) {
   await runTransaction(db, async (tx) => {
     tx.update(ref(businessId, "orders", orderId), { notes, ...onUpdate(uid) });
+  });
+}
+
+// ------------------------------------------------------------------ tags
+
+/** A tag as typed, tidied: trimmed, inner spaces collapsed, cut to the longest allowed. */
+export function tidyTag(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, MAX_TAG_LENGTH).trim();
+}
+
+/** One document per tag, whatever its capitals: "Gift" and "gift" are the same tag. */
+export function tagDocId(name: string): string {
+  return [...tidyTag(name).toLowerCase()].map((c) => (/[a-z0-9]/.test(c) ? c : `_${c.codePointAt(0)!.toString(16)}`)).join("");
+}
+
+/** The shop's tags, A to Z. */
+export function useOrderTags(businessId: string) {
+  return useLiveQuery<OrderTag>(() => query(col(businessId, "orderTags"), limit(500)), [businessId]);
+}
+
+/**
+ * Add a tag to the shop's list, or find the one already there with the same
+ * letters. Returns the name to use, spelt as the list has it.
+ */
+export async function ensureOrderTag(businessId: string, uid: string, text: string): Promise<string> {
+  const name = tidyTag(text);
+  if (!name) throw new Error("Type a tag first");
+  const tagRef = ref(businessId, "orderTags", tagDocId(name));
+  return runTransaction(db, async (tx) => {
+    const existing = await tx.get(tagRef);
+    if (existing.exists()) return existing.get("name") as string;
+    tx.set(tagRef, { name, ...onCreate(uid) });
+    return name;
+  });
+}
+
+/**
+ * Put a tag on an order, or take one off. Reads the order's tags afresh, so two
+ * quick changes (or two people) never undo each other. Syncs never write tags,
+ * so they stay on synced orders too.
+ */
+export async function changeOrderTag(businessId: string, uid: string, orderId: string, change: { add: string } | { remove: string }) {
+  await runTransaction(db, async (tx) => {
+    const orderRef = ref(businessId, "orders", orderId);
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    const now = (order.get("tags") as string[] | undefined) ?? [];
+    let next: string[];
+    if ("add" in change) {
+      const name = tidyTag(change.add);
+      if (!name || now.includes(name)) return;
+      if (now.length >= MAX_ORDER_TAGS) throw new Error(`An order can have up to ${MAX_ORDER_TAGS} tags`);
+      next = [...now, name];
+    } else {
+      if (!now.includes(change.remove)) return;
+      next = now.filter((t) => t !== change.remove);
+    }
+    tx.update(orderRef, { tags: next.length ? next : deleteField(), ...onUpdate(uid) });
   });
 }
 

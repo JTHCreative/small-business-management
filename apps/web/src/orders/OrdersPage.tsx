@@ -4,22 +4,25 @@ import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
-import { fromLocalInput, useEvents } from "../data/events";
+import { useEvents } from "../data/events";
 import { useCatalog } from "../data/inventory";
-import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrderTags, useOrders, type Channel, type OrderStatus } from "../data/orders";
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { Filters, PageData, PageTitle } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
 import { eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
+import { TagEditor } from "./TagEditor";
+import { DateFilterButton, TagFilterButton } from "./FilterButtons";
+import { ANY_DATE, NO_TAGS, dateBounds, isDateActive, matchesDate, matchesTags, type DateFilter, type TagFilter } from "./filters";
 import type { Customer, Order } from "@sbm/schema";
 import type { WithId } from "../data/common";
 import { Select } from "../ui/Select";
 
-type ColumnKey = "date" | "client" | "channel" | "event" | "status" | "qty" | "total";
+type ColumnKey = "date" | "client" | "channel" | "event" | "status" | "tags" | "qty" | "total";
 const COLUMNS: { key: ColumnKey; label: string; right?: boolean }[] = [
   { key: "date", label: "Date" }, { key: "client", label: "Client" }, { key: "channel", label: "Channel" },
-  { key: "event", label: "Event" }, { key: "status", label: "Status" }, { key: "qty", label: "Qty", right: true }, { key: "total", label: "Total", right: true },
+  { key: "event", label: "Event" }, { key: "status", label: "Status" }, { key: "tags", label: "Tags" }, { key: "qty", label: "Qty", right: true }, { key: "total", label: "Total", right: true },
 ];
 const DEFAULT_ORDER = COLUMNS.map((c) => c.key);
 
@@ -55,14 +58,15 @@ export function OrdersPage() {
   const [search, setSearch] = useState("");
   const [item, setItem] = useState("");
   const [eventId, setEventId] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [dates, setDates] = useState<DateFilter>(ANY_DATE);
+  const [tagFilter, setTagFilter] = useState<TagFilter>(NO_TAGS);
   const eventsState = useEvents(businessId);
   const events = useMemo(() => (eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : []), [eventsState]);
   const eventNames = useMemo(() => new Map(events.map((e) => [e.id, e.name])), [events]);
-  const fromDate = fromLocalInput(from);
-  const toDateTime = fromLocalInput(to);
-  const badRange = Boolean(fromDate && toDateTime && fromDate > toDateTime);
+  const bounds = dateBounds(dates);
+  const tagsState = useOrderTags(businessId);
+  const allTags = useMemo(() => (tagsState.status === "ready" ? tagsState.data.map((t) => t.name) : [])
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [tagsState]);
   const catalog = useCatalog(businessId);
   const itemOptions = useMemo(() => (catalog.status === "ready"
     ? catalog.data.rows.map((r) => ({ value: r.variant.id, label: [r.product.name, r.variant.name].filter(Boolean).join(" – ") || r.variant.sku }))
@@ -94,8 +98,11 @@ export function OrdersPage() {
     // With an event chosen too, the item is matched below instead: one query cannot filter on both without an index for every pairing.
     itemKey: eventId ? undefined : item || undefined,
     eventId: eventId || undefined,
-    from: badRange ? undefined : fromDate,
-    to: badRange ? undefined : toDateTime,
+    // Only one "contains" per query, and indexes exist for tags with status and channel but not with an event:
+    // with an item or event chosen, the tags are matched below instead.
+    tagsAny: item || eventId || tagFilter.tags.length === 0 ? undefined : tagFilter.tags,
+    from: bounds.from,
+    to: bounds.to,
   }, pageSize);
 
   const view = useMemo(() => {
@@ -103,15 +110,17 @@ export function OrdersPage() {
     const hasMore = state.data.length > pageSize;
     const term = search.trim().toLowerCase();
     // Merged copies are the same sale as another order: they live on that order's page, not in the list.
-    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && (!eventId || !item || (o.itemKeys ?? []).includes(item)));
+    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && (!eventId || !item || (o.itemKeys ?? []).includes(item))
+      // Months that are not next to each other come back as one span; the gaps are dropped here. Likewise "all of these" tags.
+      && matchesDate(dates, toDate(o.placedAt)) && matchesTags(tagFilter, o.tags));
     // Suggestions come from their own query, so an older one still shows even when it is not on this page.
     const waiting = suggestions.status === "ready" ? suggestions.data.filter((o) => !o.deletedAt && !o.mergedInto)
       .sort((a, b) => (toDate(b.placedAt)?.getTime() ?? 0) - (toDate(a.placedAt)?.getTime() ?? 0)) : [];
     const shown = reviewing ? waiting : page;
     const orders = term ? shown.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)
-      || (o.items ?? []).some((i) => i.name.toLowerCase().includes(term))) : shown;
+      || (o.items ?? []).some((i) => i.name.toLowerCase().includes(term)) || (o.tags ?? []).some((t) => t.toLowerCase().includes(term))) : shown;
     return { status: "ready" as const, data: { orders, hasMore: hasMore && !reviewing, searched: Boolean(term), possible: waiting.length } };
-  }, [state, pageSize, search, reviewing, suggestions, eventId, item]);
+  }, [state, pageSize, search, reviewing, suggestions, eventId, item, dates, tagFilter]);
 
 
   return (
@@ -128,7 +137,7 @@ export function OrdersPage() {
         <div className="filter-row">
           <label className="search">
             <Search size={16} aria-hidden />
-            <input type="search" placeholder="Search client or item" aria-label="Search orders by client or item" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" placeholder="Search client, item or tag" aria-label="Search orders by client, item or tag" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <Select aria-label="Item" value={item} onChange={(e) => { setItem(e.target.value); setPageSize(PAGE); }}>
             <option value="">All items</option>
@@ -142,12 +151,8 @@ export function OrdersPage() {
             <option value="all">All channels</option>
             {CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
           </Select>
-        </div>
-        <div className="filter-row date-range">
-          <label>From <input type="datetime-local" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPageSize(PAGE); }} /></label>
-          <label>To <input type="datetime-local" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPageSize(PAGE); }} /></label>
-          {(from || to) && <button type="button" className="linklike" onClick={() => { setFrom(""); setTo(""); setPageSize(PAGE); }}>Clear dates</button>}
-          {badRange && <span className="form-error small" role="alert">“From” is after “To”, so the dates are ignored.</span>}
+          <DateFilterButton value={dates} onChange={(v) => { setDates(v); setPageSize(PAGE); }} />
+          <TagFilterButton value={tagFilter} allTags={allTags} onChange={(v) => { setTagFilter(v); setPageSize(PAGE); }} />
         </div>
       </div>
 
@@ -161,8 +166,10 @@ export function OrdersPage() {
       <PageData state={view}>
         {({ orders, hasMore, searched }) => orders.length === 0 ? (
           <div className="card empty">
-            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" && !item && !eventId && !from && !to ? "No orders yet." : "No orders match these filters."}</p>
-            {searched && hasMore && <p className="muted small">Search looks through the orders loaded so far. Load more to search further back.</p>}
+            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" && !item && !eventId && !isDateActive(dates) && tagFilter.tags.length === 0 ? "No orders yet." : "No orders match these filters."}</p>
+            {(searched || (dates.kind === "months" && dates.months.length > 1) || tagFilter.tags.length > 0) && hasMore && (
+              <p className="muted small">Some of these filters look through the orders loaded so far. Load more to look further back.</p>
+            )}
           </div>
         ) : (
           <div className="card table-card">
@@ -193,7 +200,7 @@ export function OrdersPage() {
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
-                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} />)}
+                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} allTags={allTags} />)}
                   </tr>
                 ))}
               </tbody>
@@ -209,9 +216,9 @@ export function OrdersPage() {
   );
 }
 
-type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string; eventNames: Map<string, string> };
+type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string; eventNames: Map<string, string>; allTags: string[] };
 
-function Cell({ column, order: o, clients, canEdit, currency, eventNames }: CellProps): ReactNode {
+function Cell({ column, order: o, clients, canEdit, currency, eventNames, allTags }: CellProps): ReactNode {
   switch (column) {
     case "date": return (
       <td data-label="Date" className="primary">
@@ -226,6 +233,7 @@ function Cell({ column, order: o, clients, canEdit, currency, eventNames }: Cell
     case "channel": return <td data-label="Channel">{titleCase(o.channel)}</td>;
     case "event": return <td data-label="Event">{o.eventId ? <Link to={`/events/${o.eventId}`} onClick={(e) => e.stopPropagation()}>{eventNames.get(o.eventId) ?? "Event"}</Link> : <span className="muted">–</span>}</td>;
     case "status": return <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>;
+    case "tags": return <td data-label="Tags" className="tags-cell"><TagEditor order={o} allTags={allTags} canEdit={canEdit} compact /></td>;
     case "qty": return <td data-label="Qty" className="right num"><OrderQty order={o} /></td>;
     case "total": return <td data-label="Total" className="right num">{money(o.total, o.currency || currency)}</td>;
   }

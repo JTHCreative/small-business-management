@@ -201,7 +201,13 @@ service cloud.firestore {
         && d.get('inPerson', false) is bool
         && d.get('itemCount', 0) is int
         && d.get('items', []) is list
-        && d.get('itemKeys', []) is list;
+        && d.get('itemKeys', []) is list
+        && d.get('tags', []) is list
+        && d.get('tags', []).size() <= 20;
+    }
+
+    function validOrderTag(d) {
+      return isText(d.name, 40);
     }
 
     function validOrderLine(d) {
@@ -506,6 +512,14 @@ service cloud.firestore {
           allow update: if isStaff(b) && validUpdate() && validOrderLine(incoming());
           allow delete: if isOwner(b);
         }
+      }
+
+      // The shop's list of order tags. Staff add to it when they tag an order.
+      match /orderTags/{tagId} {
+        allow read: if isMember(b);
+        allow create: if isStaff(b) && stampedCreate() && validOrderTag(incoming());
+        allow update: if isStaff(b) && stampedUpdate() && validOrderTag(incoming());
+        allow delete: if isOwner(b);
       }
 
       match /events/{eventId} {

@@ -278,6 +278,30 @@ describe("5c. changing orders by hand", () => {
   });
 });
 
+describe("5d. order tags", () => {
+  const sq = () => inA("orders/square_sq1");
+  it("staff can tag orders, synced ones too, and take the tags off again", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { tags: ["gift", "rush"], ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), sq()), { tags: ["wholesale"], ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { tags: deleteField(), ...restamp(STAFF_A) }));
+  });
+  it("tags are a list of at most 20, and viewers cannot change them", async () => {
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { tags: "gift", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { tags: Array.from({ length: 21 }, (_, i) => `t${i}`), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("orders/o1")), { tags: ["gift"], ...restamp(VIEWER_A) }));
+  });
+  it("staff add to the shop's tag list; everyone can read it; only owners delete", async () => {
+    await assertSucceeds(setDoc(doc(as(STAFF_A), inA("orderTags/gift")), { name: "Gift", ...stamp(STAFF_A) }));
+    await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("orderTags/gift"))));
+    await assertFails(setDoc(doc(as(VIEWER_A), inA("orderTags/rush")), { name: "Rush", ...stamp(VIEWER_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("orderTags/blank")), { name: "", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(as(STAFF_A), inA("orderTags/long")), { name: "x".repeat(41), ...stamp(STAFF_A) }));
+    await assertFails(getDoc(doc(as(OWNER_B), inA("orderTags/gift"))));
+    await assertFails(deleteDoc(doc(as(STAFF_A), inA("orderTags/gift"))));
+    await assertSucceeds(deleteDoc(doc(as(OWNER_A), inA("orderTags/gift"))));
+  });
+});
+
 describe("5e. events", () => {
   const ev = (uid: string, extra: object = {}) => ({ name: "Summer fair", startsAt: Timestamp.now(), ...stamp(uid), ...extra });
   it("staff can create and edit events, with a location and an end", async () => {

@@ -198,6 +198,11 @@ async function seedPinShop() {
   // Every ledger entry written below, so the totals can be computed exactly as the server computes them.
   const ledger: (S.LedgerEntry & { date: string })[] = [];
 
+  // A few order tags, put on some of the orders below.
+  const TAGS = ["Gift", "Rush", "Local pickup", "Repeat buyer"];
+  for (const name of TAGS) await put(`${root}/orderTags/${name.toLowerCase().replace(/[^a-z0-9]/g, (c) => `_${c.codePointAt(0)!.toString(16)}`)}`, S.orderTag, { name, ...audit });
+  const tagsFor = (i: number) => [i % 4 === 0 && "Gift", i % 7 === 0 && "Rush", i % 5 === 1 && "Local pickup", i % 6 === 2 && "Repeat buyer"].filter((t): t is string => Boolean(t));
+
   for (let i = 1; i <= 36; i++) {
     const src = SOURCES[i % 3];
     const dayNum = 1 + Math.floor(r() * 14);
@@ -227,6 +232,7 @@ async function seedPinShop() {
     await put(`${root}/orders/${id}`, S.order, {
       channel: src.channel, status, currency: "USD",
       subtotal, discount: 0, shipping, tax, fees, total, placedAt,
+      ...(tagsFor(i).length ? { tags: tagsFor(i) } : {}),
       customerId: customer.id, customerName: customer.name, ...S.summarizeItems(lines.map((l) => ({ name: l.name, quantity: l.quantity, variantId: l.variantId }))),
       ...(EVENTS.find((e) => dayNum >= e.from && dayNum <= e.to) ? { eventId: EVENTS.find((e) => dayNum >= e.from && dayNum <= e.to)!.id } : {}),
       ...sync, ...at,

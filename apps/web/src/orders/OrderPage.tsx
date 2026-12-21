@@ -5,7 +5,7 @@ import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
 import { syncProvider } from "../data/connections";
-import { handBackToSource, nextSteps, saveOrderNotes, setOrderStatus, useOrder, type OrderStatus, type WithId } from "../data/orders";
+import { handBackToSource, nextSteps, saveOrderNotes, setOrderStatus, useOrder, useOrderTags, type OrderStatus, type WithId } from "../data/orders";
 import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
@@ -14,6 +14,7 @@ import { EventPicker } from "./EventPicker";
 import { useEvents } from "../data/events";
 import { MergePanel } from "./MergePanel";
 import { StatusMenu } from "./StatusMenu";
+import { TagEditor } from "./TagEditor";
 
 export function OrderPage() {
   const { orderId = "" } = useParams();
@@ -42,6 +43,8 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
   const clients = customers.status === "ready" ? customers.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const eventsState = useEvents(businessId);
   const events = eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : [];
+  const tagsState = useOrderTags(businessId);
+  const allTags = tagsState.status === "ready" ? tagsState.data.map((t) => t.name) : [];
   const handSet = [order.statusSetByHand && "status", order.clientSetByHand && "client"].filter(Boolean) as string[];
 
   async function followSource() {
@@ -97,6 +100,12 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
         <div className="field-inline">
           <span className="muted">Event</span>
           <EventPicker order={order} events={events} canEdit={canEdit} />
+        </div>
+      )}
+      {(canEdit || !!order.tags?.length) && (
+        <div className="field-inline">
+          <span className="muted">Tags</span>
+          <TagEditor order={order} allTags={allTags} canEdit={canEdit} />
         </div>
       )}
 
