@@ -239,3 +239,49 @@ export async function setProductsGroup(businessId: string, uid: string, productI
   }
   return ids.length;
 }
+
+/** What one bulk change does to every ticked product. Price and cost go on each of the product's variants. */
+export type ProductBulkChange =
+  | { field: "group"; groupId: string | null }
+  | { field: "status"; status: Product["status"] }
+  | { field: "category"; category: string }
+  | { field: "price"; price: number }
+  | { field: "cost"; cost: number | null };
+
+/** Fields a sync rewrites from its platform: changing them here on a synced product would be undone. */
+const PLATFORM_FIELDS: ProductBulkChange["field"][] = ["status", "category", "price"];
+const isSyncedRecord = (r: { source?: string }) => Boolean(r.source && r.source !== "manual");
+
+/**
+ * Apply one change to many products in batches. Products from Square or Etsy
+ * are skipped for the fields their platform owns. Returns how many were
+ * changed and how many skipped for that reason.
+ */
+export async function bulkEditProducts(
+  businessId: string, uid: string, catalog: Catalog, productIds: string[], change: ProductBulkChange,
+): Promise<{ changed: number; skipped: number }> {
+  const wanted = new Set(productIds);
+  const products = catalog.products.filter((p) => wanted.has(p.id));
+  const owned = PLATFORM_FIELDS.includes(change.field);
+  const target = owned ? products.filter((p) => !isSyncedRecord(p)) : products;
+  const ids = new Set(target.map((p) => p.id));
+  const writes: { path: string[]; data: Record<string, unknown> }[] = [];
+  if (change.field === "price" || change.field === "cost") {
+    const variants = new Map(catalog.rows.filter((r) => ids.has(r.product.id)).map((r) => [r.variant.id, r.variant]));
+    for (const v of variants.values()) {
+      if (change.field === "price" && isSyncedRecord(v)) continue;
+      writes.push({ path: ["variants", v.id], data: change.field === "price" ? { price: change.price } : { cost: change.cost ?? deleteField() } });
+    }
+  } else {
+    const data = change.field === "group" ? { groupId: change.groupId ?? deleteField() }
+      : change.field === "status" ? { status: change.status }
+      : { category: change.category.trim() || deleteField() };
+    for (const p of target) writes.push({ path: ["products", p.id], data });
+  }
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 400).forEach((w) => batch.update(ref(businessId, ...w.path), { ...w.data, ...onUpdate(uid) }));
+    await batch.commit();
+  }
+  return { changed: target.length, skipped: products.length - target.length };
+}

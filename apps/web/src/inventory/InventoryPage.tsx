@@ -3,9 +3,10 @@ import { Layers, Pencil, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
-import type { ProductGroup } from "@sbm/schema";
+import type { Product, ProductGroup } from "@sbm/schema";
 import type { WithId } from "../data/common";
-import { addLocation, groupCounts, selectionState, setProductGroup, setProductsGroup, useCatalog, useGroups, type Catalog } from "../data/inventory";
+import { addLocation, bulkEditProducts, groupCounts, selectionState, setProductGroup, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
+import { parseMoney } from "../lib/money";
 import { countWord, money } from "../lib/format";
 import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { Ticker } from "../ui/Ticker";
@@ -107,7 +108,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
       </div>
 
       {canEdit && chosen.length > 0 && (
-        <BulkBar count={chosen.length} groups={groups} productIds={chosen} onDone={(msg) => { setTicked(new Set()); setMoved(msg); }} onClear={() => setTicked(new Set())} />
+        <BulkBar catalog={catalog} groups={groups} productIds={chosen} onDone={(msg) => { setTicked(new Set()); setMoved(msg); }} onClear={() => setTicked(new Set())} />
       )}
       {moved && chosen.length === 0 && <div className="notice" role="status">{moved}</div>}
 
@@ -121,7 +122,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
             <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th>{groups.length > 0 && <th>Group</th>}<th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.variant.id} className="clickable" onClick={() => navigate(`/inventory/${r.product.id}`)}>
+                <tr key={r.variant.id} className={`clickable${ticked.has(r.product.id) ? " ticked" : ""}`} onClick={() => navigate(`/inventory/${r.product.id}`)}>
                   {canEdit && (
                     <td className="narrow" onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" aria-label={`Select ${r.product.name}`} checked={ticked.has(r.product.id)} onChange={() => toggle(r.product.id)} />
@@ -195,38 +196,102 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, canEdit }: {
   );
 }
 
-/** Appears when products are ticked: move them all to one group (or out of any group). */
-function BulkBar({ count, groups, productIds, onDone, onClear }: {
-  count: number; groups: WithId<ProductGroup>[]; productIds: string[]; onDone(message: string): void; onClear(): void;
+type BulkField = ProductBulkChange["field"];
+const BULK_FIELDS: { value: BulkField; label: string }[] = [
+  { value: "group", label: "Group" }, { value: "status", label: "Status" }, { value: "category", label: "Category" },
+  { value: "price", label: "Price" }, { value: "cost", label: "Cost" },
+];
+const STATUS_WORD: Record<Product["status"], string> = { active: "Active", draft: "Draft", archived: "Archived" };
+
+/**
+ * Appears when products are ticked: choose a field and a value, and every ticked
+ * product gets it. Price and cost go on each of a product's variants. Products
+ * from Square or Etsy keep the status, category and price their platform sets.
+ */
+function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
+  catalog: Catalog; groups: WithId<ProductGroup>[]; productIds: string[]; onDone(message: string): void; onClear(): void;
 }) {
   const user = useUser();
-  const { businessId } = useBusiness();
-  const [target, setTarget] = useState("");
+  const { businessId, business } = useBusiness();
+  const [field, setField] = useState<BulkField>("group");
+  const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function move() {
+  const count = productIds.length;
+  const synced = catalog.products.filter((p) => productIds.includes(p.id) && p.source && p.source !== "manual").length;
+  const platformOwned = field === "status" || field === "category" || field === "price";
+
+  const pick = (f: BulkField) => { setField(f); setError(null); setValue(f === "status" ? "active" : ""); };
+  const amount = field === "price" || field === "cost" ? parseMoney(value) : null;
+  const change = ((): ProductBulkChange | null => {
+    switch (field) {
+      case "group": return { field, groupId: value || null };
+      case "status": return { field, status: value as Product["status"] };
+      case "category": return { field, category: value };
+      case "price": return amount === null || amount < 0 ? null : { field, price: amount };
+      case "cost": return value.trim() === "" ? { field, cost: null } : amount === null || amount < 0 ? null : { field, cost: amount };
+    }
+  })();
+  const words = (): string => {
+    switch (field) {
+      case "group": return groups.find((g) => g.id === value)?.name ? `moved to ${groups.find((g) => g.id === value)!.name}` : "taken out of their groups";
+      case "status": return `set to ${STATUS_WORD[value as Product["status"]].toLowerCase()}`;
+      case "category": return value.trim() ? `put in category “${value.trim()}”` : "given no category";
+      case "price": return `priced at ${money(amount ?? 0, business.currency)}`;
+      case "cost": return amount === null ? "cleared of their cost" : `given a cost of ${money(amount, business.currency)}`;
+    }
+  };
+
+  async function apply() {
+    if (!change) return;
     setBusy(true); setError(null);
     try {
-      const n = await setProductsGroup(businessId, user.uid, productIds, target || null);
-      const where = groups.find((g) => g.id === target)?.name;
-      onDone(`Moved ${n} product${n === 1 ? "" : "s"} ${where ? `to ${where}` : "out of their groups"}.`);
+      const { changed, skipped } = await bulkEditProducts(businessId, user.uid, catalog, productIds, change);
+      const what = `${changed} product${changed === 1 ? "" : "s"} ${words()}.`;
+      onDone(skipped ? `${what} ${skipped} from Square or Etsy ${skipped === 1 ? "was" : "were"} left as ${skipped === 1 ? "it is" : "they are"}: change ${skipped === 1 ? "it" : "them"} there.` : what);
     } catch (e) {
-      setError(explain(e, "Couldn't move them. Nothing was changed; try again."));
+      setError(explain(e, "Couldn't make that change. Try again."));
     } finally {
       setBusy(false);
     }
   }
+
   return (
-    <div className="notice bulk-bar" role="region" aria-label="Move selected products">
+    <div className="notice bulk-bar" role="region" aria-label="Change the selected products">
       <span><strong>{count}</strong> selected</span>
-      <label className="bulk-target">Move to
-        <Select value={target} onChange={(e) => setTarget(e.target.value)} disabled={busy}>
-          <option value="">No group</option>
-          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      <label className="bulk-target">Change
+        <Select aria-label="Field to change" value={field} onChange={(e) => pick(e.target.value as BulkField)} disabled={busy}>
+          {BULK_FIELDS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
         </Select>
       </label>
-      <button type="button" className="btn btn-primary" onClick={move} disabled={busy}>{busy ? "Moving…" : "Move"}</button>
+      <label className="bulk-target">to
+        {field === "group" && (
+          <Select aria-label="New group" value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}>
+            <option value="">No group</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </Select>
+        )}
+        {field === "status" && (
+          <Select aria-label="New status" value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}>
+            {(["active", "draft", "archived"] as const).map((s) => <option key={s} value={s}>{STATUS_WORD[s]}</option>)}
+          </Select>
+        )}
+        {field === "category" && (
+          <input className="bulk-input" type="text" value={value} maxLength={100} placeholder="No category" aria-label="New category" disabled={busy}
+            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && change) { e.preventDefault(); void apply(); } }} />
+        )}
+        {(field === "price" || field === "cost") && (
+          <input className="bulk-input money-input" type="text" inputMode="decimal" value={value} placeholder={field === "cost" ? "No cost" : "0.00"}
+            aria-label={field === "price" ? "New price" : "New cost"} disabled={busy}
+            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && change) { e.preventDefault(); void apply(); } }} />
+        )}
+      </label>
+      <button type="button" className="btn btn-primary" onClick={apply} disabled={busy || !change}>{busy ? "Applying…" : `Apply to ${count} product${count === 1 ? "" : "s"}`}</button>
       <button type="button" className="linklike" onClick={onClear} disabled={busy}>Clear</button>
+      {platformOwned && synced > 0 && (
+        <span className="muted small">{synced} of these {synced === 1 ? "comes" : "come"} from Square or Etsy and will be left alone: their platform sets the {field}.</span>
+      )}
+      {(field === "price" || field === "cost") && value.trim() !== "" && amount === null && <span className="form-error small" role="alert">Type an amount, like 12.50.</span>}
       {error && <span className="form-error small" role="alert">{error}</span>}
     </div>
   );
