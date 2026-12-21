@@ -17,6 +17,7 @@ import { StatusMenu } from "./StatusMenu";
 import { TagEditor } from "./TagEditor";
 import { BulkEditBar } from "./BulkEdit";
 import { selectionState } from "../data/inventory";
+import { useTickRange } from "../lib/tickRange";
 import { DateFilterButton, TagFilterButton } from "./FilterButtons";
 import { ANY_DATE, NO_TAGS, dateBounds, isDateActive, matchesDate, matchesTags, type DateFilter, type TagFilter } from "./filters";
 import type { Customer, Order } from "@sbm/schema";
@@ -157,7 +158,7 @@ export function OrdersPage() {
   const shownIds = view.status === "ready" ? view.data.orders.map((o) => o.id) : [];
   const chosen = shownIds.filter((id) => ticked.has(id));
   const tickState = selectionState(shownIds, ticked);
-  const toggleTick = (id: string) => setTicked((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const tickProps = useTickRange(shownIds, setTicked);
   const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
 
   const toggleStatus = (s: OrderStatus) => { setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s])); setPageSize(PAGE); };
@@ -289,7 +290,7 @@ export function OrdersPage() {
                     {canEdit && (
                       <td className="narrow" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" aria-label={`Select the order from ${o.customerName || "a walk-up sale"}, ${shortDate(toDate(o.placedAt))}`}
-                          checked={ticked.has(o.id)} onChange={() => toggleTick(o.id)} />
+                          checked={ticked.has(o.id)} {...tickProps(o.id)} />
                       </td>
                     )}
                     {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} allTags={allTags} />)}

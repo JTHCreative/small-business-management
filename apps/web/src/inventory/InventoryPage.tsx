@@ -7,6 +7,7 @@ import type { Product, ProductGroup } from "@sbm/schema";
 import type { WithId } from "../data/common";
 import { addLocation, bulkEditProducts, groupCounts, selectionState, setProductGroup, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
 import { parseMoney } from "../lib/money";
+import { useTickRange } from "../lib/tickRange";
 import { countWord, money } from "../lib/format";
 import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { Ticker } from "../ui/Ticker";
@@ -89,7 +90,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const visibleProducts = useMemo(() => [...new Set(rows.map((r) => r.product.id))], [rows]);
   const chosen = visibleProducts.filter((id) => ticked.has(id));
   const tickState = selectionState(visibleProducts, ticked);
-  const toggle = (id: string) => { setMoved(null); setTicked((t) => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const tickProps = useTickRange(visibleProducts, setTicked, () => setMoved(null));
   const toggleAll = () => setTicked((t) => { const n = new Set(t); if (tickState === "all") visibleProducts.forEach((id) => n.delete(id)); else visibleProducts.forEach((id) => n.add(id)); return n; });
 
   return (
@@ -125,7 +126,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
                 <tr key={r.variant.id} className={`clickable${ticked.has(r.product.id) ? " ticked" : ""}`} onClick={() => navigate(`/inventory/${r.product.id}`)}>
                   {canEdit && (
                     <td className="narrow" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" aria-label={`Select ${r.product.name}`} checked={ticked.has(r.product.id)} onChange={() => toggle(r.product.id)} />
+                      <input type="checkbox" aria-label={`Select ${r.product.name}`} checked={ticked.has(r.product.id)} {...tickProps(r.product.id)} />
                     </td>
                   )}
                   <td data-label="Product" className="primary">

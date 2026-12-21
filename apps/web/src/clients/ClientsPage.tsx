@@ -6,6 +6,7 @@ import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { bulkEditClients, createCustomer, parseTags, updateCustomer, useCustomer, useCustomerOrders, useCustomers, type ClientBulkChange, type CustomerInput } from "../data/clients";
 import { selectionState } from "../data/inventory";
+import { useTickRange } from "../lib/tickRange";
 import type { WithId } from "../data/common";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { StatusBadge } from "../orders/StatusBadge";
@@ -42,7 +43,7 @@ export function ClientsPage() {
   const shownIds = shown.map((c) => c.id);
   const chosen = shown.filter((c) => ticked.has(c.id));
   const tickState = selectionState(shownIds, ticked);
-  const toggle = (id: string) => { setDone(null); setTicked((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const tickProps = useTickRange(shownIds, setTicked, () => setDone(null));
   const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
   const allTags = useMemo(() => (state.status === "ready" ? [...new Set(state.data.flatMap((c) => c.tags ?? []))].sort() : []), [state]);
 
@@ -82,7 +83,7 @@ export function ClientsPage() {
                   <tr key={c.id} className={`clickable${ticked.has(c.id) ? " ticked" : ""}`} onClick={() => navigate(`/clients/${c.id}`)}>
                     {canEdit && (
                       <td className="narrow" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" aria-label={`Select ${c.name}`} checked={ticked.has(c.id)} onChange={() => toggle(c.id)} />
+                        <input type="checkbox" aria-label={`Select ${c.name}`} checked={ticked.has(c.id)} {...tickProps(c.id)} />
                       </td>
                     )}
                     <td data-label="Name" className="primary"><Link to={`/clients/${c.id}`} onClick={(e) => e.stopPropagation()}>{c.name}</Link></td>
