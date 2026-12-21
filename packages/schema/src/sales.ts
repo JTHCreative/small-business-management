@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { audit, currency, day, money, synced, timestamp } from "./common";
+import { pinOrder, supply } from "./expenses";
 
 export const CHANNELS = ["square", "etsy", "website", "market", "wholesale", "other"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -107,6 +108,12 @@ export const transaction = z.object({
   orderId: z.string().optional(),
   /** Sales channel, copied from the order onto entries the server derives from it. */
   channel: z.string().optional(),
+  /** Who was paid: the manufacturer, shop or service (Olivia QY, Amazon, GotPrint, Printful). */
+  vendor: z.string().max(200).optional(),
+  /** On a pin order: the pins, their setup, shipping and customs. The amount is their total. */
+  pinOrder: pinOrder.optional(),
+  /** On a supply bought in a pack: how many units the amount covers. */
+  supply: supply.optional(),
   /** True on entries the server keeps in step with an order. People cannot create, edit or delete these. */
   auto: z.boolean().optional(),
   ...synced,
