@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Lock, Plus } from "lucide-react";
+import { Lock, Plus, Upload } from "lucide-react";
 import { Link } from "react-router-dom";
 import { costPerUnit, pinLineCosts, type Transaction } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
@@ -10,6 +10,7 @@ import { periodLabel } from "../data/money";
 import { money, parseDay, shortDate } from "../lib/format";
 import { Filters, PageData } from "../ui/bits";
 import { ExpenseDialog } from "./ExpenseDialog";
+import { ImportDialog } from "./ImportDialog";
 import { useMoney } from "./MoneyPage";
 
 /**
@@ -23,6 +24,8 @@ export function ExpensesPage() {
   const expenses = useExpenses(businessId, period);
   const [category, setCategory] = useState("all");
   const [editing, setEditing] = useState<WithId<Transaction> | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<string | null>(null);
   const cats = useMemo(() => expenseCategories(categories), [categories]);
   const catName = (id: string | undefined) => cats.find((c) => c.id === id)?.name ?? "Uncategorised";
   const exact = (n: number) => money(n, business.currency);
@@ -74,8 +77,10 @@ export function ExpensesPage() {
               <div className="page-head ledger-head">
                 <h2>Every expense in {periodLabel(period)}</h2>
                 <div className="spacer" />
+                {isOwner && <button className="btn" onClick={() => { setImported(null); setImporting(true); }}><Upload size={16} aria-hidden /> Import</button>}
                 {canAdd && <button className="btn btn-primary" onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add expense</button>}
               </div>
+              {imported && <div className="notice" role="status">{imported} Their dates may be in other months; use the arrows above to see them.</div>}
               {rows.length > 1 && (
                 <Filters<string> label="Category" value={rows.some((r) => r.id === category) ? category : "all"} onChange={setCategory}
                   options={[{ value: "all", label: `All (${list.length})` }, ...rows.map((r) => ({ value: r.id, label: `${r.name} (${list.filter((e) => (e.categoryId || "") === r.id).length})` }))]} />
@@ -111,6 +116,7 @@ export function ExpensesPage() {
       </PageData>
 
       <PinCosts />
+      {importing && <ImportDialog categories={cats} onClose={() => setImporting(false)} onDone={(msg) => { setImporting(false); setImported(msg); }} />}
 
       {editing && (
         <ExpenseDialog entry={editing === "new" ? undefined : editing} categories={categories} vendors={vendors}
