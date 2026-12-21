@@ -15,6 +15,8 @@ import { ClientPicker } from "./ClientPicker";
 import { eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
 import { TagEditor } from "./TagEditor";
+import { BulkEditBar } from "./BulkEdit";
+import { selectionState } from "../data/inventory";
 import { DateFilterButton, TagFilterButton } from "./FilterButtons";
 import { ANY_DATE, NO_TAGS, dateBounds, isDateActive, matchesDate, matchesTags, type DateFilter, type TagFilter } from "./filters";
 import type { Customer, Order } from "@sbm/schema";
@@ -65,6 +67,8 @@ export function OrdersPage() {
   const [justHidden, setJustHidden] = useState<{ id: string; name: string } | null>(null);
   const [hideError, setHideError] = useState<string | null>(null);
   const [hides, setHides] = useState(0);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [bulkDone, setBulkDone] = useState<string | null>(null);
   const eventsState = useEvents(businessId);
   const events = useMemo(() => (eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : []), [eventsState]);
   const eventNames = useMemo(() => new Map(events.map((e) => [e.id, e.name])), [events]);
@@ -149,6 +153,13 @@ export function OrdersPage() {
     return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", onScroll); };
   }, [businessId]);
 
+  // Only ticked orders still on screen count: a filter change can take some out of view.
+  const shownIds = view.status === "ready" ? view.data.orders.map((o) => o.id) : [];
+  const chosen = shownIds.filter((id) => ticked.has(id));
+  const tickState = selectionState(shownIds, ticked);
+  const toggleTick = (id: string) => setTicked((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
+
   const toggleStatus = (s: OrderStatus) => { setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s])); setPageSize(PAGE); };
   async function hide(o: { id: string; customerName?: string }, hidden: boolean) {
     setHideError(null);
@@ -219,6 +230,11 @@ export function OrdersPage() {
         </div>
       )}
       {hideError && <p className="form-error" role="alert">{hideError}</p>}
+      {canEdit && chosen.length > 0 && (
+        <BulkEditBar orderIds={chosen} clients={clients} events={events} allTags={allTags}
+          onDone={(msg) => { setTicked(new Set()); setBulkDone(msg); setHides((n) => n + 1); }} onClear={() => setTicked(new Set())} />
+      )}
+      {bulkDone && chosen.length === 0 && <div className="notice" role="status">{bulkDone}</div>}
       {view.status === "ready" && !showHidden && (view.data.possible > 0 || reviewing) && (
         <div className="notice hand-set" role="status">
           <span>{reviewing ? "Showing only possible duplicates." : `${view.data.possible} possible duplicate${view.data.possible === 1 ? "" : "s"} to review: the same sale may be recorded twice.`}</span>
@@ -239,6 +255,12 @@ export function OrdersPage() {
             <table className="table">
               <thead>
                 <tr>
+                  {canEdit && (
+                    <th className="narrow">
+                      <input type="checkbox" aria-label="Select all orders shown" checked={tickState === "all"}
+                        ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} />
+                    </th>
+                  )}
                   {columnOrder.map((key) => {
                     const col = COLUMNS.find((c) => c.key === key)!;
                     return (
@@ -263,7 +285,13 @@ export function OrdersPage() {
               </thead>
               <tbody>
                 {orders.map((o) => (
-                  <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
+                  <tr key={o.id} className={`clickable${ticked.has(o.id) ? " ticked" : ""}`} onClick={() => navigate(`/orders/${o.id}`)}>
+                    {canEdit && (
+                      <td className="narrow" onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" aria-label={`Select the order from ${o.customerName || "a walk-up sale"}, ${shortDate(toDate(o.placedAt))}`}
+                          checked={ticked.has(o.id)} onChange={() => toggleTick(o.id)} />
+                      </td>
+                    )}
                     {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} allTags={allTags} />)}
                     {canEdit && (
                       <td className="narrow row-actions">
