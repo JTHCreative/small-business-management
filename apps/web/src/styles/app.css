@@ -715,6 +715,11 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .event-card:hover { border-color: var(--ink-muted); }
 .event-card.past { background: var(--surface-sunken); border-color: transparent; }
 .event-card.tbd { border-style: dashed; }
+.event-row { position: relative; }
+/* The tick box sits in the card's top right corner, outside the link so ticking never opens the event. */
+.event-tick { position: absolute; top: 10px; right: 10px; z-index: 1; margin: 0; }
+.event-row:has(.event-tick) .event-card { padding-right: calc(var(--space-3) + 20px); }
+.event-card.ticked { background: color-mix(in srgb, var(--honey) 14%, var(--surface-raised)); border-color: var(--honey); }
 .event-card.dragging, .calendar-chip.dragging { opacity: 0.45; }
 .tag-tbd { font-weight: 600; letter-spacing: 0.04em; }
 .calendar-day.drop-over, .event-window.drop-over { outline: 2px solid var(--focus-ring); outline-offset: -3px; background: var(--wash-cool); }
