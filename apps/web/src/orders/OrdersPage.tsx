@@ -12,7 +12,7 @@ import { saveListScroll, takeReturnScroll, useSessionState } from "../lib/useSes
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { PageData, PageTitle, explain } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
-import { eventLabel } from "./EventPicker";
+import { EventPicker, eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
 import { TagEditor } from "./TagEditor";
 import { BulkEditBar } from "./BulkEdit";
@@ -20,7 +20,7 @@ import { selectionState } from "../data/inventory";
 import { useTickRange } from "../lib/tickRange";
 import { DateFilterButton, TagFilterButton } from "./FilterButtons";
 import { ANY_DATE, NO_TAGS, dateBounds, isDateActive, matchesDate, matchesTags, type DateFilter, type TagFilter } from "./filters";
-import type { Customer, Order } from "@sbm/schema";
+import type { Customer, Order, ShopEvent } from "@sbm/schema";
 import type { WithId } from "../data/common";
 import { Select } from "../ui/Select";
 
@@ -293,7 +293,7 @@ export function OrdersPage() {
                           checked={ticked.has(o.id)} {...tickProps(o.id)} />
                       </td>
                     )}
-                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} allTags={allTags} />)}
+                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} events={events} eventNames={eventNames} allTags={allTags} />)}
                     {canEdit && (
                       <td className="narrow row-actions">
                         <button type="button" className="icon-btn hide-btn" onClick={(e) => { e.stopPropagation(); void hide(o, !o.hidden); }}
@@ -318,9 +318,12 @@ export function OrdersPage() {
   );
 }
 
-type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string; eventNames: Map<string, string>; allTags: string[] };
+type CellProps = {
+  column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string;
+  events: WithId<ShopEvent>[]; eventNames: Map<string, string>; allTags: string[];
+};
 
-function Cell({ column, order: o, clients, canEdit, currency, eventNames, allTags }: CellProps): ReactNode {
+function Cell({ column, order: o, clients, canEdit, currency, events, eventNames, allTags }: CellProps): ReactNode {
   switch (column) {
     case "date": return (
       <td data-label="Date" className="primary">
@@ -333,7 +336,12 @@ function Cell({ column, order: o, clients, canEdit, currency, eventNames, allTag
     );
     case "client": return <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>;
     case "channel": return <td data-label="Channel">{titleCase(o.channel)}</td>;
-    case "event": return <td data-label="Event">{o.eventId ? <Link to={`/events/${o.eventId}`} onClick={(e) => e.stopPropagation()}>{eventNames.get(o.eventId) ?? "Event"}</Link> : <span className="muted">–</span>}</td>;
+    case "event": return (
+      <td data-label="Event">
+        {canEdit ? <EventPicker order={o} events={events} canEdit />
+          : o.eventId ? <Link to={`/events/${o.eventId}`} onClick={(e) => e.stopPropagation()}>{eventNames.get(o.eventId) ?? "Event"}</Link> : <span className="muted">–</span>}
+      </td>
+    );
     case "status": return <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>;
     case "tags": return <td data-label="Tags" className="tags-cell"><TagEditor order={o} allTags={allTags} canEdit={canEdit} compact /></td>;
     case "qty": return <td data-label="Qty" className="right num"><OrderQty order={o} /></td>;

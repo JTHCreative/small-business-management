@@ -312,7 +312,7 @@ function GroupPicker({ productId, groupId, groups }: { productId: string; groupI
   }
   return (
     <span onClick={(e) => e.stopPropagation()}>
-      <Select aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
+      <Select look="inline" aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
         <option value="">No group</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </Select>

@@ -34,6 +34,14 @@ type Props = {
   "aria-label"?: string;
   id?: string;
   className?: string;
+  /**
+   * "inline": the look of the order status pill, for drop-downs inside table rows
+   * and beside a page's details: the choice in a rounded pill, the arrow just
+   * outside it on the right.
+   */
+  look?: "inline";
+  /** Shown in the pill instead of the chosen option's label (a shorter form of it, say). */
+  valueLabel?: ReactNode;
 };
 
 /**
@@ -41,7 +49,7 @@ type Props = {
  * with a small arrow on the right, which opens a menu when clicked. Takes the
  * same `<option>` children and `onChange` as the native one.
  */
-export function Select({ value, onChange, children, disabled, className, id, ...aria }: Props) {
+export function Select({ value, onChange, children, disabled, className, id, look, valueLabel, ...aria }: Props) {
   const options = useMemo(() => readOptions(children), [children]);
   const selected = options.find((o) => o.value === value) ?? options[0];
   const [open, setOpen] = useState(false);
@@ -124,13 +132,13 @@ export function Select({ value, onChange, children, disabled, className, id, ...
   return (
     <>
       <button
-        ref={button} id={id} type="button" className={`pill-select${className ? ` ${className}` : ""}${selected?.value === "" ? " is-empty" : ""}`}
+        ref={button} id={id} type="button" className={`pill-select${look ? ` ${look}` : ""}${className ? ` ${className}` : ""}${selected?.value === "" ? " is-empty" : ""}`}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} disabled={disabled}
         {...aria}
         onClick={(e) => { e.stopPropagation(); if (open) close(false); else openMenu(); }}
         onKeyDown={onButtonKey}
       >
-        <span className="pill-select-label">{selected?.label ?? ""}</span>
+        <span className="pill-select-label">{valueLabel ?? selected?.label ?? ""}</span>
         <ChevronDown size={14} className="pill-select-chevron" aria-hidden />
       </button>
       {host && place && createPortal(

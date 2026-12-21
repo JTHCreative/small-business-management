@@ -821,6 +821,18 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .bulk-target { display: inline-flex; align-items: center; gap: var(--space-2); }
 .table th.narrow input, .table td.narrow input { margin: 0; }
 .bulk-bar .pill-select { background: var(--surface-raised); border: 1px solid var(--line-strong); }
+/* Drop-downs in table rows and beside a page's details: the look of the order status pill. The choice sits in
+   a rounded pill; the small arrow sits just outside it, on the right. */
+.pill-select.inline { padding: 0; gap: 2px; background: none; border: 0; color: var(--ink-muted); font-size: 0.85rem; }
+.pill-select.inline .pill-select-label {
+  display: inline-block; padding: 3px 12px; border-radius: var(--radius-pill); background: var(--surface-sunken);
+  color: var(--ink-soft); font-weight: 600; white-space: nowrap;
+}
+.pill-select.inline.is-empty .pill-select-label { color: var(--ink-muted); font-weight: 500; }
+.pill-select.inline .pill-select-chevron { margin-left: 0; }
+.pill-select.inline:hover:not(:disabled) { filter: none; }
+.pill-select.inline:hover:not(:disabled) .pill-select-label { filter: brightness(0.96); }
+.pill-select.inline:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
 .bulk-bar .bulk-input { min-height: 34px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink); }
 .table tr.ticked > td { background: color-mix(in srgb, var(--honey) 14%, transparent); }
 
