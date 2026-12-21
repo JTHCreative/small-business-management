@@ -121,7 +121,11 @@ button, input, select { font: inherit; color: inherit; }
   font-family: var(--font-heading); font-size: 1.45rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1;
 }
 .brandmark .balloon { flex: none; }
-.topnav-links { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; }
+/* The links fill the bar; whatever doesn't fit moves under "More" (see Shell). */
+.topnav-links { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.topnav-links .navlink { flex: none; white-space: nowrap; }
+/* An invisible copy of every link, measured to decide how many fit. */
+.topnav-measure { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; display: flex; pointer-events: none; }
 .navlink {
   display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 12px; border: 0; background: none; cursor: pointer;
   border-radius: var(--radius-pill); color: var(--ink-soft); text-decoration: none; font-weight: 500; font-size: 0.97em; text-transform: var(--ui-case);
@@ -257,6 +261,23 @@ li:first-child > .thread { border-top: 0; }
 @keyframes pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 .inline-form .field { flex: 0 1 220px; }
 .inline-form { align-items: flex-end; }
+
+/* Settings: the menu order. Rows drag, and each has up and down arrows. */
+.reorder { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.reorder-row {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); cursor: grab;
+}
+.reorder-row.dragging { opacity: 0.45; }
+.reorder-row.drop-before { box-shadow: 0 -3px 0 var(--honey); }
+.reorder-row.drop-after { box-shadow: 0 3px 0 var(--honey); }
+/* A dashed rule under the last page that makes the phone tab bar. */
+.reorder-row.tab-edge { margin-bottom: var(--space-3); position: relative; }
+.reorder-row.tab-edge::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--space-2) - 3px); border-top: 1px dashed var(--line-strong); }
+.reorder-grip { color: var(--ink-muted); flex: none; }
+.reorder-label { flex: 1; min-width: 0; font-weight: 500; }
+.reorder-tag { flex: none; }
+.reorder-row .icon-btn:disabled { opacity: 0.3; cursor: default; }
 
 /* ------------------------------------------------------------------ phone */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-end; }

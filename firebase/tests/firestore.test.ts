@@ -477,6 +477,9 @@ describe("7. personal data", () => {
     await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { font: "comic-sans" } }));
     await assertSucceeds(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { palette: "forest" } }));
     await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { palette: "neon" } }));
+    await assertSucceeds(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { navOrder: ["/money", "/", "/orders"] } }));
+    await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { navOrder: "/money" } }));
+    await assertFails(setDoc(doc(as(OWNER_A), `users/${OWNER_A}`), { preferences: { navOrder: Array.from({ length: 31 }, (_, i) => `/p${i}`) } }));
     await assertFails(getDoc(doc(as(STAFF_A), `users/${OWNER_A}`)));
     await assertFails(getDoc(doc(as(STAFF_A), `users/${OWNER_A}/memberships/${A}`)));
     await assertFails(setDoc(doc(as(STAFF_A), `users/${OWNER_A}`), { preferences: { theme: "dark" } }));
