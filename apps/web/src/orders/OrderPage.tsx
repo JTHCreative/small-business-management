@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { markReturnTo } from "../lib/useSessionState";
 import { useParams } from "react-router-dom";
 import type { Order } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
 import { syncProvider } from "../data/connections";
-import { handBackToSource, nextSteps, saveOrderNotes, setOrderStatus, useOrder, useOrderTags, type OrderStatus, type WithId } from "../data/orders";
+import { handBackToSource, nextSteps, saveOrderNotes, setOrderHidden, setOrderStatus, useOrder, useOrderTags, type OrderStatus, type WithId } from "../data/orders";
 import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
@@ -20,6 +22,8 @@ export function OrderPage() {
   const { orderId = "" } = useParams();
   const { businessId } = useBusiness();
   const { order, lines } = useOrder(businessId, orderId);
+  // Open at the top, and have the orders list come back to where it was left.
+  useLayoutEffect(() => { window.scrollTo(0, 0); markReturnTo(`orders.${businessId}`); }, [businessId, orderId]);
   return (
     <section className="page">
       <BackLink to="/orders">Orders</BackLink>
@@ -74,6 +78,18 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
     }
   }
 
+  async function toggleHidden() {
+    setBusy(true);
+    setError(null);
+    try {
+      await setOrderHidden(businessId, user.uid, order.id, !order.hidden);
+    } catch (e) {
+      setError(explain(e, "Couldn't change this order. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function choose(to: OrderStatus) {
     if (to === "shipped") setAsking("ship");
     else if (to === "cancelled") setAsking("cancel");
@@ -109,11 +125,22 @@ function OrderView({ order, lines }: { order: WithId<Order>; lines: { id: string
         </div>
       )}
 
-      {steps.length > 0 && (
+      {order.hidden && (
+        <div className="notice hand-set" role="status">
+          <span>This order is hidden from the orders list. It still counts in Money.</span>
+          {canEdit && <button type="button" className="linklike" onClick={toggleHidden} disabled={busy}>Unhide</button>}
+        </div>
+      )}
+      {(steps.length > 0 || (canEdit && !order.mergedInto)) && (
         <div className="toolbar">
           {steps.map((s) => (
             <button key={s.to} className={`btn${s.primary ? " btn-primary" : ""}`} disabled={busy} onClick={() => choose(s.to)}>{s.label}</button>
           ))}
+          {canEdit && !order.mergedInto && (
+            <button className="btn" disabled={busy} onClick={toggleHidden}>
+              {order.hidden ? <><Eye size={16} aria-hidden /> Unhide order</> : <><EyeOff size={16} aria-hidden /> Hide order</>}
+            </button>
+          )}
         </div>
       )}
       {synced && (

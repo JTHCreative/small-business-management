@@ -51,6 +51,8 @@ export const order = z.object({
   itemKeys: z.array(z.string()).optional(),
   /** Labels a person puts on the order (e.g. "gift", "rush") to group and filter by. Set by hand; syncs leave them alone. */
   tags: z.array(z.string().min(1).max(MAX_TAG_LENGTH)).max(MAX_ORDER_TAGS).optional(),
+  /** Hidden from the orders list (and the counts on it) by a person. Still a sale in Money. Syncs leave it alone. */
+  hidden: z.boolean().optional(),
   /** Etsy: matches the shop's "sold in person" rule (an Etsy copy of a Square sale). */
   inPerson: z.boolean().optional(),
   ...synced,

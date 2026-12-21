@@ -658,6 +658,14 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .range-fields input { min-height: 40px; padding: 0 var(--space-2); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); }
 .range-fields p { margin: 0; }
 
+/* ---- Orders: status chips and hiding ---- */
+.chip-divider { align-self: stretch; width: 1px; margin: 6px var(--space-1); background: var(--line-strong); }
+.row-actions { width: 1%; }
+.hide-btn { width: 32px; height: 32px; min-height: 32px; color: var(--ink-muted); }
+@media (hover: hover) {
+  .table tr:not(:hover) .hide-btn:not(:focus-visible) { opacity: 0; }
+}
+
 /* ---- Orders: tags ---- */
 .tag-editor { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .tag-editor .order-tag { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }

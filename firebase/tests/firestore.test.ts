@@ -290,6 +290,12 @@ describe("5d. order tags", () => {
     await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { tags: Array.from({ length: 21 }, (_, i) => `t${i}`), ...restamp(STAFF_A) }));
     await assertFails(updateDoc(doc(as(VIEWER_A), inA("orders/o1")), { tags: ["gift"], ...restamp(VIEWER_A) }));
   });
+  it("staff can hide an order and bring it back; hidden is true or false", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { hidden: true, ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { hidden: deleteField(), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("orders/o1")), { hidden: "yes", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(VIEWER_A), inA("orders/o1")), { hidden: true, ...restamp(VIEWER_A) }));
+  });
   it("staff add to the shop's tag list; everyone can read it; only owners delete", async () => {
     await assertSucceeds(setDoc(doc(as(STAFF_A), inA("orderTags/gift")), { name: "Gift", ...stamp(STAFF_A) }));
     await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("orderTags/gift"))));

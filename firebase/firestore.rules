@@ -203,7 +203,8 @@ service cloud.firestore {
         && d.get('items', []) is list
         && d.get('itemKeys', []) is list
         && d.get('tags', []) is list
-        && d.get('tags', []).size() <= 20;
+        && d.get('tags', []).size() <= 20
+        && d.get('hidden', false) is bool;
     }
 
     function validOrderTag(d) {

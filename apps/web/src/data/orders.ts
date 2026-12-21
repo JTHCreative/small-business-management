@@ -38,31 +38,51 @@ export function nextSteps(status: OrderStatus): { to: OrderStatus; label: string
   }
 }
 
-export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel; itemKey?: string; eventId?: string; tagsAny?: string[]; from?: Date; to?: Date }, pageSize: number) {
+export type OrdersFilter = {
+  /** One or more statuses; empty or missing means every status. */
+  statuses?: OrderStatus[]; channel?: Channel; itemKey?: string; eventId?: string; tagsAny?: string[]; from?: Date; to?: Date;
+  /** Only the orders a person hid. Every other filter is then applied by the caller. */
+  hiddenOnly?: boolean;
+};
+
+export function useOrders(businessId: string, filter: OrdersFilter, pageSize: number) {
+  const statuses = [...(filter.statuses ?? [])].sort();
   return useLiveQuery<Order>(() => {
     const parts: QueryConstraint[] = [];
-    if (filter.status) parts.push(where("status", "==", filter.status));
+    if (filter.hiddenOnly) {
+      // Hidden orders are few: one simple query, and the screen narrows it down.
+      if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
+      if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
+      return query(col(businessId, "orders"), where("hidden", "==", true), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
+    }
+    if (statuses.length === 1) parts.push(where("status", "==", statuses[0]));
+    else if (statuses.length > 1) parts.push(where("status", "in", statuses));
     if (filter.channel) parts.push(where("channel", "==", filter.channel));
     if (filter.itemKey) parts.push(where("itemKeys", "array-contains", filter.itemKey));
     if (filter.eventId) parts.push(where("eventId", "==", filter.eventId));
-    if (filter.tagsAny?.length) parts.push(where("tags", "array-contains-any", filter.tagsAny));
+    // A query may hold at most 30 "this or that" combinations: several statuses times several tags can pass that.
+    if (filter.tagsAny?.length && Math.max(1, statuses.length) * filter.tagsAny.length <= 30) parts.push(where("tags", "array-contains-any", filter.tagsAny));
     // A range on the field the list is already sorted by, so it needs no index of its own.
     if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
     if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
-  }, [businessId, filter.status, filter.channel, filter.itemKey, filter.eventId, filter.tagsAny?.join("\u0000"), filter.from?.getTime(), filter.to?.getTime(), pageSize]);
+  }, [businessId, filter.hiddenOnly, statuses.join(","), filter.channel, filter.itemKey, filter.eventId, filter.tagsAny?.join("\u0000"), filter.from?.getTime(), filter.to?.getTime(), pageSize]);
 }
 
 /** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
-export function useOrderCounts(businessId: string) {
+/** `refresh`: change it to count again (after hiding an order, say). */
+export function useOrderCounts(businessId: string, refresh = 0) {
   return useAsync(async () => {
-    const count = async (status: OrderStatus, mergedOnly = false) =>
-      (await getCountFromServer(query(col(businessId, "orders"), where("status", "==", status), ...(mergedOnly ? [where("mergedInto", ">", "")] : [])))).data().count;
-    // A merged copy is the same sale as another order: not a second parcel to ship or bill to chase.
-    const [paid, open, paidCopies, openCopies] = await Promise.all([count("paid"), count("open"), count("paid", true), count("open", true)]);
-    return { toShip: paid - paidCopies, unpaid: open - openCopies };
-  }, [businessId]);
+    const count = async (status: OrderStatus, only?: "copies" | "hidden") =>
+      (await getCountFromServer(query(col(businessId, "orders"), where("status", "==", status),
+        ...(only === "copies" ? [where("mergedInto", ">", "")] : only === "hidden" ? [where("hidden", "==", true)] : [])))).data().count;
+    // A merged copy is the same sale as another order: not a second parcel to ship or bill to chase. A hidden order was put out of the way on purpose.
+    const [paid, open, paidCopies, openCopies, paidHidden, openHidden] = await Promise.all([
+      count("paid"), count("open"), count("paid", "copies"), count("open", "copies"), count("paid", "hidden"), count("open", "hidden"),
+    ]);
+    return { toShip: paid - paidCopies - paidHidden, unpaid: open - openCopies - openHidden };
+  }, [businessId, refresh]);
 }
 
 export function useOrder(businessId: string, orderId: string) {
@@ -316,6 +336,16 @@ export async function dismissDuplicate(businessId: string, uid: string, orderId:
 export async function saveOrderNotes(businessId: string, uid: string, orderId: string, notes: string) {
   await runTransaction(db, async (tx) => {
     tx.update(ref(businessId, "orders", orderId), { notes, ...onUpdate(uid) });
+  });
+}
+
+/** Hide an order from the orders list, or bring it back. It still counts in Money. */
+export async function setOrderHidden(businessId: string, uid: string, orderId: string, hidden: boolean) {
+  await runTransaction(db, async (tx) => {
+    const orderRef = ref(businessId, "orders", orderId);
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    tx.update(orderRef, { hidden: hidden ? true : deleteField(), ...onUpdate(uid) });
   });
 }
 

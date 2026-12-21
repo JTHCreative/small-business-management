@@ -1,14 +1,16 @@
-import { useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { GripVertical, Plus, Search } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Eye, EyeOff, GripVertical, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useCustomers } from "../data/clients";
 import { useEvents } from "../data/events";
 import { useCatalog } from "../data/inventory";
-import { STATUS_LABEL, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrderTags, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { STATUS_LABEL, setOrderHidden, useDuplicateSuggestions, useOrderCounts, useOrderQty, useOrderTags, useOrders, type Channel, type OrderStatus } from "../data/orders";
+import { useUser } from "../auth/AuthProvider";
+import { saveListScroll, takeReturnScroll, useSessionState } from "../lib/useSessionState";
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
-import { Filters, PageData, PageTitle } from "../ui/bits";
+import { PageData, PageTitle, explain } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
 import { eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
@@ -43,23 +45,26 @@ function moveColumn(order: ColumnKey[], from: ColumnKey, to: ColumnKey): ColumnK
 }
 
 const PAGE = 25;
-type StatusFilter = "all" | OrderStatus;
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All" }, { value: "paid", label: STATUS_LABEL.paid }, { value: "open", label: STATUS_LABEL.open },
-  { value: "shipped", label: STATUS_LABEL.shipped }, { value: "completed", label: STATUS_LABEL.completed },
-  { value: "cancelled", label: STATUS_LABEL.cancelled }, { value: "refunded", label: STATUS_LABEL.refunded },
-];
+/** The status chips, in the order a shop works through them. */
+const STATUS_CHIPS: OrderStatus[] = ["paid", "open", "shipped", "completed", "cancelled", "refunded"];
 
 export function OrdersPage() {
   const { businessId, business, role } = useBusiness();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [channel, setChannel] = useState<"all" | Channel>("all");
-  const [search, setSearch] = useState("");
-  const [item, setItem] = useState("");
-  const [eventId, setEventId] = useState("");
-  const [dates, setDates] = useState<DateFilter>(ANY_DATE);
-  const [tagFilter, setTagFilter] = useState<TagFilter>(NO_TAGS);
+  const user = useUser();
+  // Every choice is kept for the session, so opening an order and coming back finds the list as it was left.
+  const mem = (name: string) => `sbm.orders.${name}.${businessId}`;
+  const [statuses, setStatuses] = useSessionState<OrderStatus[]>(mem("statuses"), []);
+  const [channel, setChannel] = useSessionState<"all" | Channel>(mem("channel"), "all");
+  const [search, setSearch] = useSessionState(mem("search"), "");
+  const [item, setItem] = useSessionState(mem("item"), "");
+  const [eventId, setEventId] = useSessionState(mem("event"), "");
+  const [dates, setDates] = useSessionState<DateFilter>(mem("dates"), ANY_DATE);
+  const [tagFilter, setTagFilter] = useSessionState<TagFilter>(mem("tags"), NO_TAGS);
+  const [showHidden, setShowHidden] = useSessionState(mem("hidden"), false);
+  const [justHidden, setJustHidden] = useState<{ id: string; name: string } | null>(null);
+  const [hideError, setHideError] = useState<string | null>(null);
+  const [hides, setHides] = useState(0);
   const eventsState = useEvents(businessId);
   const events = useMemo(() => (eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : []), [eventsState]);
   const eventNames = useMemo(() => new Map(events.map((e) => [e.id, e.name])), [events]);
@@ -71,7 +76,7 @@ export function OrdersPage() {
   const itemOptions = useMemo(() => (catalog.status === "ready"
     ? catalog.data.rows.map((r) => ({ value: r.variant.id, label: [r.product.name, r.variant.name].filter(Boolean).join(" – ") || r.variant.sku }))
     : []), [catalog]);
-  const [pageSize, setPageSize] = useState(PAGE);
+  const [pageSize, setPageSize] = useSessionState(mem("pageSize"), PAGE);
   const [reviewing, setReviewing] = useState(false);
   const columnsKey = `sbm.orders.columns.${businessId}`;
   const [columnOrder, setColumnOrder] = useState<ColumnKey[]>(() => loadColumnOrder(columnsKey));
@@ -93,7 +98,8 @@ export function OrdersPage() {
   const clients = useMemo(() => (customers.status === "ready" ? customers.data.filter((c) => !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name)) : []), [customers]);
 
   const state = useOrders(businessId, {
-    status: status === "all" ? undefined : status,
+    hiddenOnly: showHidden,
+    statuses,
     channel: channel === "all" ? undefined : channel,
     // With an event chosen too, the item is matched below instead: one query cannot filter on both without an index for every pairing.
     itemKey: eventId ? undefined : item || undefined,
@@ -110,30 +116,72 @@ export function OrdersPage() {
     const hasMore = state.data.length > pageSize;
     const term = search.trim().toLowerCase();
     // Merged copies are the same sale as another order: they live on that order's page, not in the list.
-    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && (!eventId || !item || (o.itemKeys ?? []).includes(item))
-      // Months that are not next to each other come back as one span; the gaps are dropped here. Likewise "all of these" tags.
+    // Every filter is checked here too: the query cannot always do them all (an item with an event, months with gaps,
+    // "all of these" tags, the hidden list), and checking again what it did is harmless.
+    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && Boolean(o.hidden) === showHidden
+      && (statuses.length === 0 || statuses.includes(o.status)) && (channel === "all" || o.channel === channel)
+      && (!item || (o.itemKeys ?? []).includes(item)) && (!eventId || o.eventId === eventId)
       && matchesDate(dates, toDate(o.placedAt)) && matchesTags(tagFilter, o.tags));
     // Suggestions come from their own query, so an older one still shows even when it is not on this page.
-    const waiting = suggestions.status === "ready" ? suggestions.data.filter((o) => !o.deletedAt && !o.mergedInto)
+    const waiting = suggestions.status === "ready" ? suggestions.data.filter((o) => !o.deletedAt && !o.mergedInto && !o.hidden)
       .sort((a, b) => (toDate(b.placedAt)?.getTime() ?? 0) - (toDate(a.placedAt)?.getTime() ?? 0)) : [];
-    const shown = reviewing ? waiting : page;
+    const shown = reviewing && !showHidden ? waiting : page;
     const orders = term ? shown.filter((o) => (o.customerName ?? "").toLowerCase().includes(term) || o.id.toLowerCase().includes(term)
       || (o.items ?? []).some((i) => i.name.toLowerCase().includes(term)) || (o.tags ?? []).some((t) => t.toLowerCase().includes(term))) : shown;
     return { status: "ready" as const, data: { orders, hasMore: hasMore && !reviewing, searched: Boolean(term), possible: waiting.length } };
-  }, [state, pageSize, search, reviewing, suggestions, eventId, item, dates, tagFilter]);
+  }, [state, pageSize, search, reviewing, suggestions, eventId, item, dates, tagFilter, statuses, channel, showHidden]);
+
+  // Coming back from an order: once the rows are drawn, scroll to where the list was left.
+  const returnTo = useRef(takeReturnScroll(`orders.${businessId}`));
+  useLayoutEffect(() => {
+    if (returnTo.current === null || view.status !== "ready") return;
+    window.scrollTo(0, returnTo.current);
+    returnTo.current = null;
+  }, [view]);
+  // Remember how far down the list is, as it scrolls. A layout effect, so the listener is gone before the next page draws:
+  // that page's own scrolling must not be saved as this list's.
+  useLayoutEffect(() => {
+    let frame = 0;
+    const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => saveListScroll(`orders.${businessId}`, window.scrollY)); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", onScroll); };
+  }, [businessId]);
+
+  const toggleStatus = (s: OrderStatus) => { setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s])); setPageSize(PAGE); };
+  async function hide(o: { id: string; customerName?: string }, hidden: boolean) {
+    setHideError(null);
+    try {
+      await setOrderHidden(businessId, user.uid, o.id, hidden);
+      setJustHidden(hidden ? { id: o.id, name: o.customerName || "Walk-up sale" } : null);
+      setHides((n) => n + 1);
+    } catch (e) { setHideError(explain(e, hidden ? "Couldn't hide that order." : "Couldn't bring that order back.")); }
+  }
 
 
   return (
     <section className="page page-wide">
       <div className="page-head">
-        <PageTitle eyebrow="Orders"><OrdersHeadline /></PageTitle>
+        <PageTitle eyebrow="Orders"><OrdersHeadline refresh={hides} /></PageTitle>
         {hasRole(role, "staff") && (
           <Link to="/orders/new" className="btn btn-primary"><Plus size={16} aria-hidden /> New order</Link>
         )}
       </div>
 
       <div className="filter-bar">
-        <Filters<StatusFilter> label="Status" value={status} options={STATUS_OPTIONS} onChange={(v) => { setStatus(v); setPageSize(PAGE); }} />
+        <div className="chip-row" role="group" aria-label="Status">
+          <button type="button" className={`chip${statuses.length === 0 ? " chip-on" : ""}`} aria-pressed={statuses.length === 0}
+            onClick={() => { setStatuses([]); setPageSize(PAGE); }}>All</button>
+          {STATUS_CHIPS.map((s) => (
+            <button key={s} type="button" className={`chip${statuses.includes(s) ? " chip-on" : ""}`} aria-pressed={statuses.includes(s)} onClick={() => toggleStatus(s)}>
+              {STATUS_LABEL[s]}
+            </button>
+          ))}
+          <span className="chip-divider" aria-hidden />
+          <button type="button" className={`chip${showHidden ? " chip-on" : ""}`} aria-pressed={showHidden}
+            title="Show only the orders you hid" onClick={() => { setShowHidden((v) => !v); setPageSize(PAGE); }}>
+            <EyeOff size={14} aria-hidden /> Hidden
+          </button>
+        </div>
         <div className="filter-row">
           <label className="search">
             <Search size={16} aria-hidden />
@@ -156,7 +204,20 @@ export function OrdersPage() {
         </div>
       </div>
 
-      {view.status === "ready" && (view.data.possible > 0 || reviewing) && (
+      {showHidden && (
+        <div className="notice hand-set" role="status">
+          <span>Showing only hidden orders. They still count in Money.</span>
+          <button type="button" className="linklike" onClick={() => { setShowHidden(false); setPageSize(PAGE); }}>Back to all orders</button>
+        </div>
+      )}
+      {justHidden && !showHidden && (
+        <div className="notice hand-set" role="status">
+          <span>Hid the order from {justHidden.name}. Find it again under Hidden.</span>
+          <button type="button" className="linklike" onClick={() => void hide(justHidden, false)}>Undo</button>
+        </div>
+      )}
+      {hideError && <p className="form-error" role="alert">{hideError}</p>}
+      {view.status === "ready" && !showHidden && (view.data.possible > 0 || reviewing) && (
         <div className="notice hand-set" role="status">
           <span>{reviewing ? "Showing only possible duplicates." : `${view.data.possible} possible duplicate${view.data.possible === 1 ? "" : "s"} to review: the same sale may be recorded twice.`}</span>
           <button type="button" className="linklike" onClick={() => setReviewing((v) => !v)}>{reviewing ? "Show all orders" : "Review"}</button>
@@ -166,7 +227,7 @@ export function OrdersPage() {
       <PageData state={view}>
         {({ orders, hasMore, searched }) => orders.length === 0 ? (
           <div className="card empty">
-            <p>{searched ? "No orders on this page match that search." : status === "all" && channel === "all" && !item && !eventId && !isDateActive(dates) && tagFilter.tags.length === 0 ? "No orders yet." : "No orders match these filters."}</p>
+            <p>{searched ? "No orders on this page match that search." : showHidden ? "No hidden orders match these filters." : statuses.length === 0 && channel === "all" && !item && !eventId && !isDateActive(dates) && tagFilter.tags.length === 0 ? "No orders yet." : "No orders match these filters."}</p>
             {(searched || (dates.kind === "months" && dates.months.length > 1) || tagFilter.tags.length > 0) && hasMore && (
               <p className="muted small">Some of these filters look through the orders loaded so far. Load more to look further back.</p>
             )}
@@ -195,12 +256,22 @@ export function OrdersPage() {
                       </th>
                     );
                   })}
+                  {canEdit && <th className="narrow"><span className="sr-only">Hide</span></th>}
                 </tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
                     {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} allTags={allTags} />)}
+                    {canEdit && (
+                      <td className="narrow row-actions">
+                        <button type="button" className="icon-btn hide-btn" onClick={(e) => { e.stopPropagation(); void hide(o, !o.hidden); }}
+                          aria-label={o.hidden ? `Unhide the order from ${o.customerName || "a walk-up sale"}` : `Hide the order from ${o.customerName || "a walk-up sale"}`}
+                          title={o.hidden ? "Unhide" : "Hide from this list"}>
+                          {o.hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -254,9 +325,9 @@ function LegacyQty({ orderId }: { orderId: string }) {
 }
 
 /** "six to ship, one unpaid." Plain "orders" until the counts arrive. */
-function OrdersHeadline() {
+function OrdersHeadline({ refresh }: { refresh: number }) {
   const { businessId } = useBusiness();
-  const counts = useOrderCounts(businessId);
+  const counts = useOrderCounts(businessId, refresh);
   if (counts.status !== "ready") return <>Orders</>;
   const { toShip, unpaid } = counts.data;
   if (toShip === 0 && unpaid === 0) return <>All caught <span className="accent-word">up.</span></>;
