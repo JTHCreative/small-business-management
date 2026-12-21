@@ -204,15 +204,15 @@ export function OrdersPage() {
             <Search size={16} aria-hidden />
             <input type="search" placeholder="Search client, item or tag" aria-label="Search orders by client, item or tag" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <Select aria-label="Item" value={item} onChange={(e) => { setItem(e.target.value); setPageSize(PAGE); }}>
+          <Select aria-label="Item" className={item ? "is-active" : undefined} value={item} onChange={(e) => { setItem(e.target.value); setPageSize(PAGE); }}>
             <option value="">All items</option>
             {itemOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
-          <Select aria-label="Event" value={eventId} onChange={(e) => { setEventId(e.target.value); setPageSize(PAGE); }}>
+          <Select aria-label="Event" className={eventId ? "is-active" : undefined} value={eventId} onChange={(e) => { setEventId(e.target.value); setPageSize(PAGE); }}>
             <option value="">All events</option>
             {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
           </Select>
-          <Select aria-label="Channel" value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
+          <Select aria-label="Channel" className={channel !== "all" ? "is-active" : undefined} value={channel} onChange={(e) => { setChannel(e.target.value as "all" | Channel); setPageSize(PAGE); }}>
             <option value="all">All channels</option>
             {CHANNELS.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
           </Select>

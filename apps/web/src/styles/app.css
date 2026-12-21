@@ -328,8 +328,9 @@ li:first-child > .thread { border-top: 0; }
 a.btn { text-decoration: none; }
 a.btn-primary { color: var(--on-accent); }
 .btn-sm { min-height: 32px; padding: 0 var(--space-3); font-size: 0.9rem; }
-.chip-on { background: var(--ink); border-color: var(--ink); color: var(--surface-raised); }
-.chip-on:hover { background: var(--ink); }
+/* A filter that is on lights up in the accent orange, in every colour theme. */
+.chip-on { background: var(--honey); border-color: var(--honey); color: var(--on-honey); }
+.chip-on:hover { background: var(--honey); filter: brightness(0.96); }
 .tag-lg { padding: 2px var(--space-3); font-size: 0.9rem; }
 .prewrap { white-space: pre-wrap; }
 .notice { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-sunken); border-left: 3px solid var(--honey); }
@@ -659,7 +660,8 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 /* ---- Orders: the Dates and Tags filters ---- */
 .filter-pill .pill-select-label { display: inline-flex; align-items: center; gap: var(--space-2); }
 .filter-pill .pill-select-label svg { flex: none; color: var(--ink-muted); }
-.filter-row .filter-pill.is-active { border-color: var(--ink); font-weight: 600; }
+.filter-row .filter-pill.is-active, .filter-row .pill-select.is-active { background: var(--honey); border-color: var(--honey); color: var(--on-honey); font-weight: 600; }
+.filter-row .filter-pill.is-active svg, .filter-row .pill-select.is-active .pill-select-chevron { color: var(--on-honey); }
 .date-pop, .tag-pop { display: grid; gap: var(--space-3); }
 .date-pop .segmented, .tag-pop .segmented { display: flex; }
 .date-pop .segmented button, .tag-pop .segmented button { flex: 1; justify-content: center; min-height: 34px; padding: 0 10px; }
@@ -672,7 +674,7 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 }
 .month-grid .month:hover { background: var(--surface-sunken); }
 .month-grid .month.current { border-color: var(--ink-muted); }
-.month-grid .month.on { background: var(--ink); border-color: var(--ink); color: var(--surface-raised); }
+.month-grid .month.on { background: var(--honey); border-color: var(--honey); color: var(--on-honey); }
 .date-pop p { margin: 0; }
 .range-fields { display: grid; gap: var(--space-2); }
 .range-fields label { display: grid; grid-template-columns: 3.5em 1fr; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 0.9rem; }
@@ -789,12 +791,13 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .groups-panel h2 { margin: 0; font-size: 1rem; }
 .group-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .group-item { display: flex; align-items: center; border-radius: var(--radius-md); }
-.group-item.on { background: var(--surface-sunken); }
+.group-item.on { background: var(--honey); color: var(--on-honey); }
+.group-item.on .group-pick, .group-item.on .group-count, .group-item.on .group-edit { color: var(--on-honey); }
 .group-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-md); }
 .group-item:not(.on) .group-pick:hover { background: var(--surface-paper); }
 .group-item.on .group-pick { font-weight: 600; }
 .group-icon { display: inline-flex; width: 1.25rem; justify-content: center; color: var(--ink-muted); }
-.group-item.on .group-icon { color: var(--accent); }
+.group-item.on .group-icon { color: var(--on-honey); }
 .group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-count { font-size: 0.8rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .group-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
