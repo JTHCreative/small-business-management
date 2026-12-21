@@ -626,9 +626,80 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 [data-theme="dark"] .outpost-logo .on-light { display: none; }
 [data-theme="dark"] .outpost-logo .on-dark { display: block; }
 
-/* ---- Orders: date range ---- */
-.filter-row.date-range { align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.filter-row.date-range label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 0.9rem; }
+/* ---- Floating panels (filters, tag picker) ---- */
+.popover {
+  position: fixed; z-index: 1000; overflow-y: auto; padding: var(--space-3);
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-paper);
+}
+.pop-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-1); }
+.pop-actions .linklike:disabled { color: var(--ink-muted); text-decoration: none; cursor: default; }
+.btn-small { min-height: 34px; padding: 0 14px; font-size: 0.9rem; }
+
+/* ---- Orders: the Dates and Tags filters ---- */
+.filter-pill .pill-select-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.filter-pill .pill-select-label svg { flex: none; color: var(--ink-muted); }
+.filter-row .filter-pill.is-active { border-color: var(--ink); font-weight: 600; }
+.date-pop, .tag-pop { display: grid; gap: var(--space-3); }
+.date-pop .segmented, .tag-pop .segmented { display: flex; }
+.date-pop .segmented button, .tag-pop .segmented button { flex: 1; justify-content: center; min-height: 34px; padding: 0 10px; }
+.month-year { display: flex; align-items: center; justify-content: space-between; }
+.month-year .icon-btn { width: 34px; height: 34px; min-height: 34px; }
+.month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
+.month-grid .month {
+  min-height: 40px; border: 1.5px solid var(--line); border-radius: var(--radius-md); background: var(--surface);
+  color: var(--ink); font-weight: 600; font-size: 0.9rem; cursor: pointer; text-transform: var(--ui-case);
+}
+.month-grid .month:hover { background: var(--surface-sunken); }
+.month-grid .month.current { border-color: var(--ink-muted); }
+.month-grid .month.on { background: var(--ink); border-color: var(--ink); color: var(--surface-raised); }
+.date-pop p { margin: 0; }
+.range-fields { display: grid; gap: var(--space-2); }
+.range-fields label { display: grid; grid-template-columns: 3.5em 1fr; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 0.9rem; }
+.range-fields input { min-height: 40px; padding: 0 var(--space-2); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); }
+.range-fields p { margin: 0; }
+
+/* ---- Orders: status chips and hiding ---- */
+.chip-divider { align-self: stretch; width: 1px; margin: 6px var(--space-1); background: var(--line-strong); }
+.row-actions { width: 1%; }
+.hide-btn { width: 32px; height: 32px; min-height: 32px; color: var(--ink-muted); }
+@media (hover: hover) {
+  .table tr:not(:hover) .hide-btn:not(:focus-visible) { opacity: 0; }
+}
+
+/* ---- Orders: tags ---- */
+.tag-editor { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tag-editor .order-tag { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.tag-editor:not(.compact) .order-tag { padding: 2px var(--space-2); font-size: 0.85rem; }
+.tag-remove { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink-muted); cursor: pointer; }
+.tag-remove:hover { background: var(--line); color: var(--ink); }
+.tag-add {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; min-width: 22px; padding: 0 5px; justify-content: center;
+  border: 1px dashed var(--line-strong); border-radius: var(--radius-pill); background: none; color: var(--ink-muted); cursor: pointer; font-size: 0.8rem;
+}
+.tag-add.labelled { padding: 0 10px 0 7px; height: 26px; }
+.tag-add:hover, .tag-add[aria-expanded="true"] { border-style: solid; color: var(--ink); background: var(--surface-sunken); }
+/* In the list, the "+" waits until the row is pointed at, unless the order has no tags yet. */
+@media (hover: hover) {
+  .table tr:not(:hover) .tag-editor.compact .order-tag ~ .tag-add:not([aria-expanded="true"]):not(:focus-visible) { opacity: 0; }
+}
+.tags-cell { max-width: 220px; }
+.tag-pop input[type="text"] { min-height: 38px; padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); width: 100%; }
+.tag-options { display: grid; gap: 1px; max-height: 240px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.tag-options button {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 7px 8px; border: 0; border-radius: var(--radius-sm, 6px);
+  background: none; color: var(--ink); cursor: pointer; text-align: left; font-size: 0.92rem;
+}
+.tag-options button:hover:not(:disabled), .tag-options button:focus-visible { background: var(--surface-sunken); }
+.tag-options button:disabled { opacity: 0.5; cursor: default; }
+.tag-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-create { color: var(--link) !important; font-weight: 600; }
+.tag-empty { padding: 6px 8px; }
+.tag-pop p { margin: 0; }
+.check-box {
+  display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px;
+  border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--surface);
+}
+.check-box.on { background: var(--ink); border-color: var(--ink); color: var(--surface-raised); }
 
 /* ---- Events ---- */
 .section-title { margin: var(--space-6) 0 var(--space-3); font-size: 1rem; color: var(--ink-muted); }

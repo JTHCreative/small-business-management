@@ -18,7 +18,9 @@ async function list<T>(q: Parameters<typeof getDocs>[0]): Promise<WithId<T>[]> {
 export function OrdersToShip() {
   const { businessId, business } = useBusiness();
   const state = useAsync(
-    () => list<Order>(query(col(businessId, "orders"), where("status", "==", "paid"), orderBy("placedAt", "desc"), limit(8))),
+    // Merged copies and hidden orders are left out, so a few extra are read.
+    async () => (await list<Order>(query(col(businessId, "orders"), where("status", "==", "paid"), orderBy("placedAt", "desc"), limit(24))))
+      .filter((o) => !o.hidden && !o.mergedInto).slice(0, 8),
     [businessId],
   );
   return (

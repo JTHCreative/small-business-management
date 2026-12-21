@@ -5,6 +5,9 @@ export const CHANNELS = ["square", "etsy", "website", "market", "wholesale", "ot
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const ORDER_STATUSES = ["open", "paid", "shipped", "completed", "cancelled", "refunded"] as const;
 
+export const MAX_ORDER_TAGS = 20;
+export const MAX_TAG_LENGTH = 40;
+
 /** businesses/{b}/orders/{orderId} */
 export const order = z.object({
   channel: z.enum(CHANNELS),
@@ -46,12 +49,23 @@ export const order = z.object({
   items: z.array(z.object({ name: z.string(), quantity: z.number().int(), variantId: z.string().optional() })).optional(),
   /** What the orders list filters on: a variant id, or `name:<lowercased name>` for items not linked to inventory. */
   itemKeys: z.array(z.string()).optional(),
+  /** Labels a person puts on the order (e.g. "gift", "rush") to group and filter by. Set by hand; syncs leave them alone. */
+  tags: z.array(z.string().min(1).max(MAX_TAG_LENGTH)).max(MAX_ORDER_TAGS).optional(),
+  /** Hidden from the orders list (and the counts on it) by a person. Still a sale in Money. Syncs leave it alone. */
+  hidden: z.boolean().optional(),
   /** Etsy: matches the shop's "sold in person" rule (an Etsy copy of a Square sale). */
   inPerson: z.boolean().optional(),
   ...synced,
   ...audit,
 });
 export type Order = z.infer<typeof order>;
+
+/** businesses/{b}/orderTags/{tagId}: the shop's list of order tags, offered when tagging and filtering. */
+export const orderTag = z.object({
+  name: z.string().min(1).max(MAX_TAG_LENGTH),
+  ...audit,
+});
+export type OrderTag = z.infer<typeof orderTag>;
 
 /** businesses/{b}/orders/{orderId}/lines/{lineId} */
 export const orderLine = z.object({

@@ -1,7 +1,7 @@
 import {
   Timestamp, arrayRemove, arrayUnion, deleteField, getCountFromServer, getDoc, getDocs, limit, orderBy, query, runTransaction, where, type QueryConstraint,
 } from "firebase/firestore";
-import { stockLevelId, summarizeItems, type Order, type OrderLine, type StockMovement } from "@sbm/schema";
+import { MAX_ORDER_TAGS, MAX_TAG_LENGTH, stockLevelId, summarizeItems, type Order, type OrderLine, type OrderTag, type StockMovement } from "@sbm/schema";
 import { db } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref, type WithId } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
@@ -38,30 +38,51 @@ export function nextSteps(status: OrderStatus): { to: OrderStatus; label: string
   }
 }
 
-export function useOrders(businessId: string, filter: { status?: OrderStatus; channel?: Channel; itemKey?: string; eventId?: string; from?: Date; to?: Date }, pageSize: number) {
+export type OrdersFilter = {
+  /** One or more statuses; empty or missing means every status. */
+  statuses?: OrderStatus[]; channel?: Channel; itemKey?: string; eventId?: string; tagsAny?: string[]; from?: Date; to?: Date;
+  /** Only the orders a person hid. Every other filter is then applied by the caller. */
+  hiddenOnly?: boolean;
+};
+
+export function useOrders(businessId: string, filter: OrdersFilter, pageSize: number) {
+  const statuses = [...(filter.statuses ?? [])].sort();
   return useLiveQuery<Order>(() => {
     const parts: QueryConstraint[] = [];
-    if (filter.status) parts.push(where("status", "==", filter.status));
+    if (filter.hiddenOnly) {
+      // Hidden orders are few: one simple query, and the screen narrows it down.
+      if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
+      if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
+      return query(col(businessId, "orders"), where("hidden", "==", true), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
+    }
+    if (statuses.length === 1) parts.push(where("status", "==", statuses[0]));
+    else if (statuses.length > 1) parts.push(where("status", "in", statuses));
     if (filter.channel) parts.push(where("channel", "==", filter.channel));
     if (filter.itemKey) parts.push(where("itemKeys", "array-contains", filter.itemKey));
     if (filter.eventId) parts.push(where("eventId", "==", filter.eventId));
+    // A query may hold at most 30 "this or that" combinations: several statuses times several tags can pass that.
+    if (filter.tagsAny?.length && Math.max(1, statuses.length) * filter.tagsAny.length <= 30) parts.push(where("tags", "array-contains-any", filter.tagsAny));
     // A range on the field the list is already sorted by, so it needs no index of its own.
     if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
     if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
     // One extra so the screen knows whether there is another page.
     return query(col(businessId, "orders"), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
-  }, [businessId, filter.status, filter.channel, filter.itemKey, filter.eventId, filter.from?.getTime(), filter.to?.getTime(), pageSize]);
+  }, [businessId, filter.hiddenOnly, statuses.join(","), filter.channel, filter.itemKey, filter.eventId, filter.tagsAny?.join("\u0000"), filter.from?.getTime(), filter.to?.getTime(), pageSize]);
 }
 
 /** How many orders wait on the shop: paid and not yet shipped, and not yet paid. Counted on the server. */
-export function useOrderCounts(businessId: string) {
+/** `refresh`: change it to count again (after hiding an order, say). */
+export function useOrderCounts(businessId: string, refresh = 0) {
   return useAsync(async () => {
-    const count = async (status: OrderStatus, mergedOnly = false) =>
-      (await getCountFromServer(query(col(businessId, "orders"), where("status", "==", status), ...(mergedOnly ? [where("mergedInto", ">", "")] : [])))).data().count;
-    // A merged copy is the same sale as another order: not a second parcel to ship or bill to chase.
-    const [paid, open, paidCopies, openCopies] = await Promise.all([count("paid"), count("open"), count("paid", true), count("open", true)]);
-    return { toShip: paid - paidCopies, unpaid: open - openCopies };
-  }, [businessId]);
+    const count = async (status: OrderStatus, only?: "copies" | "hidden") =>
+      (await getCountFromServer(query(col(businessId, "orders"), where("status", "==", status),
+        ...(only === "copies" ? [where("mergedInto", ">", "")] : only === "hidden" ? [where("hidden", "==", true)] : [])))).data().count;
+    // A merged copy is the same sale as another order: not a second parcel to ship or bill to chase. A hidden order was put out of the way on purpose.
+    const [paid, open, paidCopies, openCopies, paidHidden, openHidden] = await Promise.all([
+      count("paid"), count("open"), count("paid", "copies"), count("open", "copies"), count("paid", "hidden"), count("open", "hidden"),
+    ]);
+    return { toShip: paid - paidCopies - paidHidden, unpaid: open - openCopies - openHidden };
+  }, [businessId, refresh]);
 }
 
 export function useOrder(businessId: string, orderId: string) {
@@ -315,6 +336,74 @@ export async function dismissDuplicate(businessId: string, uid: string, orderId:
 export async function saveOrderNotes(businessId: string, uid: string, orderId: string, notes: string) {
   await runTransaction(db, async (tx) => {
     tx.update(ref(businessId, "orders", orderId), { notes, ...onUpdate(uid) });
+  });
+}
+
+/** Hide an order from the orders list, or bring it back. It still counts in Money. */
+export async function setOrderHidden(businessId: string, uid: string, orderId: string, hidden: boolean) {
+  await runTransaction(db, async (tx) => {
+    const orderRef = ref(businessId, "orders", orderId);
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    tx.update(orderRef, { hidden: hidden ? true : deleteField(), ...onUpdate(uid) });
+  });
+}
+
+// ------------------------------------------------------------------ tags
+
+/** A tag as typed, tidied: trimmed, inner spaces collapsed, cut to the longest allowed. */
+export function tidyTag(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, MAX_TAG_LENGTH).trim();
+}
+
+/** One document per tag, whatever its capitals: "Gift" and "gift" are the same tag. */
+export function tagDocId(name: string): string {
+  return [...tidyTag(name).toLowerCase()].map((c) => (/[a-z0-9]/.test(c) ? c : `_${c.codePointAt(0)!.toString(16)}`)).join("");
+}
+
+/** The shop's tags, A to Z. */
+export function useOrderTags(businessId: string) {
+  return useLiveQuery<OrderTag>(() => query(col(businessId, "orderTags"), limit(500)), [businessId]);
+}
+
+/**
+ * Add a tag to the shop's list, or find the one already there with the same
+ * letters. Returns the name to use, spelt as the list has it.
+ */
+export async function ensureOrderTag(businessId: string, uid: string, text: string): Promise<string> {
+  const name = tidyTag(text);
+  if (!name) throw new Error("Type a tag first");
+  const tagRef = ref(businessId, "orderTags", tagDocId(name));
+  return runTransaction(db, async (tx) => {
+    const existing = await tx.get(tagRef);
+    if (existing.exists()) return existing.get("name") as string;
+    tx.set(tagRef, { name, ...onCreate(uid) });
+    return name;
+  });
+}
+
+/**
+ * Put a tag on an order, or take one off. Reads the order's tags afresh, so two
+ * quick changes (or two people) never undo each other. Syncs never write tags,
+ * so they stay on synced orders too.
+ */
+export async function changeOrderTag(businessId: string, uid: string, orderId: string, change: { add: string } | { remove: string }) {
+  await runTransaction(db, async (tx) => {
+    const orderRef = ref(businessId, "orders", orderId);
+    const order = await tx.get(orderRef);
+    if (!order.exists()) throw new Error("This order no longer exists");
+    const now = (order.get("tags") as string[] | undefined) ?? [];
+    let next: string[];
+    if ("add" in change) {
+      const name = tidyTag(change.add);
+      if (!name || now.includes(name)) return;
+      if (now.length >= MAX_ORDER_TAGS) throw new Error(`An order can have up to ${MAX_ORDER_TAGS} tags`);
+      next = [...now, name];
+    } else {
+      if (!now.includes(change.remove)) return;
+      next = now.filter((t) => t !== change.remove);
+    }
+    tx.update(orderRef, { tags: next.length ? next : deleteField(), ...onUpdate(uid) });
   });
 }
 
