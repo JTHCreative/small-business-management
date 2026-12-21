@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Layers, Pencil, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useUser } from "../auth/AuthProvider";
@@ -92,7 +92,8 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const chosen = visibleProducts.filter((id) => ticked.has(id));
   const tickState = selectionState(visibleProducts, ticked);
   const tickProps = useTickRange(visibleProducts, setTicked, () => setMoved(null));
-  const marquee = useMarquee(canEdit, ticked, setTicked, () => setMoved(null));
+  const tableBox = useRef<HTMLDivElement>(null);
+  useMarquee(canEdit, tableBox, ticked, setTicked, () => setMoved(null));
   const toggleAll = () => setTicked((t) => { const n = new Set(t); if (tickState === "all") visibleProducts.forEach((id) => n.delete(id)); else visibleProducts.forEach((id) => n.add(id)); return n; });
 
   return (
@@ -117,7 +118,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
           <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected !== "all" && selected !== "none" ? "Nothing in this group yet. Choose it in the Group column, or on a product's page." : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
         </div>
       ) : (
-        <div className="card table-card" onMouseDown={marquee}>
+        <div className="card table-card" ref={tableBox}>
           <table className="table">
             <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th>{groups.length > 0 && <th>Group</th>}<th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
             <tbody>

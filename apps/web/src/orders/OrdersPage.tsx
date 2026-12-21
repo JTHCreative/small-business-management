@@ -160,7 +160,8 @@ export function OrdersPage() {
   const chosen = shownIds.filter((id) => ticked.has(id));
   const tickState = selectionState(shownIds, ticked);
   const tickProps = useTickRange(shownIds, setTicked);
-  const marquee = useMarquee(canEdit, ticked, setTicked);
+  const tableBox = useRef<HTMLDivElement>(null);
+  useMarquee(canEdit, tableBox, ticked, setTicked);
   const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
 
   const toggleStatus = (s: OrderStatus) => { setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s])); setPageSize(PAGE); };
@@ -250,7 +251,7 @@ export function OrdersPage() {
             )}
           </div>
         ) : (
-          <div className="card table-card" onMouseDown={marquee}>
+          <div className="card table-card" ref={tableBox}>
             <table className="table">
               <thead>
                 <tr>
