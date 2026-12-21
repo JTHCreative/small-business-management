@@ -50,10 +50,9 @@ export function useOrders(businessId: string, filter: OrdersFilter, pageSize: nu
   return useLiveQuery<Order>(() => {
     const parts: QueryConstraint[] = [];
     if (filter.hiddenOnly) {
-      // Hidden orders are few: one simple query, and the screen narrows it down.
-      if (filter.from) parts.push(where("placedAt", ">=", Timestamp.fromDate(filter.from)));
-      if (filter.to) parts.push(where("placedAt", "<=", Timestamp.fromDate(filter.to)));
-      return query(col(businessId, "orders"), where("hidden", "==", true), ...parts, orderBy("placedAt", "desc"), limit(pageSize + 1));
+      // Hidden orders are few: fetch them all with a plain equality query, which needs no composite index,
+      // and let the screen sort and narrow them down (dates included).
+      return query(col(businessId, "orders"), where("hidden", "==", true), limit(1000));
     }
     if (statuses.length === 1) parts.push(where("status", "==", statuses[0]));
     else if (statuses.length > 1) parts.push(where("status", "in", statuses));

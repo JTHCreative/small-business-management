@@ -118,7 +118,9 @@ export function OrdersPage() {
     // Merged copies are the same sale as another order: they live on that order's page, not in the list.
     // Every filter is checked here too: the query cannot always do them all (an item with an event, months with gaps,
     // "all of these" tags, the hidden list), and checking again what it did is harmless.
-    const page = state.data.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && Boolean(o.hidden) === showHidden
+    // The hidden list comes back unsorted (see useOrders): newest first here, like the rest.
+    const rows = showHidden ? [...state.data].sort((a, b) => (toDate(b.placedAt)?.getTime() ?? 0) - (toDate(a.placedAt)?.getTime() ?? 0)) : state.data;
+    const page = rows.slice(0, pageSize).filter((o) => !o.deletedAt && !o.mergedInto && Boolean(o.hidden) === showHidden
       && (statuses.length === 0 || statuses.includes(o.status)) && (channel === "all" || o.channel === channel)
       && (!item || (o.itemKeys ?? []).includes(item)) && (!eventId || o.eventId === eventId)
       && matchesDate(dates, toDate(o.placedAt)) && matchesTags(tagFilter, o.tags));
