@@ -8,6 +8,7 @@ import type { WithId } from "../data/common";
 import { addLocation, bulkEditProducts, groupCounts, selectionState, setProductGroup, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
 import { parseMoney } from "../lib/money";
 import { useTickRange } from "../lib/tickRange";
+import { useMarquee } from "../lib/useMarquee";
 import { countWord, money } from "../lib/format";
 import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { Ticker } from "../ui/Ticker";
@@ -91,6 +92,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const chosen = visibleProducts.filter((id) => ticked.has(id));
   const tickState = selectionState(visibleProducts, ticked);
   const tickProps = useTickRange(visibleProducts, setTicked, () => setMoved(null));
+  const marquee = useMarquee(canEdit, ticked, setTicked, () => setMoved(null));
   const toggleAll = () => setTicked((t) => { const n = new Set(t); if (tickState === "all") visibleProducts.forEach((id) => n.delete(id)); else visibleProducts.forEach((id) => n.add(id)); return n; });
 
   return (
@@ -108,9 +110,6 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
         </div>
       </div>
 
-      {canEdit && chosen.length > 0 && (
-        <BulkBar catalog={catalog} groups={groups} productIds={chosen} onDone={(msg) => { setTicked(new Set()); setMoved(msg); }} onClear={() => setTicked(new Set())} />
-      )}
       {moved && chosen.length === 0 && <div className="notice" role="status">{moved}</div>}
 
       {rows.length === 0 ? (
@@ -118,12 +117,12 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
           <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected !== "all" && selected !== "none" ? "Nothing in this group yet. Choose it in the Group column, or on a product's page." : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
         </div>
       ) : (
-        <div className="card table-card">
+        <div className="card table-card" onMouseDown={marquee}>
           <table className="table">
             <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th>{groups.length > 0 && <th>Group</th>}<th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.variant.id} className={`clickable${ticked.has(r.product.id) ? " ticked" : ""}`} onClick={() => navigate(`/inventory/${r.product.id}`)}>
+                <tr key={r.variant.id} data-row-id={r.product.id} className={`clickable${ticked.has(r.product.id) ? " ticked" : ""}`} onClick={() => navigate(`/inventory/${r.product.id}`)}>
                   {canEdit && (
                     <td className="narrow" onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" aria-label={`Select ${r.product.name}`} checked={ticked.has(r.product.id)} {...tickProps(r.product.id)} />
@@ -152,6 +151,10 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
         </div>
       )}
 
+      {/* After the list, floating at the bottom of the window: it never pushes the rows about, mid-drag included. */}
+      {canEdit && chosen.length > 0 && (
+        <BulkBar catalog={catalog} groups={groups} productIds={chosen} onDone={(msg) => { setTicked(new Set()); setMoved(msg); }} onClear={() => setTicked(new Set())} />
+      )}
       <Locations catalog={catalog} canEdit={canEdit} />
       </div>
     </div>

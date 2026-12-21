@@ -7,6 +7,7 @@ import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { bulkEditClients, createCustomer, parseTags, updateCustomer, useCustomer, useCustomerOrders, useCustomers, type ClientBulkChange, type CustomerInput } from "../data/clients";
 import { selectionState } from "../data/inventory";
 import { useTickRange } from "../lib/tickRange";
+import { useMarquee } from "../lib/useMarquee";
 import type { WithId } from "../data/common";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { StatusBadge } from "../orders/StatusBadge";
@@ -44,6 +45,7 @@ export function ClientsPage() {
   const chosen = shown.filter((c) => ticked.has(c.id));
   const tickState = selectionState(shownIds, ticked);
   const tickProps = useTickRange(shownIds, setTicked, () => setDone(null));
+  const marquee = useMarquee(canEdit, ticked, setTicked, () => setDone(null));
   const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
   const allTags = useMemo(() => (state.status === "ready" ? [...new Set(state.data.flatMap((c) => c.tags ?? []))].sort() : []), [state]);
 
@@ -64,15 +66,12 @@ export function ClientsPage() {
           <option value="name">Name, A to Z</option>
         </Select>
       </div>
-      {canEdit && chosen.length > 0 && (
-        <ClientBulkBar clients={chosen} allTags={allTags} onDone={(msg) => { setTicked(new Set()); setDone(msg); }} onClear={() => setTicked(new Set())} />
-      )}
       {done && chosen.length === 0 && <div className="notice" role="status">{done}</div>}
       <PageData state={view}>
         {({ rows, total }) => rows.length === 0 ? (
           <div className="card empty"><p>{total === 0 ? "No clients yet. They appear here as orders come in, or you can add one." : "No clients match that search."}</p></div>
         ) : (
-          <div className="card table-card">
+          <div className="card table-card" onMouseDown={marquee}>
             <table className="table">
               <thead><tr>{canEdit && (
                 <th className="narrow"><input type="checkbox" aria-label="Select all clients shown" checked={tickState === "all"}
@@ -80,7 +79,7 @@ export function ClientsPage() {
               )}<th>Name</th><th>Email</th><th>Tags</th><th className="right">Orders</th>{showMoney && <th className="right">Spent</th>}</tr></thead>
               <tbody>
                 {rows.map((c) => (
-                  <tr key={c.id} className={`clickable${ticked.has(c.id) ? " ticked" : ""}`} onClick={() => navigate(`/clients/${c.id}`)}>
+                  <tr key={c.id} data-row-id={c.id} className={`clickable${ticked.has(c.id) ? " ticked" : ""}`} onClick={() => navigate(`/clients/${c.id}`)}>
                     {canEdit && (
                       <td className="narrow" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" aria-label={`Select ${c.name}`} checked={ticked.has(c.id)} {...tickProps(c.id)} />
@@ -98,6 +97,10 @@ export function ClientsPage() {
           </div>
         )}
       </PageData>
+      {/* After the list, floating at the bottom of the window: it never pushes the rows about, mid-drag included. */}
+      {canEdit && chosen.length > 0 && (
+        <ClientBulkBar clients={chosen} allTags={allTags} onDone={(msg) => { setTicked(new Set()); setDone(msg); }} onClear={() => setTicked(new Set())} />
+      )}
       {adding && <ClientDialog onClose={() => setAdding(false)} onSaved={(id) => navigate(`/clients/${id}`)} />}
     </section>
   );

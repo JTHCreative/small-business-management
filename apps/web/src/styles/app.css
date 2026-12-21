@@ -817,7 +817,12 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .pill-select-option[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .pill-select-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.bulk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
+  /* Floats at the bottom of the window (above the phone tab bar) while the list scrolls under it. */
+  position: sticky; bottom: calc(var(--space-4) + var(--tabbar-h) + env(safe-area-inset-bottom)); z-index: 20;
+  background: var(--surface-raised); border: 1px solid var(--line); border-left: 3px solid var(--honey); box-shadow: var(--shadow-card);
+}
 .bulk-target { display: inline-flex; align-items: center; gap: var(--space-2); }
 .table th.narrow input, .table td.narrow input { margin: 0; }
 .bulk-bar .pill-select { background: var(--surface-raised); border: 1px solid var(--line-strong); }
@@ -844,3 +849,10 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .groups-panel { grid-template-columns: minmax(0, 1fr); }
 .group-list { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) { .group-list { grid-template-columns: none; } .group-pick { max-width: 14rem; } }
+
+/* ---- Drag to tick rows: the selection rectangle ---- */
+.marquee {
+  position: fixed; z-index: 900; pointer-events: none; border: 1.5px solid var(--focus-ring);
+  border-radius: 4px; background: color-mix(in srgb, var(--focus-ring) 12%, transparent);
+}
+body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshair; }
