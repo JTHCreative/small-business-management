@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Customer } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
-import { createCustomer, parseTags, updateCustomer, useCustomer, useCustomerOrders, useCustomers, type CustomerInput } from "../data/clients";
+import { bulkEditClients, createCustomer, parseTags, updateCustomer, useCustomer, useCustomerOrders, useCustomers, type ClientBulkChange, type CustomerInput } from "../data/clients";
+import { selectionState } from "../data/inventory";
 import type { WithId } from "../data/common";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { StatusBadge } from "../orders/StatusBadge";
@@ -22,6 +23,9 @@ export function ClientsPage() {
   const [sort, setSort] = useState<Sort>("spend");
   const [adding, setAdding] = useState(false);
   const showMoney = hasRole(role, "staff");
+  const canEdit = hasRole(role, "staff");
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [done, setDone] = useState<string | null>(null);
 
   const view = useMemo(() => {
     if (state.status !== "ready") return state;
@@ -32,6 +36,15 @@ export function ClientsPage() {
       : (b.lifetimeSpend ?? 0) - (a.lifetimeSpend ?? 0) || a.name.localeCompare(b.name));
     return { status: "ready" as const, data: { rows, total: state.data.filter((c) => !c.deletedAt).length } };
   }, [state, search, sort]);
+
+  // Only ticked clients still on screen count: a search can take some out of view.
+  const shown = view.status === "ready" ? view.data.rows : [];
+  const shownIds = shown.map((c) => c.id);
+  const chosen = shown.filter((c) => ticked.has(c.id));
+  const tickState = selectionState(shownIds, ticked);
+  const toggle = (id: string) => { setDone(null); setTicked((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
+  const allTags = useMemo(() => (state.status === "ready" ? [...new Set(state.data.flatMap((c) => c.tags ?? []))].sort() : []), [state]);
 
   return (
     <section className="page page-wide">
@@ -50,16 +63,28 @@ export function ClientsPage() {
           <option value="name">Name, A to Z</option>
         </Select>
       </div>
+      {canEdit && chosen.length > 0 && (
+        <ClientBulkBar clients={chosen} allTags={allTags} onDone={(msg) => { setTicked(new Set()); setDone(msg); }} onClear={() => setTicked(new Set())} />
+      )}
+      {done && chosen.length === 0 && <div className="notice" role="status">{done}</div>}
       <PageData state={view}>
         {({ rows, total }) => rows.length === 0 ? (
           <div className="card empty"><p>{total === 0 ? "No clients yet. They appear here as orders come in, or you can add one." : "No clients match that search."}</p></div>
         ) : (
           <div className="card table-card">
             <table className="table">
-              <thead><tr><th>Name</th><th>Email</th><th>Tags</th><th className="right">Orders</th>{showMoney && <th className="right">Spent</th>}</tr></thead>
+              <thead><tr>{canEdit && (
+                <th className="narrow"><input type="checkbox" aria-label="Select all clients shown" checked={tickState === "all"}
+                  ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>
+              )}<th>Name</th><th>Email</th><th>Tags</th><th className="right">Orders</th>{showMoney && <th className="right">Spent</th>}</tr></thead>
               <tbody>
                 {rows.map((c) => (
-                  <tr key={c.id} className="clickable" onClick={() => navigate(`/clients/${c.id}`)}>
+                  <tr key={c.id} className={`clickable${ticked.has(c.id) ? " ticked" : ""}`} onClick={() => navigate(`/clients/${c.id}`)}>
+                    {canEdit && (
+                      <td className="narrow" onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" aria-label={`Select ${c.name}`} checked={ticked.has(c.id)} onChange={() => toggle(c.id)} />
+                      </td>
+                    )}
                     <td data-label="Name" className="primary"><Link to={`/clients/${c.id}`} onClick={(e) => e.stopPropagation()}>{c.name}</Link></td>
                     <td data-label="Email">{c.email || <span className="muted">–</span>}</td>
                     <td data-label="Tags">{(c.tags ?? []).map((t) => <span key={t} className="tag">{t}</span>)}</td>
@@ -74,6 +99,68 @@ export function ClientsPage() {
       </PageData>
       {adding && <ClientDialog onClose={() => setAdding(false)} onSaved={(id) => navigate(`/clients/${id}`)} />}
     </section>
+  );
+}
+
+type BulkField = ClientBulkChange["field"];
+const NEW_TAG = "__new__";
+
+/** Appears when clients are ticked: add or remove a tag, or add a note, on all of them at once. */
+function ClientBulkBar({ clients, allTags, onDone, onClear }: {
+  clients: WithId<Customer>[]; allTags: string[]; onDone(message: string): void; onClear(): void;
+}) {
+  const user = useUser();
+  const { businessId } = useBusiness();
+  const [field, setField] = useState<BulkField>("addTag");
+  const [value, setValue] = useState(allTags.length ? "" : NEW_TAG);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const n = clients.length;
+  const pick = (f: BulkField) => { setField(f); setError(null); setText(""); setValue(f === "addTag" && allTags.length === 0 ? NEW_TAG : ""); };
+
+  const tag = field === "addNote" ? "" : value === NEW_TAG ? parseTags(text)[0] ?? "" : value;
+  const change: ClientBulkChange | null = field === "addNote" ? (text.trim() ? { field, note: text } : null) : tag ? { field, tag } : null;
+  const words = field === "addTag" ? `tagged “${tag}”` : field === "removeTag" ? `untagged “${tag}”` : "given the note";
+
+  async function apply() {
+    if (!change) return;
+    setBusy(true); setError(null);
+    try {
+      const count = await bulkEditClients(businessId, user.uid, clients, change);
+      onDone(`${count} client${count === 1 ? "" : "s"} ${words}.`);
+    } catch (e) {
+      setError(explain(e, "Couldn't make that change. Nothing was changed; try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const enter = (e: React.KeyboardEvent) => { if (e.key === "Enter" && change) { e.preventDefault(); void apply(); } };
+
+  return (
+    <div className="notice bulk-bar" role="region" aria-label="Change the selected clients">
+      <span><strong>{n}</strong> selected</span>
+      <Select aria-label="What to change" value={field} onChange={(e) => pick(e.target.value as BulkField)} disabled={busy}>
+        <option value="addTag">Add a tag</option>
+        <option value="removeTag">Remove a tag</option>
+        <option value="addNote">Add a note</option>
+      </Select>
+      {field !== "addNote" && (
+        <Select aria-label={field === "addTag" ? "Tag to add" : "Tag to remove"} value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}>
+          <option value="">Choose a tag</option>
+          {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
+          {field === "addTag" && <option value={NEW_TAG}>+ New tag…</option>}
+        </Select>
+      )}
+      {((field === "addTag" && value === NEW_TAG) || field === "addNote") && (
+        <input className="bulk-input" type="text" value={text} maxLength={field === "addNote" ? 500 : 60} disabled={busy} autoFocus
+          placeholder={field === "addNote" ? "Note, added on a new line" : "New tag"} aria-label={field === "addNote" ? "Note to add" : "New tag"}
+          onChange={(e) => setText(e.target.value)} onKeyDown={enter} />
+      )}
+      <button type="button" className="btn btn-primary" onClick={apply} disabled={busy || !change}>{busy ? "Applying…" : `Apply to ${n} client${n === 1 ? "" : "s"}`}</button>
+      <button type="button" className="linklike" onClick={onClear} disabled={busy}>Clear</button>
+      {error && <span className="form-error small" role="alert">{error}</span>}
+    </div>
   );
 }
 
