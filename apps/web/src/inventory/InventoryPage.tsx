@@ -58,8 +58,11 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const [view, setView] = useState<View>("active");
   const [search, setSearch] = useState("");
   // "all", "none" (ungrouped), or a group's id. A group that was deleted falls back to all.
-  const [picked, setPicked] = useState<string>("all");
-  const selected = picked === "all" || picked === "none" || groups.some((g) => g.id === picked) ? picked : "all";
+  // Groups chosen in the panel, "none" for ungrouped; none chosen means every product. A deleted group drops out.
+  const [picked, setPicked] = useState<string[]>([]);
+  const selected = useMemo(() => picked.filter((id) => id === NONE || groups.some((g) => g.id === id)), [picked, groups]);
+  /** "All products" clears the choice; any other group turns on or off, so several can be shown together. */
+  const pick = (id: string) => setPicked((cur) => (id === ALL ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur.filter((x) => x === NONE || groups.some((g) => g.id === x)), id]));
   const counts_ = useMemo(() => groupCounts(catalog.products, groups.map((g) => g.id)), [catalog.products, groups]);
   const groupOf = useMemo(() => new Map(catalog.products.map((p) => [p.id, p.groupId ?? ""])), [catalog.products]);
 
@@ -82,7 +85,8 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
       if (view === "low" && r.state !== "low") return false;
       if (view === "out" && r.state !== "out") return false;
       const g = groupOf.get(r.product.id) ?? "";
-      if (selected === "none" ? groups.some((x) => x.id === g) : selected !== "all" && g !== selected) return false;
+      const inGroup = groups.some((x) => x.id === g) ? g : NONE;
+      if (selected.length > 0 && !selected.includes(inGroup)) return false;
       return !term || `${r.product.name} ${r.variant.name ?? ""} ${r.variant.sku} ${r.product.category ?? ""}`.toLowerCase().includes(term);
     });
   }, [catalog.rows, view, search, selected, groups, groupOf]);
@@ -99,7 +103,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   return (
     <div className="inventory-layout">
       <GroupsPanel groups={groups} counts={counts_} total={catalog.products.filter((p) => p.status !== "archived").length}
-        selected={selected} onSelect={setPicked} canEdit={canEdit} />
+        selected={selected} onSelect={pick} onOnly={(id) => setPicked([id])} canEdit={canEdit} />
       <div className="inventory-main">
       <div className="filter-bar">
         <Filters<View> label="Show" value={view} options={options} onChange={setView} />
@@ -115,7 +119,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
 
       {rows.length === 0 ? (
         <div className="card empty">
-          <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected !== "all" && selected !== "none" ? "Nothing in this group yet. Choose it in the Group column, or on a product's page." : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
+          <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected.length > 0 && !selected.includes(NONE) ? `Nothing in ${selected.length === 1 ? "this group" : "these groups"} yet. Choose a group in the Group column, or on a product's page.` : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
         </div>
       ) : (
         <div className="card table-card" ref={tableBox}>
@@ -166,14 +170,16 @@ const ALL = "all";
 const NONE = "none";
 
 /** The window on the left: every group, how many products it holds, and the controls to add and edit them. */
-function GroupsPanel({ groups, counts, total, selected, onSelect, canEdit }: {
+function GroupsPanel({ groups, counts, total, selected, onSelect, onOnly, canEdit }: {
   groups: WithId<ProductGroup>[]; counts: { byGroup: Map<string, number>; ungrouped: number }; total: number;
-  selected: string; onSelect(id: string): void; canEdit: boolean;
+  /** The groups turned on; empty means all products. */
+  selected: string[]; onSelect(id: string): void; onOnly(id: string): void; canEdit: boolean;
 }) {
+  const isOn = (id: string) => (id === ALL ? selected.length === 0 : selected.includes(id));
   const [dialog, setDialog] = useState<"new" | WithId<ProductGroup> | null>(null);
   const item = (id: string, label: string, count: number, icon: React.ReactNode, edit?: WithId<ProductGroup>) => (
-    <li key={id} className={`group-item${selected === id ? " on" : ""}`}>
-      <button type="button" className="group-pick" aria-pressed={selected === id} onClick={() => onSelect(id)}>
+    <li key={id} className={`group-item${isOn(id) ? " on" : ""}`}>
+      <button type="button" className="group-pick" aria-pressed={isOn(id)} onClick={() => onSelect(id)}>
         <span className="group-icon">{icon}</span><Ticker className="group-name">{label}</Ticker><span className="group-count">{count}</span>
       </button>
       {edit && canEdit && <button type="button" className="icon-btn group-edit" aria-label={`Edit ${label}`} onClick={() => setDialog(edit)}><Pencil size={14} aria-hidden /></button>}
@@ -182,10 +188,11 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, canEdit }: {
   return (
     <aside className="card groups-panel" aria-label="Groups">
       <h2>Groups</h2>
+      {groups.length > 1 && <p className="muted small groups-hint">Pick one or more to see them together.</p>}
       <ul className="group-list">
         {item(ALL, "All products", total, <Layers size={16} aria-hidden />)}
         {groups.map((g) => item(g.id, g.name, counts.byGroup.get(g.id) ?? 0, <GroupGlyph icon={g.icon} />, g))}
-        {groups.length > 0 && (counts.ungrouped > 0 || selected === NONE) && item(NONE, "Ungrouped", counts.ungrouped, <span className="group-dot" aria-hidden />)}
+        {groups.length > 0 && (counts.ungrouped > 0 || selected.includes(NONE)) && item(NONE, "Ungrouped", counts.ungrouped, <span className="group-dot" aria-hidden />)}
       </ul>
       {groups.length === 0 && <p className="muted small">Make groups like pins, boards or stickers to sort your products.</p>}
       {canEdit && <button type="button" className="btn" onClick={() => setDialog("new")}><Plus size={15} aria-hidden /> New group</button>}
@@ -194,7 +201,7 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, canEdit }: {
           group={dialog === "new" ? undefined : dialog}
           taken={groups.map((g) => g.name)}
           onClose={() => setDialog(null)}
-          onSaved={(id) => { setDialog(null); if (dialog === "new") onSelect(id); }}
+          onSaved={(id) => { setDialog(null); if (dialog === "new") onOnly(id); }}
         />
       )}
     </aside>
