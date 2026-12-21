@@ -112,10 +112,14 @@ kept as a GitHub secret. Set it up once, in the browser:
      `/api/...` addresses to the functions, and the deploy checks they exist
    - **API Keys Viewer**: read the web app's settings
    - To deploy the server functions too: **Cloud Functions Admin**,
-     **Service Account User** and **Secret Manager Admin** (the functions are
-     given access to their secrets as they deploy). If the first run that
-     deploys functions fails with "Permission denied", the error names the one
-     still missing.
+     **Service Account User**, **Secret Manager Admin** (the functions are
+     given access to their secrets as they deploy) and **Cloud Scheduler
+     Admin** (the nightly Square sync and the Etsy check run on schedules). If
+     a run that deploys functions fails with "Permission denied", the error
+     names the one still missing.
+   - The **Cloud Billing API** must also be switched on for the project (the
+     deploy checks the project is on the Blaze plan before deploying functions).
+     Enable it once from the project's API library.
 4. Click the new account, open the **Keys** tab, choose **Add key**, **Create
    new key**, **JSON**, **Create**. A small file downloads. It is a password
    for the account: do not email it or put it in the repository.
