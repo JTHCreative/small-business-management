@@ -920,3 +920,14 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .margin.low { background: color-mix(in srgb, var(--status-critical) 16%, transparent); color: var(--status-critical); }
 .margin.mid { background: color-mix(in srgb, var(--honey) 24%, transparent); color: var(--ink); }
 .margin.high { background: color-mix(in srgb, var(--status-good, #3f7d58) 18%, transparent); color: var(--status-good, #3f7d58); }
+
+/* ---- Money: importing expenses ---- */
+.import-dialog { display: grid; gap: var(--space-3); min-width: min(760px, 86vw); }
+.import-dialog p { margin: 0; }
+.import-file { justify-self: start; cursor: pointer; }
+.import-list { max-height: min(55vh, 520px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.import-list .table { margin: 0; }
+.import-list tr.muted td { opacity: 0.6; }
+.import-pins { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+.import-pins li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.import-dup { color: var(--status-warning, var(--ink-soft)); }
