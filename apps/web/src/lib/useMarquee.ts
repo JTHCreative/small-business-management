@@ -3,7 +3,7 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 /** Pressing on any of these does what it always did; a rectangle starts only from plain parts of the page. */
 const INTERACTIVE = "a, button, input, select, textarea, label, [role=button], [role=menuitem], [role=option], [contenteditable], thead";
 /** Parts of the page that are not the list's: the navigation, filters, bars, notices, menus and windows. */
-const ELSEWHERE = ".topnav, .topnav-pill, .tabbar, .sheet-backdrop, .assistant-panel, dialog, .popover, .pill-select-list, .filter-bar, .filter-row, .bulk-bar, .notice, .page-head, .groups-panel";
+const ELSEWHERE = ".calendar, .topnav, .topnav-pill, .tabbar, .sheet-backdrop, .assistant-panel, dialog, .popover, .pill-select-list, .filter-bar, .filter-row, .bulk-bar, .notice, .page-head, .groups-panel";
 /** How far the mouse must move before a press becomes a rectangle, so an ordinary click still opens the row. */
 const THRESHOLD = 5;
 
@@ -18,8 +18,13 @@ const THRESHOLD = 5;
  * be swept. Mouse only: on touch screens a drag scrolls the page.
  *
  * `table` is the element around the rows; while it is on screen, presses on the page start a rectangle.
+ * `startIn`, when given, is the only part of the page a rectangle may start from (the events window, say,
+ * whose neighbour, the calendar, has drags of its own).
  */
-export function useMarquee(enabled: boolean, table: RefObject<HTMLElement | null>, ticked: Set<string>, setTicked: Dispatch<SetStateAction<Set<string>>>, onChange?: () => void) {
+export function useMarquee(
+  enabled: boolean, table: RefObject<HTMLElement | null>, ticked: Set<string>, setTicked: Dispatch<SetStateAction<Set<string>>>,
+  onChange?: () => void, startIn?: RefObject<HTMLElement | null>,
+) {
   const stop = useRef<(() => void) | null>(null);
   const latest = useRef({ ticked, setTicked, onChange });
   latest.current = { ticked, setTicked, onChange };
@@ -35,6 +40,7 @@ export function useMarquee(enabled: boolean, table: RefObject<HTMLElement | null
     const target = e.target as Element | null;
     if (!container || e.button !== 0 || !target || !document.body.contains(target)) return;
     if (target.closest(INTERACTIVE) || (!container.contains(target) && target.closest(ELSEWHERE))) return;
+    if (startIn && !startIn.current?.contains(target)) return;
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     // The start is kept relative to the table, so it moves with it: when the page scrolls, and when the bulk
     // bar appears above the table at the first tick and pushes it down.
@@ -56,7 +62,7 @@ export function useMarquee(enabled: boolean, table: RefObject<HTMLElement | null
       const left = Math.min(x1, point.x), top = Math.min(y1, point.y), right = Math.max(x1, point.x), bottom = Math.max(y1, point.y);
       if (box) Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
       const hits = new Set<string>();
-      container.querySelectorAll<HTMLElement>("tr[data-row-id]").forEach((tr) => {
+      container.querySelectorAll<HTMLElement>("[data-row-id]").forEach((tr) => {
         const r = tr.getBoundingClientRect();
         // Rows span the list's width, so only their height counts: a rectangle in the margin beside the list ticks the rows level with it.
         if (r.bottom >= top && r.top <= bottom) hits.add(tr.dataset.rowId!);

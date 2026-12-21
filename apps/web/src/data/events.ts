@@ -169,3 +169,28 @@ export async function setOrderEvent(businessId: string, uid: string, orderId: st
     tx.update(orderRef, { eventId: eventId ?? deleteField(), ...onUpdate(uid) });
   });
 }
+
+/** What one bulk change does to every ticked event. */
+export type EventBulkChange = { field: "tbd" } | { field: "location"; location: string } | { field: "delete" };
+
+/**
+ * Apply one change to many events. Making them TBD and setting a location go in
+ * batches; deleting goes one event at a time, each unlinking its orders first,
+ * as deleting a single event does. Returns how many were changed.
+ */
+export async function bulkEditEvents(businessId: string, uid: string, ids: string[], change: EventBulkChange): Promise<number> {
+  if (change.field === "delete") {
+    for (const id of ids) await deleteEvent(businessId, uid, id);
+    return ids.length;
+  }
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const id of ids.slice(i, i + 400)) {
+      batch.update(ref(businessId, "events", id), change.field === "tbd"
+        ? { startsAt: deleteField(), endsAt: deleteField(), ...onUpdate(uid) }
+        : { location: change.location.trim().slice(0, 300), ...onUpdate(uid) });
+    }
+    await batch.commit();
+  }
+  return ids.length;
+}
