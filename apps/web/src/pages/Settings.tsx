@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical, Monitor, Moon, Sun } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ASSISTANT_DEFAULT_MONTHLY_LIMIT, estimateAssistantCostCents } from "@sbm/schema";
 import { useAuth, useUser } from "../auth/AuthProvider";
@@ -11,6 +11,7 @@ import { useBusiness } from "../business/BusinessProvider";
 import { useTheme, type FontChoice, type PaletteChoice, type ThemePref } from "../theme/ThemeProvider";
 import { titleCase } from "../lib/format";
 import { Select } from "../ui/Select";
+import { move, NAV, orderNav, PHONE_TABS } from "../shell/nav";
 
 const THEMES: { value: ThemePref; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "Match device", icon: Monitor },
@@ -79,6 +80,8 @@ export function Settings() {
         <p className="muted small">Saved to your account, so it follows you to your other devices.</p>
       </div>
 
+      <MenuOrderCard />
+
       <div className="card">
         <h2>Business</h2>
         {memberships.length > 1 ? (
@@ -103,6 +106,56 @@ export function Settings() {
         <button className="btn" onClick={() => signOut()}>Sign out</button>
       </div>
     </section>
+  );
+}
+
+/** The order of the pages in the menu. Drag a row, or use its arrows. */
+function MenuOrderCard() {
+  const { role } = useBusiness();
+  const { navOrder, setNavOrder } = useTheme();
+  const visible = NAV.filter((n) => !n.minRole || hasRole(role, n.minRole));
+  const items = orderNav(visible, navOrder);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const isDefault = items.every((n, i) => n.path === visible[i].path);
+
+  const moveTo = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= items.length) return;
+    setNavOrder(move(items, from, to).map((n) => n.path));
+  };
+
+  return (
+    <div className="card">
+      <h2>Menu order</h2>
+      <p className="muted small">The menu shows as many pages as fit across the top; the rest go under More. On a phone, the first {PHONE_TABS} make the tab bar.</p>
+      <ol className="reorder" aria-label="Menu order">
+        {items.map(({ path, label, icon: Icon }, i) => (
+          <li
+            key={path}
+            className={`reorder-row${dragging === i ? " dragging" : ""}${over === i && dragging !== null && dragging !== i ? (dragging < i ? " drop-after" : " drop-before") : ""}${i === PHONE_TABS - 1 && items.length > PHONE_TABS ? " tab-edge" : ""}`}
+            draggable
+            onDragStart={(e) => { setDragging(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", path); }}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== i) setOver(i); }}
+            onDrop={(e) => { e.preventDefault(); if (dragging !== null) moveTo(dragging, i); setDragging(null); setOver(null); }}
+            onDragEnd={() => { setDragging(null); setOver(null); }}
+          >
+            <GripVertical size={16} className="reorder-grip" aria-hidden />
+            <Icon size={18} aria-hidden />
+            <span className="reorder-label">{label}</span>
+            {i < PHONE_TABS && <span className="muted small reorder-tag">Phone tab</span>}
+            <button type="button" className="icon-btn" onClick={() => moveTo(i, i - 1)} disabled={i === 0} aria-label={`Move ${label} up`} title="Move up">
+              <ChevronUp size={16} aria-hidden />
+            </button>
+            <button type="button" className="icon-btn" onClick={() => moveTo(i, i + 1)} disabled={i === items.length - 1} aria-label={`Move ${label} down`} title="Move down">
+              <ChevronDown size={16} aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div>
+        <button type="button" className="btn" onClick={() => setNavOrder([])} disabled={isDefault && navOrder.length === 0}>Reset to the usual order</button>
+      </div>
+    </div>
   );
 }
 

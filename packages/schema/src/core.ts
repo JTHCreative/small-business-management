@@ -18,7 +18,9 @@ export type Role = z.infer<typeof role>;
 export const user = z.object({
   displayName: z.string().optional(),
   lastBusinessId: z.string().optional(),
-  preferences: z.object({ theme: z.enum(THEMES).default("system"), font: z.enum(FONTS).default("storybook"), palette: z.enum(PALETTES).default("classic") }).default({}),
+  preferences: z.object({ theme: z.enum(THEMES).default("system"), font: z.enum(FONTS).default("storybook"), palette: z.enum(PALETTES).default("classic"),
+    /** The person's order for the menu, as page paths; pages it leaves out follow in the usual order. */
+    navOrder: z.array(z.string().max(64)).max(30).optional() }).default({}),
 });
 export type User = z.infer<typeof user>;
 

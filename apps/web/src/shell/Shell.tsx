@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Ellipsis, Moon, Settings, Sun, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { useTheme } from "../theme/ThemeProvider";
-import { NAV } from "./nav";
+import { fitCount, NAV, orderNav, PHONE_TABS } from "./nav";
 import { AssistantContext } from "./AssistantContext";
 import { AssistantPanel } from "./AssistantPanel";
 
@@ -19,11 +19,39 @@ function Balloon() {
 
 export function Shell() {
   const { business, role } = useBusiness();
-  const nav = NAV.filter((n) => !n.minRole || hasRole(role, n.minRole));
-  const PRIMARY = nav.filter((n) => n.primary);
-  const SECONDARY = nav.filter((n) => !n.primary);
-  const { resolved, setPref } = useTheme();
+  const { resolved, setPref, navOrder, font } = useTheme();
+  const nav = useMemo(() => orderNav(NAV.filter((n) => !n.minRole || hasRole(role, n.minRole)), navOrder), [role, navOrder]);
   const location = useLocation();
+  const isHere = (path: string) => path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
+
+  // The desktop menu shows as many links as fit the bar; the rest go under "More".
+  // A hidden copy of every link is measured, so the bar knows each one's width.
+  const linksRef = useRef<HTMLElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState(nav.length);
+  useLayoutEffect(() => {
+    const links = linksRef.current;
+    const measure = measureRef.current;
+    if (!links || !measure) return;
+    const fit = () => {
+      if (links.clientWidth === 0) return; // hidden (phone layout)
+      const kids = [...measure.children] as HTMLElement[];
+      const moreWidth = kids.pop()?.offsetWidth ?? 0;
+      const gap = parseFloat(getComputedStyle(links).columnGap) || 0;
+      setFits(fitCount(kids.map((k) => k.offsetWidth), links.clientWidth, gap, moreWidth));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(links);
+    ro.observe(measure);
+    document.fonts?.ready.then(fit).catch(() => {});
+    return () => ro.disconnect();
+  }, [nav, font]);
+  const shown = nav.slice(0, fits);
+  const overflow = nav.slice(fits);
+  // The phone tab bar keeps the first few pages; the sheet holds the rest.
+  const tabs = nav.slice(0, PHONE_TABS);
+  const sheet = nav.slice(PHONE_TABS);
   const assistantName = business.assistant?.name || "Assistant";
   // null: closed. A string (possibly empty) is the question to start with.
   const [assistantOpen, setAssistantOpen] = useState<{ question: string; n: number } | null>(null);
@@ -48,7 +76,8 @@ export function Shell() {
     document.addEventListener("mousedown", onClick);
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onClick); };
   }, [moreOpen]);
-  const inMore = SECONDARY.some((n) => location.pathname.startsWith(n.path));
+  const inMore = overflow.some((n) => isHere(n.path));
+  const inSheet = sheet.some((n) => isHere(n.path));
   const themeLabel = resolved === "dark" ? "Switch to light mode" : "Switch to dark mode";
 
   return (
@@ -59,22 +88,26 @@ export function Shell() {
       <header className="topnav">
         <div className="topnav-pill">
           <Link to="/" className="brandmark"><Balloon /> <span>{business.name}</span></Link>
-          <nav className="topnav-links" aria-label="Sections">
-            {PRIMARY.map(({ path, label }) => (
+          <nav className="topnav-links" aria-label="Sections" ref={linksRef}>
+            <div className="topnav-measure" ref={measureRef} aria-hidden>
+              {nav.map(({ path, label }) => <span key={path} className="navlink">{label}</span>)}
+              <span className="navlink">More <ChevronDown size={14} /></span>
+            </div>
+            {shown.map(({ path, label }) => (
               <NavLink key={path} to={path} end={path === "/"} className="navlink">{label}</NavLink>
             ))}
-            <div className="more" ref={moreRef}>
+            {overflow.length > 0 && <div className="more" ref={moreRef}>
               <button type="button" className={`navlink${inMore ? " active" : ""}`} onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} aria-haspopup="true">
                 More <ChevronDown size={14} aria-hidden />
               </button>
               {moreOpen && (
                 <div className="more-menu">
-                  {SECONDARY.map(({ path, label, icon: Icon }) => (
-                    <NavLink key={path} to={path} className="navlink"><Icon size={18} aria-hidden /> <span>{label}</span></NavLink>
+                  {overflow.map(({ path, label, icon: Icon }) => (
+                    <NavLink key={path} to={path} end={path === "/"} className="navlink"><Icon size={18} aria-hidden /> <span>{label}</span></NavLink>
                   ))}
                 </div>
               )}
-            </div>
+            </div>}
           </nav>
           <div className="topnav-end">
             <button className="icon-btn round" onClick={() => setPref(resolved === "dark" ? "light" : "dark")} aria-label={themeLabel} title={themeLabel}>
@@ -95,15 +128,17 @@ export function Shell() {
         <Outlet />
       </main>
 
-      <nav className="tabbar" aria-label="Sections" style={{ gridTemplateColumns: `repeat(${PRIMARY.length + 1}, 1fr)` }}>
-        {PRIMARY.map(({ path, label, icon: Icon }) => (
+      <nav className="tabbar" aria-label="Sections" style={{ gridTemplateColumns: `repeat(${tabs.length + (sheet.length ? 1 : 0)}, 1fr)` }}>
+        {tabs.map(({ path, label, icon: Icon }) => (
           <NavLink key={path} to={path} end={path === "/"} className="tab">
             <Icon size={20} aria-hidden /> <span>{label}</span>
           </NavLink>
         ))}
-        <button className={`tab${inMore || moreOpen ? " active" : ""}`} onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
-          <Ellipsis size={20} aria-hidden /> <span>More</span>
-        </button>
+        {sheet.length > 0 && (
+          <button className={`tab${inSheet || moreOpen ? " active" : ""}`} onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
+            <Ellipsis size={20} aria-hidden /> <span>More</span>
+          </button>
+        )}
       </nav>
 
       {moreOpen && (
@@ -113,8 +148,8 @@ export function Shell() {
               <h2>More</h2>
               <button className="icon-btn" onClick={() => setMoreOpen(false)} aria-label="Close"><X size={18} aria-hidden /></button>
             </div>
-            {SECONDARY.map(({ path, label, icon: Icon }) => (
-              <NavLink key={path} to={path} className="navlink">
+            {sheet.map(({ path, label, icon: Icon }) => (
+              <NavLink key={path} to={path} end={path === "/"} className="navlink">
                 <Icon size={18} aria-hidden /> <span>{label}</span>
               </NavLink>
             ))}

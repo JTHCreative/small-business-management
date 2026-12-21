@@ -9,6 +9,7 @@ export type { FontChoice, PaletteChoice };
 const THEME_KEY = "sbm-theme";
 const FONT_KEY = "sbm-font";
 const PALETTE_KEY = "sbm-palette";
+const NAV_KEY = "sbm-nav-order";
 const isTheme = (v: unknown): v is ThemePref => THEMES.includes(v as ThemePref);
 const isFont = (v: unknown): v is FontChoice => FONTS.includes(v as FontChoice);
 const isPalette = (v: unknown): v is PaletteChoice => PALETTES.includes(v as PaletteChoice);
@@ -17,6 +18,8 @@ type ThemeState = {
   pref: ThemePref; resolved: "light" | "dark"; setPref(p: ThemePref): void;
   font: FontChoice; setFont(f: FontChoice): void;
   palette: PaletteChoice; setPalette(p: PaletteChoice): void;
+  /** The person's order for the menu, as page paths. Empty: the usual order. */
+  navOrder: string[]; setNavOrder(order: string[]): void;
 };
 const Ctx = createContext<ThemeState | null>(null);
 
@@ -29,12 +32,24 @@ function readLocal<T>(key: string, ok: (v: unknown) => v is T, fallback: T): T {
   }
 }
 
-/** Appearance: light or dark, which typeface and which colour theme. All follow the person between devices. */
+const isNavOrder = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 30 && v.every((p) => typeof p === "string" && p.length <= 64);
+
+function readNavOrder(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(NAV_KEY) ?? "[]");
+    return isNavOrder(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Appearance: light or dark, which typeface, which colour theme and the menu's order. All follow the person between devices. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [pref, setPrefState] = useState<ThemePref>(() => readLocal(THEME_KEY, isTheme, "system"));
   const [font, setFontState] = useState<FontChoice>(() => readLocal(FONT_KEY, isFont, "storybook"));
   const [palette, setPaletteState] = useState<PaletteChoice>(() => readLocal(PALETTE_KEY, isPalette, "classic"));
+  const [navOrder, setNavOrderState] = useState<string[]>(readNavOrder);
   const [systemDark, setSystemDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
 
   // Follow the device while the preference is "system".
@@ -57,6 +72,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (isFont(savedFont)) { setFontState(savedFont); localStorage.setItem(FONT_KEY, savedFont); }
       const savedPalette = snap.get("preferences.palette");
       if (isPalette(savedPalette)) { setPaletteState(savedPalette); localStorage.setItem(PALETTE_KEY, savedPalette); }
+      const savedNav = snap.get("preferences.navOrder");
+      if (isNavOrder(savedNav)) { setNavOrderState(savedNav); localStorage.setItem(NAV_KEY, JSON.stringify(savedNav)); }
     }).catch(() => { /* keep the local preferences */ });
     return () => { current = false; };
   }, [user]);
@@ -66,7 +83,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => { document.documentElement.dataset.font = font; }, [font]);
   useEffect(() => { document.documentElement.dataset.palette = palette; }, [palette]);
 
-  const save = useCallback((preferences: { theme?: ThemePref; font?: FontChoice; palette?: PaletteChoice }) => {
+  const save = useCallback((preferences: { theme?: ThemePref; font?: FontChoice; palette?: PaletteChoice; navOrder?: string[] }) => {
     if (user) setDoc(doc(db, "users", user.uid), { preferences }, { merge: true }).catch(() => { /* the local copy still applies */ });
   }, [user]);
 
@@ -74,7 +91,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setFont = useCallback((f: FontChoice) => { setFontState(f); localStorage.setItem(FONT_KEY, f); save({ font: f }); }, [save]);
   const setPalette = useCallback((p: PaletteChoice) => { setPaletteState(p); localStorage.setItem(PALETTE_KEY, p); save({ palette: p }); }, [save]);
 
-  const value = useMemo(() => ({ pref, resolved, setPref, font, setFont, palette, setPalette }), [pref, resolved, setPref, font, setFont, palette, setPalette]);
+  const setNavOrder = useCallback((o: string[]) => { setNavOrderState(o); localStorage.setItem(NAV_KEY, JSON.stringify(o)); save({ navOrder: o }); }, [save]);
+
+  const value = useMemo(
+    () => ({ pref, resolved, setPref, font, setFont, palette, setPalette, navOrder, setNavOrder }),
+    [pref, resolved, setPref, font, setFont, palette, setPalette, navOrder, setNavOrder],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

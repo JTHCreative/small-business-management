@@ -369,7 +369,9 @@ service cloud.firestore {
         && d.get('preferences', {}) is map
         && d.get('preferences', {}).get('theme', 'system') in ['system', 'light', 'dark']
         && d.get('preferences', {}).get('font', 'storybook') in ['storybook', 'modern', 'classic', 'friendly']
-        && d.get('preferences', {}).get('palette', 'classic') in ['classic', 'clean', 'forest', 'ocean', 'fireplace'];
+        && d.get('preferences', {}).get('palette', 'classic') in ['classic', 'clean', 'forest', 'ocean', 'fireplace']
+        && d.get('preferences', {}).get('navOrder', []) is list
+        && d.get('preferences', {}).get('navOrder', []).size() <= 30;
     }
 
     // ============================================================= guest list
