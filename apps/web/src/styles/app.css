@@ -702,6 +702,29 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .check-box.on { background: var(--ink); border-color: var(--ink); color: var(--surface-raised); }
 
 /* ---- Events ---- */
+/* The calendar on the left, the window of every event on the right. Below 1100px the window sits under the calendar. */
+.events-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.events-main { min-width: 0; }
+.events-side { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.events-new { display: none; }
+.event-window { padding: var(--space-4); display: grid; gap: var(--space-3); align-content: start; }
+.event-card {
+  display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface-raised); color: var(--ink); text-decoration: none;
+}
+.event-card:hover { border-color: var(--ink-muted); }
+.event-card.past { background: var(--surface-sunken); border-color: transparent; }
+.event-card-name { font-size: 0.95rem; overflow-wrap: anywhere; }
+.event-card-when { font-size: 0.88rem; color: var(--ink-soft); }
+.event-card-where { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--ink-muted); }
+.event-card-totals { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: 2px; }
+@media (min-width: 1100px) {
+  .events-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .new-event-head { display: none; }
+  .events-new { display: inline-flex; width: 100%; justify-content: center; }
+  .events-side { position: sticky; top: 96px; }
+  .event-window { max-height: calc(100dvh - 180px); overflow-y: auto; }
+}
 .section-title { margin: var(--space-6) 0 var(--space-3); font-size: 1rem; color: var(--ink-muted); }
 .stat-row { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-4) 0 var(--space-6); }
 .stat-row .stat { display: grid; gap: var(--space-1); min-width: 10rem; padding: var(--space-4) var(--space-5); }

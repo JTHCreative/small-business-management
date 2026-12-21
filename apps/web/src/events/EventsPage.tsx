@@ -1,17 +1,16 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List, MapPin, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ShopEvent } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
 import { NO_TOTALS, monthGrid, onDay, totalsByEvent, useEvents, useLinkedOrders, type EventTotals } from "../data/events";
 import { money, toDate } from "../lib/format";
-import { PageData } from "../ui/bits";
+import { Filters, PageData } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
 import { EventForm } from "./EventForm";
 
-type View = "list" | "calendar";
-const VIEW_KEY = "sbm.events.view";
+type Show = "upcoming" | "past" | "all";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** "Jun 14" or "Jun 14 – 16" or "Jun 30 – Jul 2", with the time for a single-day event. */
@@ -31,9 +30,7 @@ export function EventsPage() {
   const canEdit = hasRole(role, "staff");
   const eventsState = useEvents(businessId);
   const linked = useLinkedOrders(businessId);
-  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "list"));
   const [adding, setAdding] = useState<Date | true | null>(null);
-  const choose = (v: View) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ } };
 
   const totals = useMemo(() => (linked.status === "ready" ? totalsByEvent(linked.data) : new Map<string, EventTotals>()), [linked]);
   const data = useMemo(() => (eventsState.status === "ready"
@@ -45,17 +42,22 @@ export function EventsPage() {
       <div className="page-head">
         <h1>Events</h1>
         <div className="spacer" />
-        <div className="segmented" role="group" aria-label="View">
-          <button type="button" className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => choose("list")}><List size={15} aria-hidden /> List</button>
-          <button type="button" className={view === "calendar" ? "on" : ""} aria-pressed={view === "calendar"} onClick={() => choose("calendar")}><CalendarDays size={15} aria-hidden /> Calendar</button>
-        </div>
-        {canEdit && <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New event</button>}
+        {canEdit && <button className="btn btn-primary new-event-head" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New event</button>}
       </div>
 
       <PageData state={data}>
-        {(events) => view === "calendar"
-          ? <Calendar events={events} totals={totals} onPickDay={canEdit ? (d) => setAdding(d) : undefined} />
-          : <EventList events={events} totals={totals} currency={business.currency} />}
+        {(events) => (
+          // The calendar on the left, every event in a window on the right (under the calendar on narrow screens), as on Social.
+          <div className="events-layout">
+            <div className="events-main">
+              <Calendar events={events} totals={totals} onPickDay={canEdit ? (d) => setAdding(d) : undefined} />
+            </div>
+            <div className="events-side">
+              {canEdit && <button className="btn btn-primary events-new" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New event</button>}
+              <EventWindow events={events} totals={totals} currency={business.currency} />
+            </div>
+          </div>
+        )}
       </PageData>
 
       {adding && (
@@ -71,39 +73,51 @@ export function EventsPage() {
   );
 }
 
-function EventList({ events, totals, currency }: { events: WithId<ShopEvent>[]; totals: Map<string, EventTotals>; currency: string }) {
+/** The window beside the calendar: every event, soonest first (most recent first for past ones), with what each brought in. */
+function EventWindow({ events, totals, currency }: { events: WithId<ShopEvent>[]; totals: Map<string, EventTotals>; currency: string }) {
+  const [show, setShow] = useState<Show>("upcoming");
   const now = Date.now();
   const endOf = (e: ShopEvent) => (toDate(e.endsAt) ?? toDate(e.startsAt))?.getTime() ?? 0;
   const startOf = (e: ShopEvent) => toDate(e.startsAt)?.getTime() ?? 0;
   const upcoming = events.filter((e) => endOf(e) >= now).sort((a, b) => startOf(a) - startOf(b));
   const past = events.filter((e) => endOf(e) < now).sort((a, b) => startOf(b) - startOf(a));
-  if (events.length === 0) return <div className="card empty"><p>No events yet. Add a craft fair or market, then link orders to it to see what it brought in.</p></div>;
+  const rows = show === "upcoming" ? upcoming : show === "past" ? past : [...upcoming, ...past];
 
-  const table = (rows: WithId<ShopEvent>[], label: string) => rows.length > 0 && (
-    <>
-      <h2 className="section-title">{label}</h2>
-      <div className="card table-card">
-        <table className="table">
-          <thead><tr><th>Event</th><th>When</th><th>Where</th><th className="right">Orders</th><th className="right">Revenue</th></tr></thead>
-          <tbody>
-            {rows.map((e) => {
-              const t = totals.get(e.id) ?? NO_TOTALS;
-              return (
-                <tr key={e.id}>
-                  <td data-label="Event" className="primary"><Link to={`/events/${e.id}`}>{e.name}</Link></td>
-                  <td data-label="When">{eventWhen(e)}</td>
-                  <td data-label="Where">{e.location || <span className="muted">–</span>}</td>
-                  <td data-label="Orders" className="right num">{t.orders}</td>
-                  <td data-label="Revenue" className="right num">{money(t.revenue, currency)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
+  return (
+    <aside className="card event-window" aria-label="Events">
+      <div className="bucket-head"><h2>Events</h2></div>
+      <Filters<Show> label="Show" value={show} onChange={setShow} options={[
+        { value: "upcoming", label: `Upcoming (${upcoming.length})` }, { value: "past", label: `Past (${past.length})` }, { value: "all", label: `All (${events.length})` },
+      ]} />
+      {rows.length === 0 ? (
+        <p className="muted bucket-empty">
+          {events.length === 0 ? "No events yet. Add a craft fair or market, then link orders to it to see what it brought in."
+            : show === "upcoming" ? "Nothing coming up." : "No past events yet."}
+        </p>
+      ) : (
+        <ul className="bucket-list">
+          {rows.map((e) => {
+            const t = totals.get(e.id) ?? NO_TOTALS;
+            const isPast = endOf(e) < now;
+            return (
+              <li key={e.id}>
+                <Link to={`/events/${e.id}`} className={`event-card${isPast ? " past" : ""}`}>
+                  <strong className="event-card-name">{e.name}</strong>
+                  <span className="event-card-when">{eventWhen(e)}</span>
+                  {e.location && <span className="event-card-where"><MapPin size={12} aria-hidden /> {e.location}</span>}
+                  {(t.orders > 0 || isPast) && (
+                    <span className="event-card-totals muted small">
+                      <span>{t.orders} {t.orders === 1 ? "order" : "orders"}</span><span className="num">{money(t.revenue, currency)}</span>
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </aside>
   );
-  return <>{table(upcoming, "Upcoming")}{table(past, "Past")}</>;
 }
 
 function Calendar({ events, totals, onPickDay }: { events: WithId<ShopEvent>[]; totals: Map<string, EventTotals>; onPickDay?: (d: Date) => void }) {
