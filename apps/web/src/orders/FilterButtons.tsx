@@ -134,7 +134,11 @@ export function DateFilterButton({ value, onChange }: { value: DateFilter; onCha
 // ------------------------------------------------------------------ tags
 
 /** "Tags": tick one or more; show orders with any of them, or only those with all of them. */
-export function TagFilterButton({ value, allTags, onChange }: { value: TagFilter; allTags: string[]; onChange(v: TagFilter): void }) {
+export function TagFilterButton({ value, allTags, onChange, noTags = "No tags yet. Add them to orders in the Tags column, then filter by them here." }: {
+  value: TagFilter; allTags: string[]; onChange(v: TagFilter): void;
+  /** What to say when there are no tags to filter by yet. */
+  noTags?: string;
+}) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const chosen = value.tags;
@@ -150,7 +154,7 @@ export function TagFilterButton({ value, allTags, onChange }: { value: TagFilter
         <Popover anchor={button} label="Filter by tags" onClose={() => setOpen(false)} width={260}>
           <div className="tag-pop">
             {options.length === 0 ? (
-              <p className="muted small">No tags yet. Add them to orders in the Tags column, then filter by them here.</p>
+              <p className="muted small">{noTags}</p>
             ) : (
               <>
                 <div className="segmented" role="radiogroup" aria-label="Show orders with">

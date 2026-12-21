@@ -8,6 +8,8 @@ import { bulkEditClients, createCustomer, parseTags, updateCustomer, useCustomer
 import { selectionState } from "../data/inventory";
 import { useTickRange } from "../lib/tickRange";
 import { useMarquee } from "../lib/useMarquee";
+import { TagFilterButton } from "../orders/FilterButtons";
+import { NO_TAGS, matchesTags, type TagFilter } from "../orders/filters";
 import type { WithId } from "../data/common";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { StatusBadge } from "../orders/StatusBadge";
@@ -23,6 +25,7 @@ export function ClientsPage() {
   const state = useCustomers(businessId);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("spend");
+  const [tagFilter, setTagFilter] = useState<TagFilter>(NO_TAGS);
   const [adding, setAdding] = useState(false);
   const showMoney = hasRole(role, "staff");
   const canEdit = hasRole(role, "staff");
@@ -32,12 +35,13 @@ export function ClientsPage() {
   const view = useMemo(() => {
     if (state.status !== "ready") return state;
     const term = search.trim().toLowerCase();
-    const rows = state.data.filter((c) => !c.deletedAt && (!term || `${c.name} ${c.email ?? ""} ${(c.tags ?? []).join(" ")}`.toLowerCase().includes(term)));
+    const rows = state.data.filter((c) => !c.deletedAt && matchesTags(tagFilter, c.tags)
+      && (!term || `${c.name} ${c.email ?? ""} ${(c.tags ?? []).join(" ")}`.toLowerCase().includes(term)));
     rows.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name)
       : sort === "orders" ? (b.orderCount ?? 0) - (a.orderCount ?? 0) || a.name.localeCompare(b.name)
       : (b.lifetimeSpend ?? 0) - (a.lifetimeSpend ?? 0) || a.name.localeCompare(b.name));
     return { status: "ready" as const, data: { rows, total: state.data.filter((c) => !c.deletedAt).length } };
-  }, [state, search, sort]);
+  }, [state, search, sort, tagFilter]);
 
   // Only ticked clients still on screen count: a search can take some out of view.
   const shown = view.status === "ready" ? view.data.rows : [];
@@ -66,11 +70,13 @@ export function ClientsPage() {
           <option value="orders">Most orders first</option>
           <option value="name">Name, A to Z</option>
         </Select>
+        <TagFilterButton value={tagFilter} allTags={allTags} onChange={setTagFilter}
+          noTags="No tags yet. Add them to a client, or tick several clients and add one to them all, then filter by them here." />
       </div>
       {done && chosen.length === 0 && <div className="notice" role="status">{done}</div>}
       <PageData state={view}>
         {({ rows, total }) => rows.length === 0 ? (
-          <div className="card empty"><p>{total === 0 ? "No clients yet. They appear here as orders come in, or you can add one." : "No clients match that search."}</p></div>
+          <div className="card empty"><p>{total === 0 ? "No clients yet. They appear here as orders come in, or you can add one." : tagFilter.tags.length ? "No clients match these tags." : "No clients match that search."}</p></div>
         ) : (
           <div className="card table-card" ref={tableBox}>
             <table className="table">
