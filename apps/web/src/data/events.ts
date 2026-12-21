@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Timestamp, deleteDoc, deleteField, getDocs, limit, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import type { Order, ShopEvent } from "@sbm/schema";
 import { db } from "../lib/firebase";
@@ -6,9 +7,19 @@ import { useLiveDoc, useLiveQuery } from "./useLive";
 
 // ------------------------------------------------------------------ reading
 
+/**
+ * Every event, newest start first and those with no date yet (TBD) last. Sorted
+ * here, not by the query: a query sorted on startsAt would leave out every event
+ * that has none.
+ */
 export function useEvents(businessId: string) {
-  return useLiveQuery<ShopEvent>(() => query(col(businessId, "events"), orderBy("startsAt", "desc"), limit(500)), [businessId]);
+  const state = useLiveQuery<ShopEvent>(() => query(col(businessId, "events"), limit(500)), [businessId]);
+  return useMemo(() => (state.status !== "ready" ? state : {
+    status: "ready" as const,
+    data: [...state.data].sort((a, b) => (toMillis(b.startsAt) ?? -Infinity) - (toMillis(a.startsAt) ?? -Infinity) || a.name.localeCompare(b.name)),
+  }), [state]);
 }
+const toMillis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : v instanceof Date ? v.getTime() : undefined);
 export function useEvent(businessId: string, id: string) {
   return useLiveDoc<ShopEvent>(() => ref(businessId, "events", id), [businessId, id]);
 }
@@ -67,7 +78,7 @@ export function monthGrid(year: number, month: number): Date[][] {
 }
 
 /** Whether an event is on a given calendar day: from its start day to its end day, or just its start day. */
-export function onDay<T extends { startsAt: unknown; endsAt?: unknown }>(e: T, day: Date, toDate: (v: unknown) => Date | undefined): boolean {
+export function onDay<T extends { startsAt?: unknown; endsAt?: unknown }>(e: T, day: Date, toDate: (v: unknown) => Date | undefined): boolean {
   const start = toDate(e.startsAt);
   if (!start) return false;
   const end = toDate(e.endsAt) ?? start;
@@ -89,14 +100,15 @@ export function fromLocalInput(v: string): Date | undefined {
 
 // ------------------------------------------------------------------ writing
 
-export type EventInput = { name: string; location?: string; startsAt: Date; endsAt?: Date; notes?: string };
+/** No start means the date is still to be decided (TBD); an end needs a start. */
+export type EventInput = { name: string; location?: string; startsAt?: Date; endsAt?: Date; notes?: string };
 
 export async function createEvent(businessId: string, uid: string, input: EventInput): Promise<string> {
   const id = newId(businessId, "events");
   await setDoc(ref(businessId, "events", id), {
     ...compact({ name: input.name, location: input.location, notes: input.notes }),
-    startsAt: Timestamp.fromDate(input.startsAt),
-    ...(input.endsAt ? { endsAt: Timestamp.fromDate(input.endsAt) } : {}),
+    ...(input.startsAt ? { startsAt: Timestamp.fromDate(input.startsAt) } : {}),
+    ...(input.startsAt && input.endsAt ? { endsAt: Timestamp.fromDate(input.endsAt) } : {}),
     ...onCreate(uid),
   });
   return id;
@@ -105,10 +117,37 @@ export async function createEvent(businessId: string, uid: string, input: EventI
 export async function updateEvent(businessId: string, uid: string, id: string, input: EventInput) {
   await updateDoc(ref(businessId, "events", id), {
     name: input.name, location: input.location ?? "", notes: input.notes ?? "",
-    startsAt: Timestamp.fromDate(input.startsAt),
-    endsAt: input.endsAt ? Timestamp.fromDate(input.endsAt) : deleteField(),
+    startsAt: input.startsAt ? Timestamp.fromDate(input.startsAt) : deleteField(),
+    endsAt: input.startsAt && input.endsAt ? Timestamp.fromDate(input.endsAt) : deleteField(),
     ...onUpdate(uid),
   });
+}
+
+/**
+ * Give an event dates (dragged onto a day) or take them away (dragged back to
+ * the list, TBD again). `null` clears both.
+ */
+export async function setEventDates(businessId: string, uid: string, id: string, dates: { startsAt: Date; endsAt?: Date } | null) {
+  await updateDoc(ref(businessId, "events", id), {
+    startsAt: dates ? Timestamp.fromDate(dates.startsAt) : deleteField(),
+    endsAt: dates?.endsAt ? Timestamp.fromDate(dates.endsAt) : deleteField(),
+    ...onUpdate(uid),
+  });
+}
+
+/** The hour a TBD event starts at when first dropped on a day; it can be changed in the event after. */
+export const DEFAULT_START_HOUR = 9;
+
+/**
+ * Where an event lands when dropped on `day`: a dated event moves whole, keeping
+ * its times of day and its length; a TBD one starts at 9am with no end.
+ */
+export function datesOnDrop(e: { startsAt?: unknown; endsAt?: unknown }, day: Date, toDate: (v: unknown) => Date | undefined): { startsAt: Date; endsAt?: Date } {
+  const start = toDate(e.startsAt);
+  if (!start) return { startsAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), DEFAULT_START_HOUR, 0) };
+  const startsAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), start.getHours(), start.getMinutes());
+  const end = toDate(e.endsAt);
+  return { startsAt, ...(end ? { endsAt: new Date(startsAt.getTime() + (end.getTime() - start.getTime())) } : {}) };
 }
 
 /** Deletes an event and unlinks its orders, so none keeps pointing at something that is gone. */

@@ -316,12 +316,19 @@ describe("5e. events", () => {
     await assertSucceeds(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { location: "Park", endsAt: later, notes: "Booth 4" })));
     await assertSucceeds(updateDoc(doc(db, inA("events/ev1")), { location: "Main street", ...restamp(STAFF_A) }));
   });
-  it("an event needs a name and a start, and cannot end before it starts", async () => {
+  it("an event needs a name, and cannot end before it starts", async () => {
     const db = as(STAFF_A);
     await assertFails(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { name: "" })));
-    await assertFails(setDoc(doc(db, inA("events/x")), { name: "No start", ...stamp(STAFF_A) }));
     await assertFails(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { endsAt: Timestamp.fromMillis(Date.now() - 86_400_000) })));
     await assertFails(setDoc(doc(db, inA("events/x")), ev(STAFF_A, { location: 12 })));
+  });
+  it("an event can have no dates yet (TBD), but not an end without a start", async () => {
+    const db = as(STAFF_A);
+    await assertSucceeds(setDoc(doc(db, inA("events/tbd")), { name: "Pop-up, date to come", ...stamp(STAFF_A) }));
+    await assertFails(setDoc(doc(db, inA("events/x")), { name: "End only", endsAt: Timestamp.now(), ...stamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("events/tbd")), { startsAt: Timestamp.now(), ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("events/ev1")), { startsAt: deleteField(), endsAt: deleteField(), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("events/tbd")), { startsAt: "soon", ...restamp(STAFF_A) }));
   });
   it("viewers can read events but not change them; only owners delete", async () => {
     await assertSucceeds(getDoc(doc(as(VIEWER_A), inA("events/ev1"))));

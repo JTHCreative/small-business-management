@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventTotals, fromLocalInput, monthGrid, onDay, toLocalInput, totalsByEvent } from "./events";
+import { datesOnDrop, eventTotals, fromLocalInput, monthGrid, onDay, toLocalInput, totalsByEvent } from "./events";
 
 const order = (status: string, total: number, extra: object = {}) => ({ status: status as never, total, ...extra });
 const toDate = (v: unknown) => (v instanceof Date ? v : undefined);
@@ -55,6 +55,9 @@ describe("onDay", () => {
     expect(onDay(single, new Date(2026, 5, 14), toDate)).toBe(true);
     expect(onDay(single, new Date(2026, 5, 15), toDate)).toBe(false);
   });
+  it("puts an event with no date (TBD) on no day", () => {
+    expect(onDay({ startsAt: undefined }, new Date(2026, 5, 14), toDate)).toBe(false);
+  });
   it("ignores an end before the start", () => {
     expect(onDay({ startsAt: new Date(2026, 5, 14), endsAt: new Date(2026, 5, 10) }, new Date(2026, 5, 12), toDate)).toBe(false);
   });
@@ -69,5 +72,18 @@ describe("date-time inputs", () => {
   it("treats empty or invalid input as no date", () => {
     expect(fromLocalInput("")).toBeUndefined();
     expect(fromLocalInput("nonsense")).toBeUndefined();
+  });
+});
+
+describe("datesOnDrop", () => {
+  it("gives a TBD event a 9am start on the day it is dropped on, and no end", () => {
+    expect(datesOnDrop({}, new Date(2026, 5, 14), toDate)).toEqual({ startsAt: new Date(2026, 5, 14, 9, 0) });
+  });
+  it("moves a dated event whole, keeping its times of day and its length", () => {
+    const e = { startsAt: new Date(2026, 5, 14, 10, 30), endsAt: new Date(2026, 5, 16, 17, 0) };
+    expect(datesOnDrop(e, new Date(2026, 6, 1), toDate)).toEqual({ startsAt: new Date(2026, 6, 1, 10, 30), endsAt: new Date(2026, 6, 3, 17, 0) });
+  });
+  it("keeps a single-moment event single", () => {
+    expect(datesOnDrop({ startsAt: new Date(2026, 5, 14, 18, 0) }, new Date(2026, 5, 20), toDate)).toEqual({ startsAt: new Date(2026, 5, 20, 18, 0) });
   });
 });
