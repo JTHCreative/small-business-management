@@ -135,6 +135,7 @@ service cloud.firestore {
         && optionalString(d, 'description')
         && optionalString(d, 'category')
         && optionalString(d, 'groupId')
+        && optionalString(d, 'manufacturer')
         && d.get('imagePaths', []) is list;
     }
 
@@ -248,7 +249,12 @@ service cloud.firestore {
         && optionalString(d, 'description')
         && d.get('description', '').size() <= 500
         && optionalString(d, 'categoryId')
-        && optionalString(d, 'orderId');
+        && optionalString(d, 'orderId')
+        && optionalString(d, 'vendor')
+        && d.get('vendor', '').size() <= 200
+        && (!('pinOrder' in d) || (d.pinOrder is map && d.pinOrder.manufacturer is string && d.pinOrder.lines is list
+              && d.pinOrder.lines.size() > 0 && d.pinOrder.lines.size() <= 30))
+        && (!('supply' in d) || (d.supply is map && d.supply.units is int && d.supply.units > 0));
     }
 
     function validCategory(d) {

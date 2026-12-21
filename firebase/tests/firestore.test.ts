@@ -308,6 +308,29 @@ describe("5d. order tags", () => {
   });
 });
 
+describe("5f. structured expenses", () => {
+  const tx = (uid: string, extra: object = {}) => ({ type: "expense", amount: 15000, currency: "USD", date: "2026-11-06", description: "Pin order", ...stamp(uid), ...extra });
+  it("staff can record a pin order and a supply with their details", async () => {
+    const db = as(STAFF_A);
+    await assertSucceeds(setDoc(doc(db, inA("transactions/po")), tx(STAFF_A, {
+      vendor: "Olivia QY", categoryId: "pin-production",
+      pinOrder: { manufacturer: "Olivia QY", lines: [{ name: "Husky", quantity: 50, unitCost: 62, mold: 6000 }], shipping: 2546 },
+    })));
+    await assertSucceeds(setDoc(doc(db, inA("transactions/sp")), tx(STAFF_A, { vendor: "Amazon", categoryId: "packaging", supply: { units: 70, unitName: "pin back" } })));
+  });
+  it("rejects malformed details", async () => {
+    const db = as(STAFF_A);
+    await assertFails(setDoc(doc(db, inA("transactions/x1")), tx(STAFF_A, { pinOrder: { manufacturer: "Olivia QY", lines: [] } })));
+    await assertFails(setDoc(doc(db, inA("transactions/x2")), tx(STAFF_A, { pinOrder: "Olivia" })));
+    await assertFails(setDoc(doc(db, inA("transactions/x3")), tx(STAFF_A, { supply: { units: 0 } })));
+    await assertFails(setDoc(doc(db, inA("transactions/x4")), tx(STAFF_A, { vendor: 12 })));
+  });
+  it("a product can name its manufacturer", async () => {
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { manufacturer: "Olivia QY", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { manufacturer: 3, ...restamp(STAFF_A) }));
+  });
+});
+
 describe("5e. events", () => {
   const ev = (uid: string, extra: object = {}) => ({ name: "Summer fair", startsAt: Timestamp.now(), ...stamp(uid), ...extra });
   it("staff can create and edit events, with a location and an end", async () => {

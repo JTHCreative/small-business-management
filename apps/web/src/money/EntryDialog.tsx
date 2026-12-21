@@ -4,6 +4,7 @@ import { useUser } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
 import { MANUAL_TYPES, createEntry, deleteEntry, updateEntry, type TxType } from "../data/money";
+import { expenseCategories } from "../data/expenses";
 import { moneyInput, parseMoney } from "../lib/money";
 import { Field, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
@@ -23,15 +24,15 @@ function today(): string {
 }
 
 /** Add an entry by hand, or (for owners) edit or delete one. */
-export function EntryDialog({ entry, categories, defaultMonth, onClose }: {
-  entry?: WithId<Transaction>; categories: WithId<Category>[]; defaultMonth?: string; onClose(): void;
+export function EntryDialog({ entry, categories, defaultMonth, defaultType = "expense", onClose }: {
+  entry?: WithId<Transaction>; categories: WithId<Category>[]; defaultMonth?: string; defaultType?: TxType; onClose(): void;
 }) {
   const user = useUser();
   const { businessId, business } = useBusiness();
   const now = today();
   // Adding while looking at a past month defaults to that month, not today.
   const startDate = entry?.date ?? (defaultMonth && defaultMonth !== now.slice(0, 7) ? `${defaultMonth}-01` : now);
-  const [type, setType] = useState<TxType>(entry?.type ?? "expense");
+  const [type, setType] = useState<TxType>(entry?.type ?? defaultType);
   const [amount, setAmount] = useState(entry ? moneyInput(entry.amount) : "");
   const [date, setDate] = useState(startDate);
   const [description, setDescription] = useState(entry?.description ?? "");
@@ -42,7 +43,10 @@ export function EntryDialog({ entry, categories, defaultMonth, onClose }: {
   const [error, setError] = useState<string | null>(null);
 
   const kind = type === "income" ? "income" : "expense";
-  const options = type === "payout" ? [] : categories.filter((c) => c.kind === kind && !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name));
+  // Expenses offer the planner's built-in categories first, then the business's own.
+  const options: { id: string; name: string }[] = type === "payout" ? []
+    : kind === "expense" ? expenseCategories(categories)
+    : categories.filter((c) => c.kind === kind && !c.deletedAt).sort((a, b) => a.name.localeCompare(b.name));
   const chosen = options.some((c) => c.id === categoryId) ? categoryId : "";
   const value = parseMoney(amount);
   const errors = {

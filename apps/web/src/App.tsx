@@ -14,7 +14,9 @@ import { LegalPage } from "./legal/LegalPage";
 import { PartnerPage, PartnersPage } from "./partners/PartnersPage";
 import { SocialPage } from "./social/SocialPage";
 import { InventoryPage } from "./inventory/InventoryPage";
-import { MoneyPage } from "./money/MoneyPage";
+import { MoneyLayout, ReportsPage } from "./money/MoneyPage";
+import { IncomePage } from "./money/IncomePage";
+import { ExpensesPage } from "./money/ExpensesPage";
 import { NewProductPage } from "./inventory/NewProductPage";
 import { ProductPage } from "./inventory/ProductPage";
 import { NewOrderPage } from "./orders/NewOrderPage";
@@ -54,7 +56,11 @@ function Gate() {
           <Route path="social" element={<SocialPage />} />
           <Route path="brand" element={<BrandPage />} />
           <Route path="legal" element={<StaffOnly to="/"><LegalPage /></StaffOnly>} />
-          <Route path="money" element={<StaffOnly to="/"><MoneyPage /></StaffOnly>} />
+          <Route path="money" element={<StaffOnly to="/"><MoneyLayout /></StaffOnly>}>
+            <Route index element={<ReportsPage />} />
+            <Route path="income" element={<IncomePage />} />
+            <Route path="expenses" element={<ExpensesPage />} />
+          </Route>
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="inventory/new" element={<StaffOnly to="/inventory"><NewProductPage /></StaffOnly>} />
           <Route path="inventory/:productId" element={<ProductPage />} />

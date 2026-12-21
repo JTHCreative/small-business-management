@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Lock, Plus } from "lucide-react";
-import { Link } from "react-router-dom";
-import { kept as keptOf, UNCATEGORISED, type Category, type Transaction } from "@sbm/schema";
+import { Link, NavLink, Outlet, useOutletContext } from "react-router-dom";
+import { useSessionState } from "../lib/useSessionState";
+import { EXPENSE_CATEGORIES, kept as keptOf, UNCATEGORISED, type Category, type Transaction } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
 import {
@@ -21,14 +22,31 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: "fee", label: "Platform fees" }, { value: "refund", label: "Refunds" }, { value: "payout", label: "Payouts" },
 ];
 
-export function MoneyPage() {
-  const { businessId, business, role } = useBusiness();
+/** A category's name, built-in (from the planner) or the business's own; "" when there is none. */
+export const categoryName = (categories: WithId<Category>[], id: string | undefined) =>
+  !id ? "" : EXPENSE_CATEGORIES.find((c) => c.id === id)?.name ?? categories.find((c) => c.id === id)?.name ?? "";
+
+export type MoneyContext = { period: Period; categories: WithId<Category>[] };
+/** The period and categories every Money subpage shares, from the frame around them. */
+export const useMoney = () => useOutletContext<MoneyContext>();
+
+const TABS = [
+  { to: "/money", label: "Reports", end: true },
+  { to: "/money/income", label: "Income" },
+  { to: "/money/expenses", label: "Expenses" },
+];
+
+/**
+ * The Money section: its title, the Reports / Income / Expenses tabs and the
+ * month or year being looked at, shared by all three (and kept while moving
+ * between them).
+ */
+export function MoneyLayout() {
+  const { businessId } = useBusiness();
   const thisMonth = monthKeyOf(new Date());
-  const [period, setPeriod] = useState<Period>({ kind: "month", key: thisMonth });
-  const stats = usePeriodStats(businessId, period);
+  const [period, setPeriod] = useSessionState<Period>(`sbm.money.period.${businessId}`, { kind: "month", key: thisMonth });
   const categories = useCategories(businessId);
-  const cats = categories.status === "ready" ? categories.data : [];
-  const [adding, setAdding] = useState(false);
+  const cats = useMemo(() => (categories.status === "ready" ? categories.data : []), [categories]);
 
   const atLatest = period.kind === "month" ? period.key >= thisMonth : period.key >= thisMonth.slice(0, 4);
   const step = (by: number) => setPeriod((p) => (p.kind === "month" ? { kind: "month", key: shiftMonth(p.key, by) } : { kind: "year", key: String(Number(p.key) + by) }));
@@ -37,8 +55,10 @@ export function MoneyPage() {
     <section className="page page-wide">
       <div className="page-head">
         <PageTitle eyebrow="Money"><MoneyHeadline period={period} thisMonth={thisMonth} /></PageTitle>
-        {hasRole(role, "staff") && <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add entry</button>}
       </div>
+      <nav className="money-tabs" aria-label="Money">
+        {TABS.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `money-tab${isActive ? " on" : ""}`}>{t.label}</NavLink>)}
+      </nav>
 
       <div className="period-bar">
         <div className="segmented" role="radiogroup" aria-label="Period length">
@@ -54,13 +74,24 @@ export function MoneyPage() {
         </div>
       </div>
 
-      <PageData state={stats}>{(s) => <Overview stats={s} period={period} currency={s.currency ?? business.currency} categories={cats} />}</PageData>
-
-      <Ledger period={period} categories={cats} />
-      <CategoriesCard categories={cats} canEdit={hasRole(role, "owner")} />
-
-      {adding && <EntryDialog categories={cats} defaultMonth={period.kind === "month" ? period.key : undefined} onClose={() => setAdding(false)} />}
+      <Outlet context={{ period, categories: cats } satisfies MoneyContext} />
     </section>
+  );
+}
+
+/** Reports: the whole picture for the period, then every entry of every kind. */
+export function ReportsPage() {
+  const { businessId, business, role } = useBusiness();
+  const { period, categories: cats } = useMoney();
+  const stats = usePeriodStats(businessId, period);
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <PageData state={stats}>{(s) => <Overview stats={s} period={period} currency={s.currency ?? business.currency} categories={cats} />}</PageData>
+      <Ledger period={period} categories={cats} onAdd={hasRole(role, "staff") ? () => setAdding(true) : undefined} />
+      <CategoriesCard categories={cats} canEdit={hasRole(role, "owner")} />
+      {adding && <EntryDialog categories={cats} defaultMonth={period.kind === "month" ? period.key : undefined} onClose={() => setAdding(false)} />}
+    </>
   );
 }
 
@@ -70,7 +101,7 @@ function Overview({ stats, period, currency, categories }: { stats: PeriodStats;
   const exact = (n: number) => money(n, currency);
   const empty = t.revenue === 0 && t.expenses === 0 && t.fees === 0 && t.refunds === 0;
   const channels = Object.entries(t.byChannel).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.revenue - a.revenue);
-  const catName = (id: string) => (id === UNCATEGORISED ? "Uncategorised" : categories.find((c) => c.id === id)?.name ?? "Uncategorised");
+  const catName = (id: string) => (id === UNCATEGORISED ? "Uncategorised" : categoryName(categories, id) || "Uncategorised");
   // Entries whose category was deleted fold into Uncategorised rather than showing an id.
   const byCat = new Map<string, number>();
   for (const [id, amount] of Object.entries(t.expensesByCategory)) byCat.set(catName(id), (byCat.get(catName(id)) ?? 0) + amount);
@@ -153,7 +184,7 @@ function Overview({ stats, period, currency, categories }: { stats: PeriodStats;
   );
 }
 
-function Ledger({ period, categories }: { period: Period; categories: WithId<Category>[] }) {
+function Ledger({ period, categories, onAdd }: { period: Period; categories: WithId<Category>[]; onAdd?: () => void }) {
   const { businessId, business, role } = useBusiness();
   const [type, setType] = useState<TypeFilter>("all");
   const [pageSize, setPageSize] = useState(PAGE);
@@ -161,7 +192,7 @@ function Ledger({ period, categories }: { period: Period; categories: WithId<Cat
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const state = useTransactions(businessId, period, type === "all" ? undefined : type, pageSize);
-  const catName = (id: string | undefined) => categories.find((c) => c.id === id)?.name ?? "";
+  const catName = (id: string | undefined) => categoryName(categories, id);
   const isOwner = hasRole(role, "owner");
 
   const view = useMemo(() => {
@@ -194,6 +225,7 @@ function Ledger({ period, categories }: { period: Period; categories: WithId<Cat
         <h2>Every entry in {periodLabel(period)}</h2>
         <div className="spacer" />
         <button className="btn" onClick={exportCsv} disabled={exporting}><Download size={16} aria-hidden /> {exporting ? "Preparing…" : "Export CSV"}</button>
+        {onAdd && <button className="btn btn-primary" onClick={onAdd}><Plus size={16} aria-hidden /> Add entry</button>}
       </div>
       {exportError && <p className="form-error" role="alert">{exportError}</p>}
       <Filters<TypeFilter> label="Type" value={type} options={TYPE_OPTIONS} onChange={(v) => { setType(v); setPageSize(PAGE); }} />

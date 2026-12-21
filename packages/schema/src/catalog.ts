@@ -26,6 +26,8 @@ export const product = z.object({
   category: z.string().optional(),
   /** The group this product is filed under on the inventory page. Set by hand; syncs leave it alone. */
   groupId: z.string().optional(),
+  /** The one manufacturer that makes this pin. Set from its pin orders or by hand; syncs leave it alone. */
+  manufacturer: z.string().max(200).optional(),
   imagePaths: z.array(z.string()).optional(),
   ...synced,
   ...audit,

@@ -884,3 +884,39 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshair; }
 
 .groups-panel .groups-hint { margin: calc(var(--space-2) * -1) 0 0; }
+
+/* ---- Money: the Reports / Income / Expenses tabs ---- */
+.money-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); }
+.money-tab {
+  padding: var(--space-2) var(--space-4); margin-bottom: -1px; border-bottom: 2px solid transparent;
+  color: var(--ink-muted); text-decoration: none; font-weight: 600; text-transform: var(--ui-case);
+}
+.money-tab:hover { color: var(--ink); }
+.money-tab.on { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ---- Money: the expense form ---- */
+.expense-form .expense-kinds { display: flex; }
+.expense-form .expense-kinds button { flex: 1; justify-content: center; }
+.expense-form .muted.small { margin: calc(var(--space-2) * -1) 0 0; }
+.form-grid.three { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.pin-lines { display: grid; gap: var(--space-3); justify-items: start; }
+.pin-line { width: 100%; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); display: grid; gap: var(--space-2); }
+.pin-line-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.pin-line-head .pill-select { min-width: 200px; }
+.pin-line-name { min-height: 38px; padding: 0 var(--space-3); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); flex: 1; min-width: 140px; }
+.pin-line-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: var(--space-2); }
+.pin-line-grid label { display: grid; gap: 2px; font-size: 0.78rem; font-weight: 600; color: var(--ink-soft); }
+.pin-line-grid input { min-height: 38px; padding: 0 var(--space-2); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); width: 100%; }
+.pin-line-cost { margin: 0; }
+.order-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.order-total strong { font-size: 1.2rem; }
+.check-row { display: flex; align-items: flex-start; gap: var(--space-2); font-size: 0.92rem; }
+.check-row input { margin-top: 3px; }
+
+/* ---- Money: what each pin costs ---- */
+.pin-costs { padding: var(--space-4); }
+.pin-costs h2, .pin-costs > p { padding: 0 var(--space-2); }
+.margin { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-weight: 600; font-size: 0.85rem; }
+.margin.low { background: color-mix(in srgb, var(--status-critical) 16%, transparent); color: var(--status-critical); }
+.margin.mid { background: color-mix(in srgb, var(--honey) 24%, transparent); color: var(--ink); }
+.margin.high { background: color-mix(in srgb, var(--status-good, #3f7d58) 18%, transparent); color: var(--status-good, #3f7d58); }
