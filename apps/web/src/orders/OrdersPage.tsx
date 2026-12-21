@@ -12,14 +12,16 @@ import { saveListScroll, takeReturnScroll, useSessionState } from "../lib/useSes
 import { countWord, money, shortDate, titleCase, toDate } from "../lib/format";
 import { PageData, PageTitle, explain } from "../ui/bits";
 import { ClientPicker } from "./ClientPicker";
-import { eventLabel } from "./EventPicker";
+import { EventPicker, eventLabel } from "./EventPicker";
 import { StatusMenu } from "./StatusMenu";
 import { TagEditor } from "./TagEditor";
 import { BulkEditBar } from "./BulkEdit";
 import { selectionState } from "../data/inventory";
+import { useTickRange } from "../lib/tickRange";
+import { useMarquee } from "../lib/useMarquee";
 import { DateFilterButton, TagFilterButton } from "./FilterButtons";
 import { ANY_DATE, NO_TAGS, dateBounds, isDateActive, matchesDate, matchesTags, type DateFilter, type TagFilter } from "./filters";
-import type { Customer, Order } from "@sbm/schema";
+import type { Customer, Order, ShopEvent } from "@sbm/schema";
 import type { WithId } from "../data/common";
 import { Select } from "../ui/Select";
 
@@ -157,7 +159,8 @@ export function OrdersPage() {
   const shownIds = view.status === "ready" ? view.data.orders.map((o) => o.id) : [];
   const chosen = shownIds.filter((id) => ticked.has(id));
   const tickState = selectionState(shownIds, ticked);
-  const toggleTick = (id: string) => setTicked((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const tickProps = useTickRange(shownIds, setTicked);
+  const marquee = useMarquee(canEdit, ticked, setTicked);
   const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
 
   const toggleStatus = (s: OrderStatus) => { setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s])); setPageSize(PAGE); };
@@ -230,10 +233,6 @@ export function OrdersPage() {
         </div>
       )}
       {hideError && <p className="form-error" role="alert">{hideError}</p>}
-      {canEdit && chosen.length > 0 && (
-        <BulkEditBar orderIds={chosen} clients={clients} events={events} allTags={allTags}
-          onDone={(msg) => { setTicked(new Set()); setBulkDone(msg); setHides((n) => n + 1); }} onClear={() => setTicked(new Set())} />
-      )}
       {bulkDone && chosen.length === 0 && <div className="notice" role="status">{bulkDone}</div>}
       {view.status === "ready" && !showHidden && (view.data.possible > 0 || reviewing) && (
         <div className="notice hand-set" role="status">
@@ -251,7 +250,7 @@ export function OrdersPage() {
             )}
           </div>
         ) : (
-          <div className="card table-card">
+          <div className="card table-card" onMouseDown={marquee}>
             <table className="table">
               <thead>
                 <tr>
@@ -285,14 +284,14 @@ export function OrdersPage() {
               </thead>
               <tbody>
                 {orders.map((o) => (
-                  <tr key={o.id} className={`clickable${ticked.has(o.id) ? " ticked" : ""}`} onClick={() => navigate(`/orders/${o.id}`)}>
+                  <tr key={o.id} data-row-id={o.id} className={`clickable${ticked.has(o.id) ? " ticked" : ""}`} onClick={() => navigate(`/orders/${o.id}`)}>
                     {canEdit && (
                       <td className="narrow" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" aria-label={`Select the order from ${o.customerName || "a walk-up sale"}, ${shortDate(toDate(o.placedAt))}`}
-                          checked={ticked.has(o.id)} onChange={() => toggleTick(o.id)} />
+                          checked={ticked.has(o.id)} {...tickProps(o.id)} />
                       </td>
                     )}
-                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} eventNames={eventNames} allTags={allTags} />)}
+                    {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} events={events} eventNames={eventNames} allTags={allTags} />)}
                     {canEdit && (
                       <td className="narrow row-actions">
                         <button type="button" className="icon-btn hide-btn" onClick={(e) => { e.stopPropagation(); void hide(o, !o.hidden); }}
@@ -313,13 +312,21 @@ export function OrdersPage() {
       {view.status === "ready" && view.data.hasMore && (
         <button className="btn load-more" onClick={() => setPageSize((n) => n + PAGE)}>Load more</button>
       )}
+      {/* After the list, floating at the bottom of the window: it never pushes the rows about, mid-drag included. */}
+      {canEdit && chosen.length > 0 && (
+        <BulkEditBar orderIds={chosen} clients={clients} events={events} allTags={allTags}
+          onDone={(msg) => { setTicked(new Set()); setBulkDone(msg); setHides((n) => n + 1); }} onClear={() => setTicked(new Set())} />
+      )}
     </section>
   );
 }
 
-type CellProps = { column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string; eventNames: Map<string, string>; allTags: string[] };
+type CellProps = {
+  column: ColumnKey; order: WithId<Order>; clients: WithId<Customer>[]; canEdit: boolean; currency: string;
+  events: WithId<ShopEvent>[]; eventNames: Map<string, string>; allTags: string[];
+};
 
-function Cell({ column, order: o, clients, canEdit, currency, eventNames, allTags }: CellProps): ReactNode {
+function Cell({ column, order: o, clients, canEdit, currency, events, eventNames, allTags }: CellProps): ReactNode {
   switch (column) {
     case "date": return (
       <td data-label="Date" className="primary">
@@ -332,7 +339,12 @@ function Cell({ column, order: o, clients, canEdit, currency, eventNames, allTag
     );
     case "client": return <td data-label="Client"><ClientPicker order={o} clients={clients} canEdit={canEdit} /></td>;
     case "channel": return <td data-label="Channel">{titleCase(o.channel)}</td>;
-    case "event": return <td data-label="Event">{o.eventId ? <Link to={`/events/${o.eventId}`} onClick={(e) => e.stopPropagation()}>{eventNames.get(o.eventId) ?? "Event"}</Link> : <span className="muted">–</span>}</td>;
+    case "event": return (
+      <td data-label="Event">
+        {canEdit ? <EventPicker order={o} events={events} canEdit />
+          : o.eventId ? <Link to={`/events/${o.eventId}`} onClick={(e) => e.stopPropagation()}>{eventNames.get(o.eventId) ?? "Event"}</Link> : <span className="muted">–</span>}
+      </td>
+    );
     case "status": return <td data-label="Status"><StatusMenu order={o} canEdit={canEdit} /></td>;
     case "tags": return <td data-label="Tags" className="tags-cell"><TagEditor order={o} allTags={allTags} canEdit={canEdit} compact /></td>;
     case "qty": return <td data-label="Qty" className="right num"><OrderQty order={o} /></td>;

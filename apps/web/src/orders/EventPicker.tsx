@@ -34,7 +34,8 @@ export function EventPicker({ order, events, canEdit }: { order: { id: string; e
 
   return (
     <span className="client-picker" onClick={(e) => e.stopPropagation()}>
-      <Select aria-label="Event" value={current ? current.id : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
+      {/* The pill shows just the name; the list adds each event's date. */}
+      <Select look="inline" aria-label="Event" value={current ? current.id : ""} disabled={busy} onChange={(e) => change(e.target.value)} valueLabel={current?.name}>
         <option value="">No event</option>
         {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
       </Select>
