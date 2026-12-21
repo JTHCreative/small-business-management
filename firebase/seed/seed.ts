@@ -139,6 +139,8 @@ async function seedPinShop() {
     { id: "board-large", name: "Large pin board", category: "Boards", sku: "BRD-L", price: 11000, cost: 3900 },
   ];
   const stock = rng(7);
+  // The pins on the sample pin order below, made by one manufacturer.
+  const PIN_ORDER_IDS = ["pin-02", "pin-11", "pin-01", "pin-05"];
   // Groups for the inventory page; products join the group named like their category.
   const GROUPS = [
     { id: "grp-pins", name: "Pins", icon: "pin", category: "Pins" },
@@ -148,7 +150,7 @@ async function seedPinShop() {
   for (const g of GROUPS) await put(`${root}/groups/${g.id}`, S.productGroup, { name: g.name, icon: g.icon, ...audit });
   for (const p of catalog) {
     await put(`${root}/products/${p.id}`, S.product, {
-      name: p.name, status: "active", category: p.category, ...(GROUPS.find((g) => g.category === p.category) ? { groupId: GROUPS.find((g) => g.category === p.category)!.id } : {}), description: `Sample ${p.name.toLowerCase()}.`, ...audit,
+      name: p.name, status: "active", category: p.category, ...(PIN_ORDER_IDS.includes(p.id) ? { manufacturer: "Olivia QY" } : {}), ...(GROUPS.find((g) => g.category === p.category) ? { groupId: GROUPS.find((g) => g.category === p.category)!.id } : {}), description: `Sample ${p.name.toLowerCase()}.`, ...audit,
     });
     await put(`${root}/variants/${p.id}-default`, S.variant, {
       productId: p.id, sku: p.sku, price: p.price, cost: p.cost, currency: "USD", ...audit,
@@ -264,14 +266,25 @@ async function seedPinShop() {
     });
   }
 
-  const expenses = [
-    ["2026-12-02", "materials", "Enamel pin production run", 48600],
-    ["2026-12-04", "shipping", "Padded mailers", 6400],
-    ["2026-12-08", "materials", "Backing cards", 9200],
-    ["2026-12-11", "shipping", "Postage top-up", 15000],
-  ] as const;
-  for (const [i, [date, categoryId, description, amount]] of expenses.entries()) {
-    const e = { type: "expense" as const, amount, currency: "USD", date, description, categoryId };
+  // Expenses shaped like the owner's financial planner: a pin order, supplies bought in packs, and running costs.
+  const pinLine = (productId: string, name: string, unitCost: number, mold: number) => ({ productId, name, quantity: 50, unitCost, mold, backStamp: 400 });
+  const pinOrder = {
+    manufacturer: "Olivia QY",
+    lines: [pinLine("pin-02", "Australian Shepherd pin", 90, 7000), pinLine("pin-11", "Husky pin", 62, 6000), pinLine("pin-01", "Corgi pin", 50, 6000), pinLine("pin-05", "Shiba Inu pin", 50, 6000)],
+    shipping: 10186,
+  };
+  const expenses: { date: string; categoryId: string; description: string; amount: number; vendor?: string; pinOrder?: typeof pinOrder; supply?: { units: number; unitName: string } }[] = [
+    { date: "2026-12-02", categoryId: "pin-production", description: "Pin order: 1.25 inch, four designs", amount: S.pinOrderTotal(pinOrder), vendor: "Olivia QY", pinOrder },
+    { date: "2026-12-03", categoryId: "packaging", description: "Thank-you cards", amount: 4665, vendor: "GotPrint", supply: { units: 250, unitName: "card" } },
+    { date: "2026-12-03", categoryId: "backing-cards", description: "Backing cards, 2 x 3.5 inch", amount: 4517, vendor: "GotPrint", supply: { units: 250, unitName: "card" } },
+    { date: "2026-12-05", categoryId: "packaging", description: "Locking pin backs, 5 packs", amount: 3328, vendor: "Amazon", supply: { units: 350, unitName: "pin back" } },
+    { date: "2026-12-08", categoryId: "packaging", description: "Bubble mailers", amount: 2843, vendor: "Amazon", supply: { units: 100, unitName: "mailer" } },
+    { date: "2026-12-10", categoryId: "tools", description: "Photo light box", amount: 2951, vendor: "Amazon" },
+    { date: "2026-12-11", categoryId: "postage", description: "Postage top-up", amount: 15000, vendor: "USPS" },
+    { date: "2026-12-14", categoryId: "ads", description: "Instagram ads", amount: 2500, vendor: "Meta" },
+  ];
+  for (const [i, x] of expenses.entries()) {
+    const e = { type: "expense" as const, currency: "USD", ...x };
     await put(`${root}/transactions/expense-${i + 1}`, S.transaction, { ...e, ...audit });
     ledger.push(e);
   }
