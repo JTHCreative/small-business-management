@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Customer } from "@sbm/schema";
@@ -45,7 +45,8 @@ export function ClientsPage() {
   const chosen = shown.filter((c) => ticked.has(c.id));
   const tickState = selectionState(shownIds, ticked);
   const tickProps = useTickRange(shownIds, setTicked, () => setDone(null));
-  const marquee = useMarquee(canEdit, ticked, setTicked, () => setDone(null));
+  const tableBox = useRef<HTMLDivElement>(null);
+  useMarquee(canEdit, tableBox, ticked, setTicked, () => setDone(null));
   const toggleAll = () => setTicked(tickState === "all" ? new Set() : new Set(shownIds));
   const allTags = useMemo(() => (state.status === "ready" ? [...new Set(state.data.flatMap((c) => c.tags ?? []))].sort() : []), [state]);
 
@@ -71,7 +72,7 @@ export function ClientsPage() {
         {({ rows, total }) => rows.length === 0 ? (
           <div className="card empty"><p>{total === 0 ? "No clients yet. They appear here as orders come in, or you can add one." : "No clients match that search."}</p></div>
         ) : (
-          <div className="card table-card" onMouseDown={marquee}>
+          <div className="card table-card" ref={tableBox}>
             <table className="table">
               <thead><tr>{canEdit && (
                 <th className="narrow"><input type="checkbox" aria-label="Select all clients shown" checked={tickState === "all"}

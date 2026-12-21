@@ -1,28 +1,40 @@
-import { useEffect, useRef, type Dispatch, type MouseEvent as ReactMouseEvent, type SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 
-/** Pressing on any of these does what it always did; a rectangle starts only from plain parts of a row. */
+/** Pressing on any of these does what it always did; a rectangle starts only from plain parts of the page. */
 const INTERACTIVE = "a, button, input, select, textarea, label, [role=button], [role=menuitem], [role=option], [contenteditable], thead";
+/** Parts of the page that are not the list's: the navigation, filters, bars, notices, menus and windows. */
+const ELSEWHERE = ".topnav, .topnav-pill, .tabbar, .sheet-backdrop, .assistant-panel, dialog, .popover, .pill-select-list, .filter-bar, .filter-row, .bulk-bar, .notice, .page-head, .groups-panel";
 /** How far the mouse must move before a press becomes a rectangle, so an ordinary click still opens the row. */
 const THRESHOLD = 5;
 
 /**
- * Click and drag across a table to tick every row the rectangle touches, as on
- * a desktop. Rows carry `data-row-id`. Holding Shift, Ctrl or Cmd as the drag
+ * Click and drag to tick every row the rectangle passes over, as on a desktop.
+ * The drag can start on a plain part of a row or anywhere around the list (the
+ * margins beside it, the space below it): every row whose height the
+ * rectangle crosses is ticked, whether or not it reaches across into the table.
+ * Rows carry `data-row-id` inside `table`. Holding Shift, Ctrl or Cmd as the drag
  * starts adds to what is ticked already; otherwise the rectangle's rows replace
  * it. Near the top or bottom of the window the page scrolls, so long lists can
  * be swept. Mouse only: on touch screens a drag scrolls the page.
  *
- * Returns the onMouseDown for the element around the table.
+ * `table` is the element around the rows; while it is on screen, presses on the page start a rectangle.
  */
-export function useMarquee(enabled: boolean, ticked: Set<string>, setTicked: Dispatch<SetStateAction<Set<string>>>, onChange?: () => void) {
+export function useMarquee(enabled: boolean, table: RefObject<HTMLElement | null>, ticked: Set<string>, setTicked: Dispatch<SetStateAction<Set<string>>>, onChange?: () => void) {
   const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
   const latest = useRef({ ticked, setTicked, onChange });
   latest.current = { ticked, setTicked, onChange };
 
-  return (e: ReactMouseEvent<HTMLElement>) => {
-    if (!enabled || e.button !== 0 || (e.target as Element).closest(INTERACTIVE)) return;
-    const container = e.currentTarget;
+  useEffect(() => {
+    if (!enabled) return;
+    document.addEventListener("mousedown", begin);
+    return () => { document.removeEventListener("mousedown", begin); stop.current?.(); };
+  }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function begin(e: MouseEvent) {
+    const container = table.current;
+    const target = e.target as Element | null;
+    if (!container || e.button !== 0 || !target || !document.body.contains(target)) return;
+    if (target.closest(INTERACTIVE) || (!container.contains(target) && target.closest(ELSEWHERE))) return;
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     // The start is kept relative to the table, so it moves with it: when the page scrolls, and when the bulk
     // bar appears above the table at the first tick and pushes it down.
@@ -46,7 +58,8 @@ export function useMarquee(enabled: boolean, ticked: Set<string>, setTicked: Dis
       const hits = new Set<string>();
       container.querySelectorAll<HTMLElement>("tr[data-row-id]").forEach((tr) => {
         const r = tr.getBoundingClientRect();
-        if (r.bottom >= top && r.top <= bottom && r.right >= left && r.left <= right) hits.add(tr.dataset.rowId!);
+        // Rows span the list's width, so only their height counts: a rectangle in the margin beside the list ticks the rows level with it.
+        if (r.bottom >= top && r.top <= bottom) hits.add(tr.dataset.rowId!);
       });
       const from = base ?? new Set<string>();
       latest.current.setTicked(new Set([...(additive ? from : []), ...hits]));
@@ -99,5 +112,5 @@ export function useMarquee(enabled: boolean, ticked: Set<string>, setTicked: Dis
     document.addEventListener("mouseup", up);
     document.addEventListener("keydown", key);
     stop.current = () => finish(true);
-  };
+  }
 }
