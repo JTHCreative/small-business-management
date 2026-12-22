@@ -922,7 +922,13 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 
 /* ---- Money: what each pin costs ---- */
 .pin-costs { padding: var(--space-4); }
-.pin-costs h2, .pin-costs > p { padding: 0 var(--space-2); }
+.pin-costs h2, .pin-costs > p, .pin-costs > form { padding: 0 var(--space-2); }
+/* Pin names in the body font, linked or not. */
+.pin-costs .pin-name, .pin-costs .pin-name a { font-family: var(--font-data); font-size: 1rem; font-weight: 500; color: var(--ink); text-decoration: none; }
+.pin-costs .pin-name a:hover { text-decoration: underline; }
+.packing-setting { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
+.packing-setting label { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; font-size: 0.92rem; }
+.packing-setting input { width: 6em; min-height: 34px; padding: 0 var(--space-2); border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); }
 .margin { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-weight: 600; font-size: 0.85rem; }
 .margin.low { background: color-mix(in srgb, var(--status-critical) 16%, transparent); color: var(--status-critical); }
 .margin.mid { background: color-mix(in srgb, var(--honey) 24%, transparent); color: var(--ink); }

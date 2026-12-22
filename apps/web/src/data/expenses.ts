@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { deleteField, getDocs, limit, orderBy, query, runTransaction, setDoc, where, writeBatch } from "firebase/firestore";
+import { deleteField, getDocs, limit, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import {
   EXPENSE_CATEGORIES, pinLineCosts, pinOrderTotal, type Category, type PinOrder, type Supply, type Transaction,
 } from "@sbm/schema";
@@ -117,6 +117,11 @@ export async function applyPinOrder(businessId: string, uid: string, order: PinO
   await batch.commit();
 }
 
+/** What packing and posting one pin sold costs (owners set it on the Expenses tab); null clears it. */
+export async function setPackingPerPin(businessId: string, uid: string, amount: number | null) {
+  await updateDoc(ref(businessId), { "costs.packingPerPin": amount === null ? deleteField() : amount, ...onUpdate(uid) });
+}
+
 /** Each pin's manufacturer, cost per pin and setup, from its most recent pin order. */
 export type PinCostRow = {
   productId?: string; name: string; manufacturer: string;
@@ -131,14 +136,18 @@ export type PinCostRow = {
 
 export function pinCostRows(orders: WithId<Transaction>[]): PinCostRow[] {
   const rows = new Map<string, PinCostRow>();
+  // A line not matched to Inventory joins a matched line of the same name on another order, so a pin is one row.
+  const named = new Map<string, string>();
+  for (const o of orders) for (const l of o.pinOrder?.lines ?? []) if (l.productId) named.set(l.name.trim().toLowerCase(), l.productId);
   // Oldest first, so the latest order sets the cost per pin and the manufacturer.
   for (const o of [...orders].sort((a, b) => a.date.localeCompare(b.date))) {
     if (!o.pinOrder) continue;
     for (const l of pinLineCosts(o.pinOrder)) {
-      const key = l.productId ?? `name:${l.name.toLowerCase()}`;
+      const productId = l.productId ?? named.get(l.name.trim().toLowerCase());
+      const key = productId ?? `name:${l.name.trim().toLowerCase()}`;
       const cur = rows.get(key);
       rows.set(key, {
-        productId: l.productId, name: l.name, manufacturer: o.pinOrder.manufacturer,
+        productId, name: cur?.name ?? l.name, manufacturer: o.pinOrder.manufacturer,
         ordered: (cur?.ordered ?? 0) + l.quantity, setup: (cur?.setup ?? 0) + l.setup, perPin: l.perPin, lastOrdered: o.date,
       });
     }

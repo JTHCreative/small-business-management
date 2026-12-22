@@ -39,6 +39,11 @@ export const business = z.object({
   timezone: z.string().min(1).max(64),
   /** Primary owner. Their membership cannot be removed or demoted by a client. */
   ownerUid: z.string(),
+  /** Running costs the owner sets, used where the books alone can't say (what each pin costs to send out). */
+  costs: z.object({
+    /** Packing and postage for each pin sold (backing card, bag, mailer, filler, label, cards, and postage you pay), in minor units. */
+    packingPerPin: z.number().int().min(0).optional(),
+  }).optional(),
   assistant: z
     .object({
       name: z.string().optional(),

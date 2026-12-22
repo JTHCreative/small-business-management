@@ -10,7 +10,7 @@ export type MembershipEntry = { businessId: string; businessName: string; role: 
 
 type BusinessState = {
   businessId: string;
-  business: Pick<Business, "name" | "currency" | "timezone" | "assistant">;
+  business: Pick<Business, "name" | "currency" | "timezone" | "assistant" | "costs">;
   role: Role;
   memberships: MembershipEntry[];
   switchBusiness(id: string): void;
@@ -59,6 +59,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         currency: b?.currency ?? "USD",
         timezone: b?.timezone ?? "UTC",
         assistant: b?.assistant ?? {},
+        costs: b?.costs,
       },
       role: current.role,
       memberships: list,
