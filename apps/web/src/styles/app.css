@@ -397,6 +397,10 @@ textarea { width: 100%; padding: var(--space-2) var(--space-3); font: inherit; c
   padding: var(--space-5); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
   background: var(--surface-raised); color: var(--ink); box-shadow: var(--shadow-card);
 }
+.dialog-wide { width: min(760px, calc(100vw - var(--space-4) * 2)); }
+@media (max-width: 560px) {
+  .dialog, .dialog-wide { width: calc(100vw - var(--space-3) * 2); max-height: calc(100dvh - var(--space-5)); padding: var(--space-4); }
+}
 .dialog::backdrop { background: var(--scrim); }
 .dialog[open] { display: grid; gap: var(--space-4); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -925,12 +929,29 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .margin.high { background: color-mix(in srgb, var(--status-good, #3f7d58) 18%, transparent); color: var(--status-good, #3f7d58); }
 
 /* ---- Money: importing expenses ---- */
-.import-dialog { display: grid; gap: var(--space-3); min-width: min(760px, 86vw); }
+.import-dialog { display: grid; gap: var(--space-3); min-width: 0; }
 .import-dialog p { margin: 0; }
 .import-file { justify-self: start; cursor: pointer; }
-.import-list { max-height: min(55vh, 520px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
-.import-list .table { margin: 0; }
-.import-list tr.muted td { opacity: 0.6; }
+/* One card per expense, so the list fits a phone as well as a laptop, with no sideways scrolling. */
+.import-list { list-style: none; margin: 0; padding: var(--space-1); display: grid; gap: var(--space-1);
+  max-height: min(55dvh, 540px); overflow-y: auto; overflow-x: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.import-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm, 6px); }
+.import-item + .import-item { border-top: 1px solid var(--line); border-radius: 0; }
+.import-item.off { opacity: 0.6; }
+.import-item > input { margin-top: 4px; }
+.import-what { display: grid; gap: 2px; min-width: 0; }
+.import-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.import-top strong { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.import-amount { flex: none; font-weight: 600; }
 .import-pins { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
-.import-pins li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.import-pins li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
+.import-pins .pill-select { max-width: 100%; }
 .import-dup { color: var(--status-warning, var(--ink-soft)); }
+/* The total and the buttons stay at the bottom of the window while the list scrolls. */
+.import-footer { position: sticky; bottom: calc(var(--space-5) * -1); display: grid; gap: var(--space-2);
+  margin: 0 calc(var(--space-5) * -1) calc(var(--space-5) * -1); padding: var(--space-3) var(--space-5) var(--space-5);
+  background: var(--surface-raised); border-top: 1px solid var(--line); }
+@media (max-width: 560px) {
+  .import-footer { bottom: calc(var(--space-4) * -1); margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1); padding: var(--space-3) var(--space-4) var(--space-4); }
+}

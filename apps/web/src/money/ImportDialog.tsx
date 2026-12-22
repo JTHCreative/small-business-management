@@ -100,7 +100,7 @@ export function ImportDialog({ categories, onClose, onDone }: { categories: Expe
   }
 
   return (
-    <Dialog title="Import expenses" onClose={busy ? () => undefined : onClose}>
+    <Dialog title="Import expenses" wide onClose={busy ? () => undefined : onClose}>
       <div className="import-dialog">
         <p className="muted small">Choose an expenses file. Nothing is saved until you check the list and press Import.</p>
         <label className="btn import-file">
@@ -112,56 +112,56 @@ export function ImportDialog({ categories, onClose, onDone }: { categories: Expe
 
         {rows && (
           <>
-            <div className="import-list">
-              <table className="table">
-                <thead><tr><th className="narrow"><span className="sr-only">Import</span></th><th>Date</th><th>What</th><th>Category</th><th className="right">Amount</th></tr></thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i} className={r.include ? undefined : "muted"}>
-                      <td className="narrow"><input type="checkbox" aria-label={`Import ${r.expense.description}`} checked={r.include} disabled={busy} onChange={() => setRow(i, { include: !r.include })} /></td>
-                      <td>{shortDate(parseDay(r.expense.date))}</td>
-                      <td>
-                        <div>{r.expense.description}{r.expense.vendor && <span className="row-sub"> · {r.expense.vendor}</span>}</div>
-                        {r.duplicate && <div className="small import-dup">Looks already recorded (same day and amount), so it's unticked.</div>}
-                        {r.expense.source && <div className="muted small">{r.expense.source}</div>}
-                        {r.expense.supply && <div className="muted small">{r.expense.supply.units} {r.expense.supply.unitName ? `${r.expense.supply.unitName}s` : "units"}</div>}
-                        {r.expense.pinOrder && (
-                          <ul className="import-pins">
-                            {r.expense.pinOrder.lines.map((l, k) => (
-                              <li key={k}>
-                                <span>{l.quantity} × {l.name}</span>
-                                <Select look="inline" aria-label={`Inventory pin for ${l.name}`} value={r.products[k]} disabled={busy}
-                                  onChange={(e) => setRow(i, { products: r.products.map((p, j) => (j === k ? e.target.value : p)) })}>
-                                  <option value={NONE}>Not in Inventory</option>
-                                  {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </Select>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
-                      <td>{catName(r.expense.categoryId)}</td>
-                      <td className="right num">{fmt(importedAmount(r.expense))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="import-list" aria-label="Expenses in the file">
+              {rows.map((r, i) => (
+                <li key={i} className={`import-item${r.include ? "" : " off"}`}>
+                  <input type="checkbox" aria-label={`Import ${r.expense.description}`} checked={r.include} disabled={busy} onChange={() => setRow(i, { include: !r.include })} />
+                  <div className="import-what">
+                    <div className="import-top">
+                      <strong>{r.expense.description}</strong>
+                      <span className="num import-amount">{fmt(importedAmount(r.expense))}</span>
+                    </div>
+                    <div className="muted small">
+                      {shortDate(parseDay(r.expense.date))} · {catName(r.expense.categoryId)}{r.expense.vendor && ` · ${r.expense.vendor}`}
+                      {r.expense.supply && ` · ${r.expense.supply.units} ${r.expense.supply.unitName ? `${r.expense.supply.unitName}s` : "units"}`}
+                    </div>
+                    {r.duplicate && <div className="small import-dup">Looks already recorded (same day and amount), so it's unticked.</div>}
+                    {r.expense.source && <div className="muted small">{r.expense.source}</div>}
+                    {r.expense.pinOrder && (
+                      <ul className="import-pins">
+                        {r.expense.pinOrder.lines.map((l, k) => (
+                          <li key={k}>
+                            <span>{l.quantity} × {l.name}</span>
+                            <Select look="inline" aria-label={`Inventory pin for ${l.name}`} value={r.products[k]} disabled={busy}
+                              onChange={(e) => setRow(i, { products: r.products.map((p, j) => (j === k ? e.target.value : p)) })}>
+                              <option value={NONE}>Not in Inventory</option>
+                              {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </Select>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
             {rows.some((r) => r.expense.pinOrder) && (
               <label className="check-row">
                 <input type="checkbox" checked={updateCosts} disabled={busy} onChange={(e) => setUpdateCosts(e.target.checked)} />
                 Also set each matched pin's cost in Inventory to its cost per pin (each matched pin gets its order's manufacturer either way)
               </label>
             )}
-            <p className="order-total"><span>{chosen.length} of {rows.length} ticked</span><strong className="num">{fmt(total)}</strong></p>
           </>
         )}
 
+        <div className="import-footer">
+        {rows && <p className="order-total"><span>{chosen.length} of {rows.length} ticked</span><strong className="num">{fmt(total)}</strong></p>}
         <div className="dialog-actions">
           {progress && <span className="muted small" role="status">{progress}</span>}
           <div className="spacer" />
           <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="button" className="btn btn-primary" onClick={bringIn} disabled={busy || chosen.length === 0}>{busy && progress ? "Importing…" : `Import ${chosen.length || ""}`.trim()}</button>
+        </div>
         </div>
       </div>
     </Dialog>
