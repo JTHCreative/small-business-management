@@ -34,3 +34,16 @@ describe("supplies", () => {
     expect(costPerUnit(765, { units: 70 })).toBeCloseTo(10.93); // 70 locking pin backs for $7.65
   });
 });
+
+describe("pin cost rows", () => {
+  it("joins an unmatched line to a matched one of the same name, so a pin is one row", async () => {
+    const { pinCostRows } = await import("./expenses");
+    const po = (date: string, productId: string | undefined, unitCost: number, mold = 0) => ({
+      id: date, date, type: "expense", amount: 0, currency: "USD",
+      pinOrder: { manufacturer: "Olivia QY", lines: [{ name: "Mini Aussie 2 inch", quantity: 50, unitCost, mold, ...(productId ? { productId } : {}) }], shipping: 5000 },
+    });
+    const rows = pinCostRows([po("2026-09-08", undefined, 140, 8000), po("2026-11-07", "aussie", 140)] as never);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ productId: "aussie", ordered: 100, setup: 8000, lastOrdered: "2026-11-07" });
+  });
+});

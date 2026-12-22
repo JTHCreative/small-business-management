@@ -360,7 +360,10 @@ service cloud.firestore {
         && isCurrency(d.currency)
         && isText(d.timezone, 64)
         && d.ownerUid is string
-        && d.get('assistant', {}) is map;
+        && d.get('assistant', {}) is map
+        && d.get('costs', {}) is map
+        && d.get('costs', {}).get('packingPerPin', 0) is int
+        && d.get('costs', {}).get('packingPerPin', 0) >= 0;
     }
 
     function validUser(d) {

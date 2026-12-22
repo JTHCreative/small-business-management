@@ -325,6 +325,12 @@ describe("5f. structured expenses", () => {
     await assertFails(setDoc(doc(db, inA("transactions/x3")), tx(STAFF_A, { supply: { units: 0 } })));
     await assertFails(setDoc(doc(db, inA("transactions/x4")), tx(STAFF_A, { vendor: 12 })));
   });
+  it("owners set packing and postage per pin; staff cannot, and it must be a whole amount", async () => {
+    await assertSucceeds(updateDoc(doc(as(OWNER_A), inA("")), { "costs.packingPerPin": 108, ...restamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(as(OWNER_A), inA("")), { "costs.packingPerPin": 1.08, ...restamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(as(OWNER_A), inA("")), { "costs.packingPerPin": -5, ...restamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("")), { "costs.packingPerPin": 108, ...restamp(STAFF_A) }));
+  });
   it("a product can name its manufacturer", async () => {
     await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { manufacturer: "Olivia QY", ...restamp(STAFF_A) }));
     await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { manufacturer: 3, ...restamp(STAFF_A) }));
