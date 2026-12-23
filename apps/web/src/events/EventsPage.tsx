@@ -11,6 +11,7 @@ import type { WithId } from "../data/common";
 import { NO_TOTALS, bulkEditEvents, datesOnDrop, monthGrid, onDay, setEventDates, totalsByEvent, useEvents, useLinkedOrders, type EventTotals } from "../data/events";
 import { money, toDate } from "../lib/format";
 import { Filters, PageData, explain } from "../ui/bits";
+import { InfoTip } from "../ui/InfoTip";
 import { Select } from "../ui/Select";
 import { Dialog } from "../ui/Dialog";
 import { EventForm } from "./EventForm";
@@ -190,17 +191,22 @@ function EventWindow({ events, totals, currency, canEdit, drag, dragging, onDrop
 
   return (
     <aside ref={windowRef} className={`card event-window${target.over ? " drop-over" : ""}`} aria-label="Events" {...target.props}>
-      <div className="bucket-head"><h2>Events</h2></div>
+      <div className="bucket-head">
+        <h2>Events</h2>
+        {canEdit && events.length > 0 && (
+          <InfoTip label="How to move and tick events">
+            <ul className="tip-list">
+              <li>{TOUCH_ONLY ? "Press and hold an event, then drag it" : "Drag an event"} onto a day to give it a date.</li>
+              <li>Drag it back here to make it TBD again.</li>
+              {!TOUCH_ONLY && <li>To tick several, drag across a blank part of this window or shift-click the tick boxes.</li>}
+            </ul>
+          </InfoTip>
+        )}
+      </div>
       <Filters<Show> label="Show" value={show} onChange={setShow} options={[
         { value: "upcoming", label: `Upcoming (${upcoming.length + tbd.length})` }, { value: "tbd", label: `TBD (${tbd.length})` },
         { value: "past", label: `Past (${past.length})` }, { value: "all", label: `All (${events.length})` },
       ]} />
-      {canEdit && events.length > 0 && (
-        <p className="muted small">
-          {TOUCH_ONLY ? "Press and hold an event, then drag it" : "Drag an event"} onto a day to give it a date. Drag it back here to make it TBD again.
-          {!TOUCH_ONLY && " To tick several, drag across a blank part of this window or shift-click the tick boxes."}
-        </p>
-      )}
       {rows.length === 0 ? (
         <p className="muted bucket-empty">
           {events.length === 0 ? "No events yet. Add one, even before you know the date, then drag it onto the calendar once you do."
