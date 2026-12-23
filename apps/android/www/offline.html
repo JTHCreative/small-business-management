@@ -22,7 +22,10 @@
       // Capacitor puts the live address in WEBVIEW_SERVER_URL.
       var open = function () { location.replace(window.WEBVIEW_SERVER_URL); };
       document.getElementById("retry").onclick = function (e) { e.preventDefault(); open(); };
-      addEventListener("online", open);
+      // Android doesn't tell the page when the internet is back, so look every few seconds.
+      setInterval(function () {
+        fetch(window.WEBVIEW_SERVER_URL, { mode: "no-cors", cache: "no-store" }).then(open, function () {});
+      }, 4000);
     </script>
   </body>
 </html>
