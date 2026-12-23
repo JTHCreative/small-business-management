@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Outpost is offline</title>
+    <style>
+      /* Same cream and cocoa as design/tokens.css; nothing here may need the internet. */
+      :root { color-scheme: light dark; --bg: #f9f9f7; --ink: #3a3532; --btn: #a8423a; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #231f1c; --ink: #f4f3ef; } }
+      body { margin: 0; min-height: 100vh; box-sizing: border-box; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; background: var(--bg); color: var(--ink); font: 16px/1.5 sans-serif; }
+      h1 { margin: 0; font: 500 2rem/1.1 Garamond, Georgia, serif; }
+      p { margin: 0; max-width: 22rem; }
+      a { display: inline-block; padding: 13px 28px; border-radius: 999px; background: var(--btn); color: #fff; text-decoration: none; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>Can't reach Outpost</h1>
+    <p>Check your internet connection. Outpost opens by itself once you're back online.</p>
+    <a id="retry" href="#">Try again</a>
+    <script>
+      // Capacitor puts the live address in WEBVIEW_SERVER_URL.
+      var open = function () { location.replace(window.WEBVIEW_SERVER_URL); };
+      document.getElementById("retry").onclick = function (e) { e.preventDefault(); open(); };
+      addEventListener("online", open);
+    </script>
+  </body>
+</html>

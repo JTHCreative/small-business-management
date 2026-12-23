@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { FONTS, PALETTES, THEMES, type FontChoice, type PaletteChoice } from "@sbm/schema";
+import { matchStatusBar } from "../lib/android";
 import { db } from "../lib/firebase";
 import { useAuth } from "../auth/AuthProvider";
 
@@ -79,7 +80,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const resolved = pref === "system" ? (systemDark ? "dark" : "light") : pref;
-  useEffect(() => { document.documentElement.dataset.theme = resolved; }, [resolved]);
+  useEffect(() => { document.documentElement.dataset.theme = resolved; void matchStatusBar(resolved); }, [resolved]);
   useEffect(() => { document.documentElement.dataset.font = font; }, [font]);
   useEffect(() => { document.documentElement.dataset.palette = palette; }, [palette]);
 

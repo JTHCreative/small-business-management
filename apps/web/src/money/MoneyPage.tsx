@@ -10,6 +10,7 @@ import {
   useTransactions, type Period, type PeriodStats, type TxType,
 } from "../data/money";
 import { money, parseDay, shortDate, titleCase } from "../lib/format";
+import { saveText } from "../lib/saveText";
 import { Filters, PageData, PageTitle, explain } from "../ui/bits";
 import { ColumnChart } from "../ui/ColumnChart";
 import { CategoriesCard } from "./CategoriesCard";
@@ -205,13 +206,7 @@ function Ledger({ period, categories, onAdd }: { period: Period; categories: Wit
     setExportError(null);
     try {
       const all = await fetchAllEntries(businessId, period);
-      const blob = new Blob([entriesToCsv(all, catName)], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `money-${period.key}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await saveText(`money-${period.key}.csv`, "text/csv", entriesToCsv(all, catName));
     } catch (e) {
       setExportError(explain(e, "Couldn't build the export. Try again."));
     } finally {

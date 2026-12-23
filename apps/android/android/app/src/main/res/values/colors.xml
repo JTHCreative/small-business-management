@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From design/tokens.css. -->
+    <color name="tile">#231F1C</color>
+    <color name="ground">#F9F9F7</color>
+    <color name="accent">#A8423A</color>
+</resources>
