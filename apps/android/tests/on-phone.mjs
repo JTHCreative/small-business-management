@@ -150,12 +150,12 @@ async function live() {
   await until("the live site's sign-in screen", () => /welcome back/i.test(screen()), 60);
   shot("live-1-sign-in");
   sh(`am force-stop ${APP}`);
-  sh("svc wifi disable; svc data disable");
-  await sleep(4000);
+  sh("cmd connectivity airplane-mode enable");
+  await until("the phone is offline", () => /Active default network: none/.test(sh("dumpsys connectivity")));
   launch();
   await until("the offline page", () => /reach outpost/i.test(screen()), 60);
   shot("live-2-offline");
-  sh("svc wifi enable; svc data enable");
+  sh("cmd connectivity airplane-mode disable");
   await until("it reopens by itself once online", () => /welcome back/i.test(screen()), 90);
   shot("live-3-back-online");
 }
