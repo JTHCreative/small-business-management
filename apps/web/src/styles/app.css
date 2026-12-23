@@ -792,7 +792,8 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .inventory-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .inventory-main { min-width: 0; display: grid; gap: var(--space-4); }
 .groups-panel { display: grid; gap: var(--space-3); padding: var(--space-4); position: sticky; top: var(--space-4); }
-.groups-panel h2 { margin: 0; font-size: 1rem; }
+.groups-panel h2 { margin: 0; }
+.panel-head { display: flex; align-items: center; gap: var(--space-2); }
 .group-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .group-item { display: flex; align-items: center; border-radius: var(--radius-md); }
 .group-item.on { background: var(--honey); color: var(--on-honey); }
@@ -987,3 +988,42 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .tag-fieldset .chip svg { flex: none; }
 .inventory-main .table th, .inventory-main .table td[data-label="SKU"] { white-space: nowrap; }
 .inventory-main .table td[data-label="Tags"] { min-width: 150px; }
+
+/* ---- Brand guide: sections that open and close ---- */
+.brand-sections { display: grid; }
+.brand-section + .brand-section { border-top: 1px solid var(--line); }
+.brand-section summary { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; cursor: pointer; list-style: none; }
+.brand-section summary::-webkit-details-marker { display: none; }
+.brand-section summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm, 6px); }
+.brand-chevron { flex: none; color: var(--ink-muted); transition: transform 0.15s ease; }
+.brand-section[open] .brand-chevron { transform: rotate(90deg); }
+.brand-section-title { flex: none; font-weight: 600; }
+.brand-preview { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+.brand-section[open] .brand-preview { visibility: hidden; }
+.brand-voice-line { overflow: hidden; text-overflow: ellipsis; }
+.swatch-dot { flex: none; width: 16px; height: 16px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); }
+.brand-section-body { padding: 0 0 var(--space-4) calc(16px + var(--space-3)); }
+.brand-fonts dd { font-size: 1.15rem; }
+
+/* ---- Help behind an "i": shown on hover, focus or tap ---- */
+.info-tip { position: relative; display: inline-flex; }
+.info-tip-button { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: none; color: var(--ink-muted); cursor: help; }
+.info-tip-button:hover, .info-tip.pinned .info-tip-button { color: var(--ink); background: var(--surface-sunken); }
+.info-tip-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.info-tip-body {
+  position: fixed; z-index: 1000; top: 0; left: 0; width: max-content; max-width: min(280px, 80vw);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface-raised); color: var(--ink); box-shadow: var(--shadow-card); font-size: 0.88rem; line-height: 1.45;
+  opacity: 0; visibility: hidden; transform: translateY(-2px); transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+}
+.info-tip:hover .info-tip-body, .info-tip:focus-within .info-tip-body, .info-tip.pinned .info-tip-body { opacity: 1; visibility: visible; transform: none; }
+/* Bullets in the accent orange, like the accent words and the Ask button. */
+.tip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.tip-list li { position: relative; padding-left: 18px; }
+.tip-list li::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--honey); }
+.event-window .bucket-head, .post-bucket .bucket-head { gap: var(--space-2); justify-content: flex-start; }
+
+.tile-label-tip { display: inline-flex; align-items: center; gap: 2px; }
+.tile-label-tip .info-tip-button { width: 22px; height: 22px; }
+.tile-label-tip .info-tip-body { text-transform: none; letter-spacing: normal; font-weight: 400; font-family: var(--font-body); }

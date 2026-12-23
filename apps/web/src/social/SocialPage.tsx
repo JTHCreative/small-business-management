@@ -12,6 +12,7 @@ import {
 import { shortDateTime, titleCase, toDate } from "../lib/format";
 import { Field, Filters, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
+import { InfoTip } from "../ui/InfoTip";
 import { Select } from "../ui/Select";
 
 type Post = WithId<SocialPost>;
@@ -213,10 +214,18 @@ function Bucket({ posts, loading, canEdit, drag, dragging, onOpen, onDrop }: {
     <aside className={`card post-bucket${target.over ? " drop-over" : ""}`} aria-label="Posts" {...target.props}>
       <div className="bucket-head">
         <h2>Posts</h2>
+        {canEdit && (
+          <InfoTip label="How to move posts">
+            <ul className="tip-list">
+              <li>{TOUCH_ONLY ? "Press and hold a post, then drag it" : "Drag a post"} onto a day to give it a date.</li>
+              <li>Drag it onto a status to move it.</li>
+              <li>Drag it back here to take its date off.</li>
+            </ul>
+          </InfoTip>
+        )}
       </div>
       <Filters<"all" | "undated"> label="Show" value={show} onChange={setShow}
         options={[{ value: "all", label: `All (${posts.length})` }, { value: "undated", label: `No date (${undated.length})` }]} />
-      {canEdit && <p className="muted small">{TOUCH_ONLY ? "Press and hold a post, then drag it" : "Drag a post"} onto a day to give it a date, or onto a status to move it. Drag it back here to take its date off.</p>}
       {loading ? <p className="muted" aria-busy="true">Loading…</p> : rows.length === 0 ? (
         <p className="muted bucket-empty">{posts.length === 0 ? "No posts yet. New ones land here." : "Every post has a date."}</p>
       ) : (

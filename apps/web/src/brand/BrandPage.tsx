@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { FileText, Film, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useSessionState } from "../lib/useSessionState";
+import { ChevronRight, FileText, Film, Plus, Trash2, Upload } from "lucide-react";
 import type { Brand } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
@@ -30,40 +31,78 @@ export function BrandPage() {
   );
 }
 
+type Section = "colors" | "fonts" | "voice";
+
+/**
+ * The brand guide, in three sections that open and close: colours, fonts and
+ * voice. Each shows a short preview while closed and has its own Edit, and
+ * which ones are open is remembered for the session.
+ */
 function BrandCard({ brand, canEdit }: { brand: WithId<Brand> | null; canEdit: boolean }) {
-  const [editing, setEditing] = useState(false);
+  const { businessId } = useBusiness();
+  const [editing, setEditing] = useState<Section | "all" | null>(null);
+  const [open, setOpen] = useSessionState<Section[]>(`sbm.brand.open.${businessId}`, ["colors"]);
   const colors = Object.entries(brand?.colors ?? {});
   const fonts = Object.entries(brand?.fonts ?? {});
-  const empty = colors.length === 0 && fonts.length === 0 && !brand?.voice;
+  const voice = brand?.voice ?? "";
+  const empty = colors.length === 0 && fonts.length === 0 && !voice;
+  const toggle = (s: Section, isOpen: boolean) => setOpen((cur) => (isOpen ? [...new Set([...cur, s])] : cur.filter((x) => x !== s)));
+
+  const section = (id: Section, title: string, preview: ReactNode, body: ReactNode, count?: number) => (
+    <details className="brand-section" open={open.includes(id)} onToggle={(e) => toggle(id, (e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
+        <ChevronRight size={16} aria-hidden className="brand-chevron" />
+        <span className="brand-section-title">{title}{count !== undefined && <span className="muted"> ({count})</span>}</span>
+        <span className="brand-preview">{preview}</span>
+        {canEdit && <button type="button" className="btn btn-sm" onClick={(e) => { e.preventDefault(); setEditing(id); }}>Edit</button>}
+      </summary>
+      <div className="brand-section-body">{body}</div>
+    </details>
+  );
+
   return (
-    <div className="card">
+    <div className="card brand-card">
       <div className="card-head">
         <h2>Brand guide</h2>
-        {canEdit && <button className="btn btn-sm" onClick={() => setEditing(true)}>{empty ? "Set up" : "Edit"}</button>}
+        {canEdit && empty && <button className="btn btn-sm" onClick={() => setEditing("all")}>Set up</button>}
       </div>
       {empty ? <p className="muted">Record your colours, fonts and voice so everyone uses the same ones.</p> : (
-        <>
-          {colors.length > 0 && (
-            <div className="swatches">
-              {colors.map(([name, hex]) => (
-                <div key={name} className="swatch">
-                  <span className="swatch-chip" style={{ background: hex }} />
-                  <span className="swatch-name">{name}</span>
-                  <span className="row-sub num">{hex}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {fonts.length > 0 && <dl className="facts">{fonts.map(([use, family]) => <div key={use}><dt>{use} font</dt><dd>{family}</dd></div>)}</dl>}
-          {brand?.voice && <div><p className="eyebrow">Voice</p><p className="prewrap">{brand.voice}</p></div>}
-        </>
+        <div className="brand-sections">
+          {section("colors", "Colours",
+            colors.length ? colors.slice(0, 8).map(([name, hex]) => <span key={name} className="swatch-dot" style={{ background: hex }} title={`${name} ${hex}`} />) : <span className="muted small">None yet</span>,
+            colors.length === 0 ? <p className="muted">No colours yet.</p> : (
+              <div className="swatches">
+                {colors.map(([name, hex]) => (
+                  <div key={name} className="swatch">
+                    <span className="swatch-chip" style={{ background: hex }} />
+                    <span className="swatch-name">{name}</span>
+                    <span className="row-sub num">{hex}</span>
+                  </div>
+                ))}
+              </div>
+            ), colors.length)}
+          {section("fonts", "Fonts",
+            fonts.length ? <span className="muted small">{fonts.map(([, family]) => family).join(" · ")}</span> : <span className="muted small">None yet</span>,
+            fonts.length === 0 ? <p className="muted">No fonts yet.</p> : (
+              <dl className="facts brand-fonts">
+                {fonts.map(([use, family]) => (
+                  <div key={use}><dt>{use}</dt><dd style={{ fontFamily: `"${family}", var(--font-body)` }}>{family}</dd></div>
+                ))}
+              </dl>
+            ), fonts.length)}
+          {section("voice", "Voice",
+            voice ? <span className="muted small brand-voice-line">{voice.split("\n")[0]}</span> : <span className="muted small">Not written yet</span>,
+            voice ? <p className="prewrap">{voice}</p> : <p className="muted">How your brand sounds: words you use, words you don't, the feeling you're after.</p>)}
+        </div>
       )}
-      {editing && <BrandDialog brand={brand} onClose={() => setEditing(false)} />}
+      {editing && <BrandDialog brand={brand} only={editing === "all" ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-function BrandDialog({ brand, onClose }: { brand: WithId<Brand> | null; onClose(): void }) {
+/** Edit the brand guide, or (with `only`) just one of its sections; the others are kept as they are. */
+function BrandDialog({ brand, only, onClose }: { brand: WithId<Brand> | null; only?: Section; onClose(): void }) {
+  const showing = (s: Section) => !only || only === s;
   const user = useUser();
   const { businessId } = useBusiness();
   const [colors, setColors] = useState(() => Object.entries(brand?.colors ?? {}).map(([name, hex], i) => ({ key: i, name, hex })));
@@ -97,9 +136,9 @@ function BrandDialog({ brand, onClose }: { brand: WithId<Brand> | null; onClose(
   }
 
   return (
-    <Dialog title="Brand guide" onClose={onClose}>
+    <Dialog title={only === "colors" ? "Brand colours" : only === "fonts" ? "Brand fonts" : only === "voice" ? "Brand voice" : "Brand guide"} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <div className="form">
+        {showing("colors") && <div className="form">
           <p className="eyebrow">Colours</p>
           {colors.map((c) => (
             <div className="color-row" key={c.key}>
@@ -112,9 +151,9 @@ function BrandDialog({ brand, onClose }: { brand: WithId<Brand> | null; onClose(
           <button type="button" className="btn btn-sm" onClick={() => setColors((cs) => [...cs, { key: next.current++, name: "", hex: "" }])}><Plus size={14} aria-hidden /> Add a colour</button>
           {show && bad.length > 0 && <p className="form-error" role="alert">Each colour needs a name and a hex value like #bf5249.</p>}
           {show && duplicate && <p className="form-error" role="alert">Two colours have the same name.</p>}
-        </div>
-        <Field label="Fonts" hint="Optional. One per line, e.g. Headings: EB Garamond"><textarea rows={3} value={fonts} onChange={(e) => setFonts(e.target.value)} maxLength={600} /></Field>
-        <Field label="Voice" hint="Optional. How your brand sounds."><textarea rows={3} value={voice} onChange={(e) => setVoice(e.target.value)} maxLength={2000} /></Field>
+        </div>}
+        {showing("fonts") && <Field label="Fonts" hint="One per line, e.g. Headings: EB Garamond"><textarea rows={4} value={fonts} onChange={(e) => setFonts(e.target.value)} maxLength={600} autoFocus={only === "fonts"} /></Field>}
+        {showing("voice") && <Field label="Voice" hint="How your brand sounds."><textarea rows={only === "voice" ? 8 : 3} value={voice} onChange={(e) => setVoice(e.target.value)} maxLength={2000} autoFocus={only === "voice"} /></Field>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>

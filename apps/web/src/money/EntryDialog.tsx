@@ -112,7 +112,7 @@ export function EntryDialog({ entry, categories, defaultMonth, defaultType = "ex
             </Select>
           </Field>
         )}
-        {type === "payout" && <p className="muted small">Payouts are your own money moving between accounts, so they don't change what you kept.</p>}
+        {type === "payout" && <p className="muted small">Payouts are your own money moving between accounts, so they don't change your profit.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           {entry && <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)} disabled={busy}>Delete</button>}
