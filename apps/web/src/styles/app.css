@@ -961,3 +961,12 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 @media (max-width: 560px) {
   .import-footer { bottom: calc(var(--space-4) * -1); margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1); padding: var(--space-3) var(--space-4) var(--space-4); }
 }
+
+/* ---- Money: entries coloured by direction ---- */
+.money-in { color: var(--status-good); }
+.money-out { color: var(--status-critical); }
+/* Room for "−$1,234.56" on one line. */
+.table .amount-col { white-space: nowrap; min-width: 9.5ch; }
+/* Money lists read in one font: order links match the typed entries beside them. */
+.money-ledger .primary a { font-family: var(--font-data); font-size: inherit; font-weight: 500; letter-spacing: 0; }
+.money-ledger .primary a:hover { text-decoration: underline; }

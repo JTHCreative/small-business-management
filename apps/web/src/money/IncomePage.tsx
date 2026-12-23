@@ -106,7 +106,7 @@ function SalesList({ entries, channel, setChannel, currency }: { entries: WithId
       )}
       {shown.length === 0 ? <div className="card empty"><p>No sales in this period.</p></div> : (
         <div className="card table-card">
-          <table className="table">
+          <table className="table money-ledger">
             <thead><tr><th>Date</th><th>Sale</th><th>Channel</th><th className="right">Amount</th><th className="narrow" /></tr></thead>
             <tbody>
               {shown.map((e) => (

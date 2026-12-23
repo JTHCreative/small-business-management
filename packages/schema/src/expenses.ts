@@ -13,6 +13,7 @@ export const EXPENSE_CATEGORIES = [
   { id: "pin-production", name: "Pin production", hint: "Pin orders from your manufacturers: the pins, molds, back stamps, screen printing, shipping and customs." },
   { id: "packaging", name: "Packaging supplies", hint: "Pin backs, cello bags, boxes and mailers, filler, labels, thank-you and register cards." },
   { id: "backing-cards", name: "Backing cards", hint: "Printed backing cards, or cardstock and ink for homemade ones." },
+  { id: "stickers", name: "Sticker production", hint: "Everything for making stickers: the Cricut (once), sticker paper, ink and laminate sheets." },
   { id: "tools", name: "Tools and equipment", hint: "One-time buys: paper trimmer, corner rounder, logo stamp, light box." },
   { id: "postage", name: "Postage", hint: "Shipping labels to customers." },
   { id: "ads", name: "Ads and marketing", hint: "Ads, promotions, samples given away." },
