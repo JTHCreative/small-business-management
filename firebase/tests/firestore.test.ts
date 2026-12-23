@@ -405,6 +405,9 @@ describe("5f. inventory groups", () => {
     await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { groupId: "g1", ...restamp(STAFF_A) }));
     await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { groupId: deleteField(), ...restamp(STAFF_A) }));
     await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { groupId: 7, ...restamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { tagIds: ["g1", "g2"], groupId: deleteField(), ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { tagIds: "g1", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { tagIds: Array.from({ length: 31 }, (_, i) => `t${i}`), ...restamp(STAFF_A) }));
     await assertFails(updateDoc(doc(as(VIEWER_A), inA("products/p1")), { groupId: "g1", ...restamp(VIEWER_A) }));
   });
   it("another business's groups are out of reach", async () => {

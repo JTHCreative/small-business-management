@@ -10,7 +10,7 @@ export const GROUP_ICONS = [
 ] as const;
 export type GroupIcon = (typeof GROUP_ICONS)[number];
 
-/** businesses/{b}/groups/{groupId}: a way to sort products on the inventory page (pins, boards, stickers…). */
+/** businesses/{b}/groups/{tagId}: an inventory tag (pins, boards, stickers…), shown with its icon. A product can wear several. Stored as "groups" from when a product had one. */
 export const productGroup = z.object({
   name: z.string().min(1).max(100),
   icon: z.enum(GROUP_ICONS),
@@ -24,7 +24,9 @@ export const product = z.object({
   status: z.enum(PRODUCT_STATUSES),
   description: z.string().optional(),
   category: z.string().optional(),
-  /** The group this product is filed under on the inventory page. Set by hand; syncs leave it alone. */
+  /** The inventory tags this product wears (ids in the groups collection). Set by hand; syncs leave them alone. */
+  tagIds: z.array(z.string()).max(30).optional(),
+  /** Before tags: the one group a product was filed under. Read as its only tag until the product is next saved. */
   groupId: z.string().optional(),
   /** The one manufacturer that makes this pin. Set from its pin orders or by hand; syncs leave it alone. */
   manufacturer: z.string().max(200).optional(),

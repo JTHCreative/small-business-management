@@ -5,7 +5,8 @@ import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { Product, ProductGroup } from "@sbm/schema";
 import type { WithId } from "../data/common";
-import { addLocation, bulkEditProducts, groupCounts, selectionState, setProductGroup, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
+import { addLocation, bulkEditProducts, selectionState, tagCounts, tagIdsOf, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
+import { TagPicker } from "./TagPicker";
 import { parseMoney } from "../lib/money";
 import { useTickRange } from "../lib/tickRange";
 import { useMarquee } from "../lib/useMarquee";
@@ -17,7 +18,7 @@ import { GroupGlyph } from "./groupIcons";
 import { StockBadge } from "./StockBadge";
 import { Select } from "../ui/Select";
 
-type View = "active" | "low" | "out" | "archived";
+type View = "active" | "ok" | "low" | "out" | "archived";
 
 export function InventoryPage() {
   const { businessId, role } = useBusiness();
@@ -57,19 +58,19 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const groups = useMemo(() => (groupsState.status === "ready" ? groupsState.data : []), [groupsState]);
   const [view, setView] = useState<View>("active");
   const [search, setSearch] = useState("");
-  // "all", "none" (ungrouped), or a group's id. A group that was deleted falls back to all.
-  // Groups chosen in the panel, "none" for ungrouped; none chosen means every product. A deleted group drops out.
+  // Tags chosen in the panel, "none" for untagged; none chosen means every product. A deleted tag drops out.
   const [picked, setPicked] = useState<string[]>([]);
   const selected = useMemo(() => picked.filter((id) => id === NONE || groups.some((g) => g.id === id)), [picked, groups]);
-  /** "All products" clears the choice; any other group turns on or off, so several can be shown together. */
+  /** "All products" clears the choice; any other tag turns on or off, and products wearing any tag that's on show. */
   const pick = (id: string) => setPicked((cur) => (id === ALL ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur.filter((x) => x === NONE || groups.some((g) => g.id === x)), id]));
-  const counts_ = useMemo(() => groupCounts(catalog.products, groups.map((g) => g.id)), [catalog.products, groups]);
-  const groupOf = useMemo(() => new Map(catalog.products.map((p) => [p.id, p.groupId ?? ""])), [catalog.products]);
+  const counts_ = useMemo(() => tagCounts(catalog.products, groups.map((g) => g.id)), [catalog.products, groups]);
+  const tagsOf = useMemo(() => new Map(catalog.products.map((p) => [p.id, tagIdsOf(p).filter((t) => groups.some((g) => g.id === t))])), [catalog.products, groups]);
 
   const current = catalog.rows.filter((r) => r.product.status !== "archived");
-  const counts = { low: current.filter((r) => r.state === "low").length, out: current.filter((r) => r.state === "out").length };
+  const counts = { ok: current.filter((r) => r.state === "ok").length, low: current.filter((r) => r.state === "low").length, out: current.filter((r) => r.state === "out").length };
   const options: { value: View; label: string }[] = [
     { value: "active", label: "All" },
+    { value: "ok", label: `In stock (${counts.ok})` },
     { value: "low", label: `Low (${counts.low})` },
     { value: "out", label: `Out of stock (${counts.out})` },
     { value: "archived", label: "Archived" },
@@ -82,14 +83,14 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
     return catalog.rows.filter((r) => {
       const archived = r.product.status === "archived";
       if (view === "archived" ? !archived : archived) return false;
+      if (view === "ok" && r.state !== "ok") return false;
       if (view === "low" && r.state !== "low") return false;
       if (view === "out" && r.state !== "out") return false;
-      const g = groupOf.get(r.product.id) ?? "";
-      const inGroup = groups.some((x) => x.id === g) ? g : NONE;
-      if (selected.length > 0 && !selected.includes(inGroup)) return false;
+      const mine = tagsOf.get(r.product.id) ?? [];
+      if (selected.length > 0 && !(mine.length ? mine.some((t) => selected.includes(t)) : selected.includes(NONE))) return false;
       return !term || `${r.product.name} ${r.variant.name ?? ""} ${r.variant.sku} ${r.product.category ?? ""}`.toLowerCase().includes(term);
     });
-  }, [catalog.rows, view, search, selected, groups, groupOf]);
+  }, [catalog.rows, view, search, selected, tagsOf]);
 
   // Only products on screen are moved, so a tick left behind by a filter change can never move something unseen.
   const visibleProducts = useMemo(() => [...new Set(rows.map((r) => r.product.id))], [rows]);
@@ -119,12 +120,12 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
 
       {rows.length === 0 ? (
         <div className="card empty">
-          <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected.length > 0 && !selected.includes(NONE) ? `Nothing in ${selected.length === 1 ? "this group" : "these groups"} yet. Choose a group in the Group column, or on a product's page.` : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
+          <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected.length > 0 && !selected.includes(NONE) ? `Nothing wears ${selected.length === 1 ? "this tag" : "these tags"} yet. Add tags in the Tags column, or on a product's page.` : view === "ok" ? "Nothing is fully in stock." : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
         </div>
       ) : (
         <div className="card table-card" ref={tableBox}>
           <table className="table">
-            <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th>{groups.length > 0 && <th>Group</th>}<th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
+            <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th><th>Tags</th><th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.variant.id} data-row-id={r.product.id} className={`clickable${ticked.has(r.product.id) ? " ticked" : ""}`} onClick={() => navigate(`/inventory/${r.product.id}`)}>
@@ -138,13 +139,7 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
                     {r.variant.name && <span className="row-sub"> {r.variant.name}</span>}
                     {r.product.status === "draft" && <span className="tag">Draft</span>}
                   </td>
-                  {groups.length > 0 && (
-                    <td data-label="Group">
-                      {canEdit
-                        ? <GroupPicker productId={r.product.id} groupId={groupOf.get(r.product.id) ?? ""} groups={groups} />
-                        : <span>{groups.find((g) => g.id === groupOf.get(r.product.id))?.name ?? <span className="muted">–</span>}</span>}
-                    </td>
-                  )}
+                  <td data-label="Tags"><TagPicker productId={r.product.id} tagIds={tagsOf.get(r.product.id) ?? []} tags={groups} canEdit={canEdit} /></td>
                   <td data-label="SKU" className="num">{r.variant.sku}</td>
                   <td data-label="Price" className="right num">{money(r.variant.price, r.variant.currency || business.currency)}</td>
                   <td data-label="On hand" className="right num">{r.onHand}</td>
@@ -169,10 +164,10 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
 const ALL = "all";
 const NONE = "none";
 
-/** The window on the left: every group, how many products it holds, and the controls to add and edit them. */
+/** The window on the left: every tag, how many products wear it, and the controls to add and edit them. */
 function GroupsPanel({ groups, counts, total, selected, onSelect, onOnly, canEdit }: {
-  groups: WithId<ProductGroup>[]; counts: { byGroup: Map<string, number>; ungrouped: number }; total: number;
-  /** The groups turned on; empty means all products. */
+  groups: WithId<ProductGroup>[]; counts: { byTag: Map<string, number>; untagged: number }; total: number;
+  /** The tags turned on; empty means all products. */
   selected: string[]; onSelect(id: string): void; onOnly(id: string): void; canEdit: boolean;
 }) {
   const isOn = (id: string) => (id === ALL ? selected.length === 0 : selected.includes(id));
@@ -186,16 +181,16 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, onOnly, canEdi
     </li>
   );
   return (
-    <aside className="card groups-panel" aria-label="Groups">
-      <h2>Groups</h2>
-      {groups.length > 1 && <p className="muted small groups-hint">Pick one or more to see them together.</p>}
+    <aside className="card groups-panel" aria-label="Tags">
+      <h2>Tags</h2>
+      {groups.length > 1 && <p className="muted small groups-hint">Pick one or more: products wearing any of them show.</p>}
       <ul className="group-list">
         {item(ALL, "All products", total, <Layers size={16} aria-hidden />)}
-        {groups.map((g) => item(g.id, g.name, counts.byGroup.get(g.id) ?? 0, <GroupGlyph icon={g.icon} />, g))}
-        {groups.length > 0 && (counts.ungrouped > 0 || selected.includes(NONE)) && item(NONE, "Ungrouped", counts.ungrouped, <span className="group-dot" aria-hidden />)}
+        {groups.map((g) => item(g.id, g.name, counts.byTag.get(g.id) ?? 0, <GroupGlyph icon={g.icon} />, g))}
+        {groups.length > 0 && (counts.untagged > 0 || selected.includes(NONE)) && item(NONE, "Untagged", counts.untagged, <span className="group-dot" aria-hidden />)}
       </ul>
-      {groups.length === 0 && <p className="muted small">Make groups like pins, boards or stickers to sort your products.</p>}
-      {canEdit && <button type="button" className="btn" onClick={() => setDialog("new")}><Plus size={15} aria-hidden /> New group</button>}
+      {groups.length === 0 && <p className="muted small">Make tags like pins, boards, stickers or dogs. A product can wear several.</p>}
+      {canEdit && <button type="button" className="btn" onClick={() => setDialog("new")}><Plus size={15} aria-hidden /> New tag</button>}
       {dialog && (
         <GroupDialog
           group={dialog === "new" ? undefined : dialog}
@@ -210,7 +205,7 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, onOnly, canEdi
 
 type BulkField = ProductBulkChange["field"];
 const BULK_FIELDS: { value: BulkField; label: string }[] = [
-  { value: "group", label: "Group" }, { value: "status", label: "Status" }, { value: "category", label: "Category" },
+  { value: "addTag", label: "Add a tag" }, { value: "removeTag", label: "Remove a tag" }, { value: "status", label: "Status" }, { value: "category", label: "Category" },
   { value: "price", label: "Price" }, { value: "cost", label: "Cost" },
 ];
 const STATUS_WORD: Record<Product["status"], string> = { active: "Active", draft: "Draft", archived: "Archived" };
@@ -225,7 +220,7 @@ function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
 }) {
   const user = useUser();
   const { businessId, business } = useBusiness();
-  const [field, setField] = useState<BulkField>("group");
+  const [field, setField] = useState<BulkField>("addTag");
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +232,7 @@ function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
   const amount = field === "price" || field === "cost" ? parseMoney(value) : null;
   const change = ((): ProductBulkChange | null => {
     switch (field) {
-      case "group": return { field, groupId: value || null };
+      case "addTag": case "removeTag": return value ? { field, tagId: value } : null;
       case "status": return { field, status: value as Product["status"] };
       case "category": return { field, category: value };
       case "price": return amount === null || amount < 0 ? null : { field, price: amount };
@@ -246,7 +241,8 @@ function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
   })();
   const words = (): string => {
     switch (field) {
-      case "group": return groups.find((g) => g.id === value)?.name ? `moved to ${groups.find((g) => g.id === value)!.name}` : "taken out of their groups";
+      case "addTag": return `tagged “${groups.find((g) => g.id === value)?.name ?? ""}”`;
+      case "removeTag": return `untagged “${groups.find((g) => g.id === value)?.name ?? ""}”`;
       case "status": return `set to ${STATUS_WORD[value as Product["status"]].toLowerCase()}`;
       case "category": return value.trim() ? `put in category “${value.trim()}”` : "given no category";
       case "price": return `priced at ${money(amount ?? 0, business.currency)}`;
@@ -277,9 +273,9 @@ function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
         </Select>
       </label>
       <label className="bulk-target">to
-        {field === "group" && (
-          <Select aria-label="New group" value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}>
-            <option value="">No group</option>
+        {(field === "addTag" || field === "removeTag") && (
+          <Select aria-label={field === "addTag" ? "Tag to add" : "Tag to remove"} value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}>
+            <option value="">Choose a tag</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </Select>
         )}
@@ -306,29 +302,6 @@ function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
       {(field === "price" || field === "cost") && value.trim() !== "" && amount === null && <span className="form-error small" role="alert">Type an amount, like 12.50.</span>}
       {error && <span className="form-error small" role="alert">{error}</span>}
     </div>
-  );
-}
-
-/** Which group a product is in, changed in place. */
-function GroupPicker({ productId, groupId, groups }: { productId: string; groupId: string; groups: WithId<ProductGroup>[] }) {
-  const user = useUser();
-  const { businessId } = useBusiness();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function change(value: string) {
-    setBusy(true); setError(null);
-    try { await setProductGroup(businessId, user.uid, productId, value || null); }
-    catch (e) { setError(explain(e, "Couldn't change the group.")); }
-    finally { setBusy(false); }
-  }
-  return (
-    <span onClick={(e) => e.stopPropagation()}>
-      <Select look="inline" aria-label="Group" value={groups.some((g) => g.id === groupId) ? groupId : ""} disabled={busy} onChange={(e) => change(e.target.value)}>
-        <option value="">No group</option>
-        {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-      </Select>
-      {error && <span className="form-error small" role="alert">{error}</span>}
-    </span>
   );
 }
 

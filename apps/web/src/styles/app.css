@@ -977,3 +977,13 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .col-edit-btn { width: 30px; height: 30px; min-height: 30px; color: var(--ink-muted); }
 .col-edit-btn.on { background: var(--honey); color: var(--on-honey); }
 .arrange-hint { margin: 0; padding: var(--space-2) var(--space-3) 0; }
+
+/* ---- Inventory: tags ---- */
+.inv-tag { gap: 4px; }
+.inv-tag svg { width: 12px; height: 12px; }
+.tag-options button svg { flex: none; color: var(--ink-muted); }
+.tag-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.tag-fieldset legend { font-size: var(--text-small); font-weight: 600; color: var(--ink-soft); text-transform: var(--ui-case); margin-bottom: var(--space-1); }
+.tag-fieldset .chip svg { flex: none; }
+.inventory-main .table th, .inventory-main .table td[data-label="SKU"] { white-space: nowrap; }
+.inventory-main .table td[data-label="Tags"] { min-width: 150px; }

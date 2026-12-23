@@ -3,8 +3,9 @@ import { useBusiness } from "../business/BusinessProvider";
 import { useGroups } from "../data/inventory";
 import { Field } from "../ui/bits";
 import { Select } from "../ui/Select";
+import { GroupGlyph } from "./groupIcons";
 
-export type ProductFields = { name: string; category: string; description: string; status: Product["status"]; groupId: string };
+export type ProductFields = { name: string; category: string; description: string; status: Product["status"]; tagIds: string[] };
 
 export function ProductFieldset({ value, onChange, nameError }: {
   value: ProductFields; onChange(v: ProductFields): void; nameError?: string | null;
@@ -26,12 +27,21 @@ export function ProductFieldset({ value, onChange, nameError }: {
         </Field>
       </div>
       {groups.status === "ready" && groups.data.length > 0 && (
-        <Field label="Group" hint="Optional. Where it shows on the inventory page.">
-          <Select value={groups.data.some((g) => g.id === value.groupId) ? value.groupId : ""} onChange={set("groupId")}>
-            <option value="">No group</option>
-            {groups.data.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </Select>
-        </Field>
+        <fieldset className="field tag-fieldset">
+          <legend>Tags</legend>
+          <div className="chip-row" role="group" aria-label="Tags">
+            {groups.data.map((g) => {
+              const on = value.tagIds.includes(g.id);
+              return (
+                <button key={g.id} type="button" className={`chip${on ? " chip-on" : ""}`} aria-pressed={on}
+                  onClick={() => onChange({ ...value, tagIds: on ? value.tagIds.filter((t) => t !== g.id) : [...value.tagIds, g.id] })}>
+                  <GroupGlyph icon={g.icon} size={14} /> {g.name}
+                </button>
+              );
+            })}
+          </div>
+          <small className="muted">Optional. Pick any number; they sort it on the inventory page.</small>
+        </fieldset>
       )}
       <Field label="Description" hint="Optional"><textarea rows={2} value={value.description} onChange={set("description")} maxLength={2000} /></Field>
     </>

@@ -8,7 +8,7 @@ import { Field, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
 import { GROUP_ICON_INFO } from "./groupIcons";
 
-/** Create or edit a group: a name and one of 25 icons. Editing can also delete it. */
+/** Create or edit an inventory tag: a name and one of 25 icons. Editing can also delete it. */
 export function GroupDialog({ group, taken, onClose, onSaved }: {
   group?: WithId<ProductGroup>; /** Names already in use, to stop duplicates. */ taken: string[]; onClose(): void; onSaved(id: string): void;
 }) {
@@ -21,8 +21,8 @@ export function GroupDialog({ group, taken, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = name.trim();
-  const nameError = !trimmed ? "Give the group a name"
-    : taken.some((t) => t.toLowerCase() === trimmed.toLowerCase() && t.toLowerCase() !== group?.name.toLowerCase()) ? "You already have a group with that name" : null;
+  const nameError = !trimmed ? "Give the tag a name"
+    : taken.some((t) => t.toLowerCase() === trimmed.toLowerCase() && t.toLowerCase() !== group?.name.toLowerCase()) ? "You already have a tag with that name" : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -42,11 +42,11 @@ export function GroupDialog({ group, taken, onClose, onSaved }: {
     if (!group) return;
     setBusy(true); setError(null);
     try { await deleteGroup(businessId, user.uid, group.id); onClose(); }
-    catch (err) { setError(explain(err, "Couldn't delete this group.")); setBusy(false); }
+    catch (err) { setError(explain(err, "Couldn't delete this tag.")); setBusy(false); }
   }
 
   return (
-    <Dialog title={group ? "Edit group" : "New group"} onClose={onClose}>
+    <Dialog title={group ? "Edit tag" : "New tag"} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <Field label="Name" error={show ? nameError : null}>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus placeholder="e.g. Pins" />
@@ -68,9 +68,9 @@ export function GroupDialog({ group, taken, onClose, onSaved }: {
         {error && <p className="form-error" role="alert">{error}</p>}
         {confirming ? (
           <div className="dialog-actions">
-            <span className="muted">Delete “{group?.name}”? Its products stay, just ungrouped.</span>
+            <span className="muted">Delete “{group?.name}”? Its products stay; they just stop wearing it.</span>
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy}>Keep it</button>
-            <button type="button" className="btn btn-primary" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete group"}</button>
+            <button type="button" className="btn btn-primary" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete tag"}</button>
           </div>
         ) : (
           <div className="dialog-actions">
