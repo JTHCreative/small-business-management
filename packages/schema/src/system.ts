@@ -57,6 +57,8 @@ export const assistantUsage = z.object({
   outputTokens: z.number().int(),
   cacheReadTokens: z.number().int(),
   cacheWriteTokens: z.number().int(),
+  /** Web searches made while finding events. Absent until the first one. */
+  webSearches: z.number().int().optional(),
   updatedAt: timestamp,
 });
 export type AssistantUsage = z.infer<typeof assistantUsage>;
@@ -65,10 +67,11 @@ export type AssistantUsage = z.infer<typeof assistantUsage>;
  * Rough cost in US cents, from published per-token prices for the model the
  * assistant uses. An estimate for the owner's benefit, not a bill.
  */
-export function estimateAssistantCostCents(u: Pick<AssistantUsage, "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens">): number {
+export function estimateAssistantCostCents(u: Pick<AssistantUsage, "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens" | "webSearches">): number {
   const perMillion = { input: 400, output: 2000, cacheRead: 20, cacheWrite: 500 }; // cents per million tokens
+  const perSearch = 1; // cents: $10 per 1,000 web searches
   return Math.round((u.inputTokens * perMillion.input + u.outputTokens * perMillion.output
-    + u.cacheReadTokens * perMillion.cacheRead + u.cacheWriteTokens * perMillion.cacheWrite) / 1_000_000);
+    + u.cacheReadTokens * perMillion.cacheRead + u.cacheWriteTokens * perMillion.cacheWrite) / 1_000_000 + (u.webSearches ?? 0) * perSearch);
 }
 
 /** businesses/{b}/assistantThreads/{threadId}/messages/{messageId} */

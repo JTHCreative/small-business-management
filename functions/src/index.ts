@@ -6,6 +6,7 @@ import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { AskError, handleAsk } from "./luna/ask";
+import { handleFindEvents } from "./luna/findEvents";
 import { practiceModel } from "./luna/practice";
 import { syncBusinessName, syncMembership } from "./members";
 import { claudeModel, type Model } from "./luna/run";
@@ -63,6 +64,17 @@ export const askAssistant = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSecond
   } catch (error) {
     if (error instanceof AskError) throw new HttpsError(error.code, error.message);
     console.error("askAssistant failed", error);
+    throw new HttpsError("internal", "Something went wrong. Try again.");
+  }
+});
+
+/** "Find events" on the Events page: a web search for places to sell near a zip code or town. Staff and owners. */
+export const findEvents = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: "512MiB" }, async (request) => {
+  try {
+    return await handleFindEvents(db, assistantModel(), request.auth?.uid, request.data);
+  } catch (error) {
+    if (error instanceof AskError) throw new HttpsError(error.code, error.message);
+    console.error("findEvents failed", error);
     throw new HttpsError("internal", "Something went wrong. Try again.");
   }
 });

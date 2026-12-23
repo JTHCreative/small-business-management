@@ -54,9 +54,27 @@ function describe(json: string): string {
 const NOTICE = "[Practice mode: no Claude key is set, so this is a scripted reply, not a real answer.]";
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Made-up events for "Find events", so the screen can be tried without a key or a real search. */
+function practiceEvents(request: ModelRequest): Msg {
+  const today = /Today is (\d{4}-\d{2}-\d{2})/.exec(lastText(request))?.[1] ?? new Date().toISOString().slice(0, 10);
+  const day = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const url = (n: number) => `https://example.com/practice-event-${n}`;
+  const blank = { end_day: null, start_time: null, end_time: null, date_note: null, booth_fee: null, apply_by: null, vendors: "unknown", summary: null };
+  const events = [
+    { ...blank, name: "Practice Craft Fair", location: "Town Hall, Sampleville", start_day: day(20), start_time: "10:00", end_time: "16:00", booth_fee: "$60", apply_by: day(10), vendors: "open", summary: "A made-up event. Practice mode does not search the web.", url: url(1) },
+    { ...blank, name: "Practice Weekend Market", location: "Main Street, Sampleville", start_day: day(34), end_day: day(35), vendors: "closed", summary: "Another made-up event, over two days.", url: url(2) },
+    { ...blank, name: "Practice Makers Night", location: "Sampleville", start_day: null, date_note: "Usually the first Friday of the month", url: url(3) },
+  ];
+  return message([
+    { type: "web_search_tool_result", tool_use_id: "srvtoolu_practice", content: events.map((e) => ({ type: "web_search_result", url: e.url, title: e.name, encrypted_content: "", page_age: null })) },
+    { type: "tool_use", id: "toolu_practice_events", name: "report_events", input: { place: "Sampleville (practice mode)", events } },
+  ], "tool_use");
+}
+
 export function practiceModel(): Model {
   return {
     async stream(request, onText) {
+      if ((request.tools ?? []).some((t) => "name" in t && t.name === "report_events")) { await pause(1200); return practiceEvents(request); }
       const results = toolResults(request);
       const say = async (text: string) => {
         for (const word of text.split(/(?<=\s)/)) { onText(word); await pause(12); }

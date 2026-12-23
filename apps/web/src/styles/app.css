@@ -743,6 +743,12 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .event-card.past { background: var(--surface-sunken); border-color: transparent; }
 .event-card.tbd { border-style: dashed; }
 .event-row { position: relative; }
+.new-event-head { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.event-notes { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.found-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.found-event { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.found-event > div:first-child { flex: 1 1 260px; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.found-event p { margin: 0; }
 /* The tick box sits in the card's top right corner, outside the link so ticking never opens the event. */
 .event-tick { position: absolute; top: 10px; right: 10px; z-index: 1; margin: 0; }
 .event-row:has(.event-tick) .event-card { padding-right: calc(var(--space-3) + 20px); }

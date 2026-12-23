@@ -14,6 +14,7 @@ every tool is read-only.
 |---|---|
 | Money summary, daily sales, ledger entries | staff and owners |
 | Orders, one order, stock, best sellers | everyone |
+| Find events on the web (from the Events page, not the chat) | staff and owners |
 | Coming up (deliverables, posts; legal renewals for staff and owners) | everyone |
 
 Viewers are not given the money tools at all, matching the security rules.
@@ -35,6 +36,27 @@ Viewers are not given the money tools at all, matching the security rules.
 
 Code: [`functions/src/luna`](../functions/src/luna). Tests:
 [`functions/tests/luna.test.ts`](../functions/tests/luna.test.ts).
+
+## Finding events
+
+**Find events** on the Events page takes a zip code or town, a distance and how
+far ahead to look. The `findEvents` function
+([`findEvents.ts`](../functions/src/luna/findEvents.ts)) has Claude search the web
+for craft fairs, markets and festivals, and shows the list. Nothing is saved until
+someone presses **Add**; an event with no known day is added as TBD.
+
+- Owners and staff only, the same people who can add events.
+- Only the place, distance and dates are sent. No business records are.
+- Every event must link to a page the search really returned, or it is dropped.
+  Dates, fees and deadlines are still read off web pages by the assistant, so
+  the screen asks people to check the event's own page.
+- It reads search results; it does not crawl event sites. There is no VendorsMap
+  connection: their terms ask for permission first, and no public API was found.
+- Each press counts as one question toward the monthly limit, but costs more than
+  an ordinary one: web searches are about 1 cent each (up to 8 per request to
+  Claude, and a long search can take up to 3 requests) plus the text read.
+- Web search must be allowed in the Anthropic Console (Settings, Capabilities).
+  It is on unless someone turned it off.
 
 ## Setting it up
 

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Timestamp, deleteDoc, deleteField, getDocs, limit, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
-import type { Order, ShopEvent } from "@sbm/schema";
-import { db } from "../lib/firebase";
+import { httpsCallable } from "firebase/functions";
+import type { FindEventsInput, FindEventsResult, FoundEvent, Order, ShopEvent } from "@sbm/schema";
+import { db, functions } from "../lib/firebase";
 import { col, compact, newId, onCreate, onUpdate, ref } from "./common";
 import { useLiveDoc, useLiveQuery } from "./useLive";
 
@@ -193,4 +194,45 @@ export async function bulkEditEvents(businessId: string, uid: string, ids: strin
     await batch.commit();
   }
   return ids.length;
+}
+
+// ------------------------------------------------------------------ finding events on the web
+
+const callFind = httpsCallable<FindEventsInput, FindEventsResult>(functions, "findEvents", { timeout: 310_000 });
+/** Ask the assistant to search the web for places to sell. Takes a minute or two; rejects with a message `askFailure` can read. */
+export const findEvents = async (input: FindEventsInput): Promise<FindEventsResult> => (await callFind(input)).data;
+
+/** A YYYY-MM-DD day as local midnight, so it is the same day wherever it is shown. */
+export function dayToDate(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function atTime(day: string, time: string | null, otherwiseHour: number): Date {
+  const d = dayToDate(day);
+  const [h, min] = time ? time.split(":").map(Number) : [otherwiseHour, 0];
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, min);
+}
+
+/**
+ * A found event as one of ours. No known day means TBD. Opening time falls back
+ * to 9am, as for an event dropped on a day; a last day with no closing time ends
+ * at 5pm. The fee, deadline and link go in the notes.
+ */
+export function foundToInput(f: FoundEvent): EventInput {
+  const startsAt = f.startDay ? atTime(f.startDay, f.startTime, DEFAULT_START_HOUR) : undefined;
+  const end = f.startDay && (f.endDay || f.endTime) ? atTime(f.endDay ?? f.startDay, f.endTime, 17) : undefined;
+  const notes = [
+    f.summary,
+    f.dateNote && `When: ${f.dateNote}`,
+    f.boothFee && `Booth fee: ${f.boothFee}`,
+    f.applyBy && `Apply by: ${dayToDate(f.applyBy).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`,
+    `Found at: ${f.url}`,
+  ].filter(Boolean).join("\n");
+  return { name: f.name, location: f.location ?? undefined, startsAt, endsAt: startsAt && end && end > startsAt ? end : undefined, notes: notes.slice(0, 5000) };
+}
+
+/** Whether a found event is already in the list: the same name, on the same day (or both without one). */
+export function alreadyAdded(f: FoundEvent, events: Pick<ShopEvent, "name" | "startsAt">[], toDate: (v: unknown) => Date | undefined): boolean {
+  const day = f.startDay ? dayToDate(f.startDay).toDateString() : undefined;
+  return events.some((e) => e.name.trim().toLowerCase() === f.name.trim().toLowerCase() && toDate(e.startsAt)?.toDateString() === day);
 }

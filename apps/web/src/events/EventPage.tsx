@@ -6,7 +6,7 @@ import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { deleteEvent, eventTotals, useEvent, useEventOrders } from "../data/events";
 import { money, shortDate, titleCase, toDate } from "../lib/format";
 import { StatusBadge } from "../orders/StatusBadge";
-import { BackLink, PageData, explain } from "../ui/bits";
+import { BackLink, Linked, PageData, explain } from "../ui/bits";
 import { Dialog } from "../ui/Dialog";
 import { EventForm } from "./EventForm";
 import { eventWhen } from "./EventsPage";
@@ -45,7 +45,7 @@ export function EventPage() {
               {hasRole(role, "owner") && <button className="btn" onClick={() => setDeleting(true)}><Trash2 size={15} aria-hidden /> Delete</button>}
             </div>
             <p className="muted">{eventWhen(e)}{e.location && <> · <MapPin size={13} aria-hidden /> {e.location}</>}</p>
-            {e.notes && <p className="card">{e.notes}</p>}
+            {e.notes && <div className="card"><p className="event-notes"><Linked text={e.notes} /></p></div>}
 
             <div className="stat-row">
               <div className="card stat"><span className="muted">Orders</span><strong>{totals?.orders ?? "…"}</strong></div>

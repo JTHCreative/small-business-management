@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { datesOnDrop, eventTotals, fromLocalInput, monthGrid, onDay, toLocalInput, totalsByEvent } from "./events";
+import type { FoundEvent } from "@sbm/schema";
+import { alreadyAdded, datesOnDrop, eventTotals, foundToInput, fromLocalInput, monthGrid, onDay, toLocalInput, totalsByEvent } from "./events";
 
 const order = (status: string, total: number, extra: object = {}) => ({ status: status as never, total, ...extra });
 const toDate = (v: unknown) => (v instanceof Date ? v : undefined);
@@ -85,5 +86,28 @@ describe("datesOnDrop", () => {
   });
   it("keeps a single-moment event single", () => {
     expect(datesOnDrop({ startsAt: new Date(2026, 5, 14, 18, 0) }, new Date(2026, 5, 20), toDate)).toEqual({ startsAt: new Date(2026, 5, 20, 18, 0) });
+  });
+});
+
+describe("events found on the web", () => {
+  const found = (over: Partial<FoundEvent> = {}): FoundEvent => ({ name: "Winter Fair", location: "Hall", startDay: "2027-01-09", endDay: null, startTime: "10:00", endTime: "16:00",
+    dateNote: null, boothFee: "$50", applyBy: null, vendors: "open", summary: null, url: "https://fair.example/winter", ...over });
+  it("keeps the days and times given, and puts the fee and link in the notes", () => {
+    expect(foundToInput(found())).toEqual({ name: "Winter Fair", location: "Hall", startsAt: new Date(2027, 0, 9, 10, 0), endsAt: new Date(2027, 0, 9, 16, 0),
+      notes: "Booth fee: $50\nFound at: https://fair.example/winter" });
+  });
+  it("fills in missing times, and leaves an event with no day TBD", () => {
+    expect(foundToInput(found({ startTime: null, endTime: null }))).toMatchObject({ startsAt: new Date(2027, 0, 9, 9, 0), endsAt: undefined });
+    expect(foundToInput(found({ endDay: "2027-01-10", endTime: null }))).toMatchObject({ endsAt: new Date(2027, 0, 10, 17, 0) });
+    expect(foundToInput(found({ startDay: null }))).toMatchObject({ startsAt: undefined, endsAt: undefined });
+  });
+  it("never ends before it starts", () => {
+    expect(foundToInput(found({ startTime: "18:00", endTime: "02:00" })).endsAt).toBeUndefined();
+  });
+  it("knows which are already in the list", () => {
+    const mine = [{ name: "winter fair ", startsAt: new Date(2027, 0, 9, 8, 0) as never }];
+    expect(alreadyAdded(found(), mine, toDate)).toBe(true);
+    expect(alreadyAdded(found({ startDay: "2028-01-08" }), mine, toDate)).toBe(false);
+    expect(alreadyAdded(found({ startDay: null }), [{ name: "Winter Fair" }], toDate)).toBe(true);
   });
 });
