@@ -1,14 +1,21 @@
 import { useMemo, useState } from "react";
 import { Lock, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { query, where, orderBy, limit } from "firebase/firestore";
-import type { Transaction } from "@sbm/schema";
+import { Timestamp, query, where, orderBy, limit } from "firebase/firestore";
+import type { Order, Transaction } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import { col, type WithId } from "../data/common";
 import { periodLabel, periodRange, usePeriodStats, type Period } from "../data/money";
 import { useLiveQuery } from "../data/useLive";
 import { money, parseDay, shortDate, titleCase } from "../lib/format";
-import { Filters, PageData } from "../ui/bits";
+import { PageData } from "../ui/bits";
+import { Select } from "../ui/Select";
+import { useCatalog } from "../data/inventory";
+import { useEvents } from "../data/events";
+import { useOrderTags } from "../data/orders";
+import { eventLabel } from "../orders/EventPicker";
+import { DateFilterButton, TagFilterButton } from "../orders/FilterButtons";
+import { ANY_DATE, NO_TAGS, isDateActive, matchesDate, matchesTags, type DateFilter, type TagFilter } from "../orders/filters";
 import { EntryDialog } from "./EntryDialog";
 import { useMoney } from "./MoneyPage";
 
@@ -32,7 +39,6 @@ export function IncomePage() {
   const { period, categories } = useMoney();
   const stats = usePeriodStats(businessId, period);
   const income = useIncome(businessId, period);
-  const [channel, setChannel] = useState("all");
   const [adding, setAdding] = useState(false);
   const cur = business.currency;
   const exact = (n: number) => money(n, cur);
@@ -87,41 +93,104 @@ export function IncomePage() {
         {hasRole(role, "staff") && <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Add income</button>}
       </div>
       <PageData state={income}>
-        {(entries) => <SalesList entries={entries} channel={channel} setChannel={setChannel} currency={cur} />}
+        {(entries) => <SalesList entries={entries} period={period} currency={cur} />}
       </PageData>
       {adding && <EntryDialog categories={categories} defaultType="income" defaultMonth={period.kind === "month" ? period.key : undefined} onClose={() => setAdding(false)} />}
     </>
   );
 }
 
-function SalesList({ entries, channel, setChannel, currency }: { entries: WithId<Transaction>[]; channel: string; setChannel(c: string): void; currency: string }) {
+/** The orders placed in a period, by id, so each sale can be filtered by what its order holds. A day either side covers time zones. */
+function usePeriodOrders(businessId: string, p: Period) {
+  const { from, to } = periodRange(p);
+  const start = Timestamp.fromDate(new Date(parseDay(from).getTime() - 86_400_000));
+  const end = Timestamp.fromDate(new Date(parseDay(to).getTime() + 2 * 86_400_000));
+  const state = useLiveQuery<Order>(
+    () => query(col(businessId, "orders"), where("placedAt", ">=", start), where("placedAt", "<", end), orderBy("placedAt", "desc"), limit(3000)),
+    [businessId, from, to],
+  );
+  return useMemo(() => new Map(state.status === "ready" ? state.data.map((o) => [o.id, o]) : []), [state]);
+}
+
+/**
+ * Every sale in the period, with the Orders filters: item, event, channel,
+ * dates (within the period picked above) and tags. Money in that isn't an
+ * order shows only while no item, event or tag is chosen.
+ */
+function SalesList({ entries, period, currency }: { entries: WithId<Transaction>[]; period: Period; currency: string }) {
+  const { businessId } = useBusiness();
+  const orders = usePeriodOrders(businessId, period);
+  const [item, setItem] = useState("");
+  const [eventId, setEventId] = useState("");
+  const [channel, setChannel] = useState("all");
+  const [dates, setDates] = useState<DateFilter>(ANY_DATE);
+  const [tagFilter, setTagFilter] = useState<TagFilter>(NO_TAGS);
+  const catalog = useCatalog(businessId);
+  const itemOptions = useMemo(() => (catalog.status === "ready"
+    ? catalog.data.rows.map((r) => ({ value: r.variant.id, label: [r.product.name, r.variant.name].filter(Boolean).join(" – ") || r.variant.sku }))
+    : []), [catalog]);
+  const eventsState = useEvents(businessId);
+  const events = useMemo(() => (eventsState.status === "ready" ? eventsState.data.filter((e) => !e.deletedAt) : []), [eventsState]);
+  const eventNames = useMemo(() => new Map(events.map((e) => [e.id, e.name])), [events]);
+  const tagsState = useOrderTags(businessId);
+  const allTags = useMemo(() => (tagsState.status === "ready" ? tagsState.data.map((t) => t.name) : [])
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })), [tagsState]);
   const channels = [...new Set(entries.map((e) => e.channel ?? "other"))].sort();
-  const shown = channel === "all" ? entries : entries.filter((e) => (e.channel ?? "other") === channel);
+
+  const byOrder = !!item || !!eventId || tagFilter.tags.length > 0;
+  const shown = entries.filter((e) => {
+    if (channel !== "all" && (e.channel ?? "other") !== channel) return false;
+    if (!matchesDate(dates, parseDay(e.date))) return false;
+    if (!byOrder) return true;
+    const o = e.orderId ? orders.get(e.orderId) : undefined;
+    if (!o) return false;
+    return (!item || (o.itemKeys ?? []).includes(item)) && (!eventId || o.eventId === eventId) && matchesTags(tagFilter, o.tags);
+  });
   const total = shown.reduce((n, e) => n + e.amount, 0);
+  const filtered = byOrder || channel !== "all" || isDateActive(dates);
+
   return (
     <>
-      {channels.length > 1 && (
-        <Filters<string> label="Channel" value={channels.includes(channel) ? channel : "all"} onChange={setChannel}
-          options={[{ value: "all", label: `All (${entries.length})` }, ...channels.map((c) => ({ value: c, label: `${titleCase(c)} (${entries.filter((e) => (e.channel ?? "other") === c).length})` }))]} />
-      )}
-      {shown.length === 0 ? <div className="card empty"><p>No sales in this period.</p></div> : (
+      <div className="filter-row">
+        <Select aria-label="Item" className={item ? "is-active" : undefined} value={item} onChange={(e) => setItem(e.target.value)}>
+          <option value="">All items</option>
+          {itemOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
+        <Select aria-label="Event" className={eventId ? "is-active" : undefined} value={eventId} onChange={(e) => setEventId(e.target.value)}>
+          <option value="">All events</option>
+          {events.map((e) => <option key={e.id} value={e.id}>{eventLabel(e)}</option>)}
+        </Select>
+        <Select aria-label="Channel" className={channel !== "all" ? "is-active" : undefined} value={channels.includes(channel) ? channel : "all"} onChange={(e) => setChannel(e.target.value)}>
+          <option value="all">All channels</option>
+          {channels.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
+        </Select>
+        <DateFilterButton value={dates} onChange={setDates} />
+        <TagFilterButton value={tagFilter} allTags={allTags} onChange={setTagFilter} />
+      </div>
+      {isDateActive(dates) && <p className="muted small">Dates narrow the sales within {periodLabel(period)}. Pick Year above to choose across a whole year.</p>}
+      {shown.length === 0 ? <div className="card empty"><p>{filtered ? "No sales match these filters." : "No sales in this period."}</p></div> : (
         <div className="card table-card">
-          <table className="table">
-            <thead><tr><th>Date</th><th>Sale</th><th>Channel</th><th className="right">Amount</th><th className="narrow" /></tr></thead>
+          <table className="table money-ledger">
+            <thead><tr><th>Date</th><th>Sale</th><th>Client</th><th>Channel</th><th className="right amount-col">Amount</th><th className="narrow" /></tr></thead>
             <tbody>
-              {shown.map((e) => (
-                <tr key={e.id}>
-                  <td data-label="Date">{shortDate(parseDay(e.date))}</td>
-                  <td data-label="Sale" className="primary">
-                    {e.orderId ? <Link to={`/orders/${e.orderId}`}>{e.channel ? `${titleCase(e.channel)} order` : "Order"}</Link> : <span>{e.description || "Money in"}</span>}
-                  </td>
-                  <td data-label="Channel">{titleCase(e.channel ?? "other")}</td>
-                  <td data-label="Amount" className="right num">{money(e.amount, e.currency || currency)}</td>
-                  <td className="narrow right">{e.auto && <span className="muted" title="Kept in step with its order automatically"><Lock size={14} aria-label="From an order" /></span>}</td>
-                </tr>
-              ))}
+              {shown.map((e) => {
+                const o = e.orderId ? orders.get(e.orderId) : undefined;
+                return (
+                  <tr key={e.id}>
+                    <td data-label="Date">{shortDate(parseDay(e.date))}</td>
+                    <td data-label="Sale" className="primary">
+                      {e.orderId ? <Link to={`/orders/${e.orderId}`}>{e.channel ? `${titleCase(e.channel)} order` : "Order"}</Link> : <span>{e.description || "Money in"}</span>}
+                      {o?.eventId && <span className="row-sub"> · {eventNames.get(o.eventId) ?? "Event"}</span>}
+                    </td>
+                    <td data-label="Client">{o?.customerName || (e.orderId ? "Walk-up sale" : <span className="muted">–</span>)}</td>
+                    <td data-label="Channel">{titleCase(e.channel ?? "other")}</td>
+                    <td data-label="Amount" className="right num amount-col money-in">{money(e.amount, e.currency || currency)}</td>
+                    <td className="narrow right">{e.auto && <span className="muted" title="Kept in step with its order automatically"><Lock size={14} aria-label="From an order" /></span>}</td>
+                  </tr>
+                );
+              })}
             </tbody>
-            <tfoot><tr className="total"><td colSpan={3}>Total{channel !== "all" ? ` from ${titleCase(channel)}` : ""}</td><td className="right num">{money(total, currency)}</td><td /></tr></tfoot>
+            <tfoot><tr className="total"><td colSpan={4}>{filtered ? `Total of ${shown.length} matching ${shown.length === 1 ? "sale" : "sales"}` : "Total"}</td><td className="right num amount-col">{money(total, currency)}</td><td /></tr></tfoot>
           </table>
         </div>
       )}

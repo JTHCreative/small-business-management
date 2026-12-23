@@ -54,6 +54,7 @@ export function ExpensesPage() {
                     <div className="tile tile-hero"><dt>Spent</dt><dd className="num">{exact(total)}</dd><small className="muted">{list.length} {list.length === 1 ? "expense" : "expenses"} in {periodLabel(period)}</small></div>
                     <div className="tile"><dt>Pin production</dt><dd className="num">{exact(byCat.get("pin-production") ?? 0)}</dd></div>
                     <div className="tile"><dt>Packaging and cards</dt><dd className="num">{exact((byCat.get("packaging") ?? 0) + (byCat.get("backing-cards") ?? 0))}</dd></div>
+                    <div className="tile"><dt>Sticker production</dt><dd className="num">{exact(byCat.get("stickers") ?? 0)}</dd></div>
                   </dl>
                   <p className="widget-foot">Platform fees on sales are on the Income tab; they come out of each sale.</p>
                 </div>

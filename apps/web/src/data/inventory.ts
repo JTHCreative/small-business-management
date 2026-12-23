@@ -70,7 +70,7 @@ export function useStockHistory(businessId: string, variantId: string) {
   );
 }
 
-export type ProductInput = { name: string; category?: string; description?: string; status: Product["status"]; groupId?: string };
+export type ProductInput = { name: string; category?: string; description?: string; status: Product["status"]; tagIds?: string[] };
 export type VariantInput = { sku: string; name?: string; price: number; cost?: number };
 
 export async function createProduct(
@@ -102,7 +102,7 @@ export async function updateProduct(businessId: string, uid: string, productId: 
   // merge so that fields this form does not show (images, sync fields) are kept
   const batch = writeBatch(db);
   batch.set(ref(businessId, "products", productId),
-    { name: input.name, status: input.status, category: input.category ?? "", description: input.description ?? "", ...(input.groupId !== undefined ? { groupId: input.groupId || deleteField() } : {}), ...onUpdate(uid) },
+    { name: input.name, status: input.status, category: input.category ?? "", description: input.description ?? "", ...(input.tagIds !== undefined ? { tagIds: input.tagIds, groupId: deleteField() } : {}), ...onUpdate(uid) },
     { merge: true });
   await batch.commit();
 }
@@ -176,17 +176,24 @@ export function useGroups(businessId: string): Async<WithId<ProductGroup>[]> {
     : groups), [groups]);
 }
 
-/** Products per group (archived ones left out), plus how many are in no group. */
-export function groupCounts(products: Pick<Product, "status" | "groupId">[], groupIds: Iterable<string>): { byGroup: Map<string, number>; ungrouped: number } {
-  const known = new Set(groupIds);
-  const byGroup = new Map<string, number>([...known].map((id) => [id, 0]));
-  let ungrouped = 0;
+/** The tags a product wears: its list, or the one group it was filed under before tags. */
+export const tagIdsOf = (p: Pick<Product, "tagIds" | "groupId">): string[] => p.tagIds ?? (p.groupId ? [p.groupId] : []);
+
+/**
+ * Products per tag (archived ones left out; a product counts under each of its
+ * tags), plus how many wear none of the tags there are.
+ */
+export function tagCounts(products: Pick<Product, "status" | "groupId" | "tagIds">[], tagIds: Iterable<string>): { byTag: Map<string, number>; untagged: number } {
+  const known = new Set(tagIds);
+  const byTag = new Map<string, number>([...known].map((id) => [id, 0]));
+  let untagged = 0;
   for (const p of products) {
     if (p.status === "archived") continue;
-    if (p.groupId && known.has(p.groupId)) byGroup.set(p.groupId, (byGroup.get(p.groupId) ?? 0) + 1);
-    else ungrouped += 1;
+    const mine = tagIdsOf(p).filter((t) => known.has(t));
+    for (const t of mine) byTag.set(t, (byTag.get(t) ?? 0) + 1);
+    if (mine.length === 0) untagged += 1;
   }
-  return { byGroup, ungrouped };
+  return { byTag, untagged };
 }
 
 export async function createGroup(businessId: string, uid: string, input: { name: string; icon: GroupIcon }): Promise<string> {
@@ -203,12 +210,16 @@ export async function updateGroup(businessId: string, uid: string, id: string, i
   await batch.commit();
 }
 
-/** Delete a group. Its products stay; they just go back to being ungrouped. */
+/** Delete a tag. Its products stay; they just stop wearing it. */
 export async function deleteGroup(businessId: string, uid: string, id: string) {
-  const members = await getDocs(query(col(businessId, "products"), where("groupId", "==", id)));
-  for (let i = 0; i < members.docs.length; i += 400) {
+  const [wearing, legacy] = await Promise.all([
+    getDocs(query(col(businessId, "products"), where("tagIds", "array-contains", id))),
+    getDocs(query(col(businessId, "products"), where("groupId", "==", id))),
+  ]);
+  const docs = [...wearing.docs, ...legacy.docs.filter((d) => !wearing.docs.some((w) => w.id === d.id))];
+  for (let i = 0; i < docs.length; i += 400) {
     const batch = writeBatch(db);
-    members.docs.slice(i, i + 400).forEach((d) => batch.update(d.ref, { groupId: deleteField(), ...onUpdate(uid) }));
+    docs.slice(i, i + 400).forEach((d) => batch.update(d.ref, { tagIds: tagIdsOf(d.data() as Product).filter((t) => t !== id), groupId: deleteField(), ...onUpdate(uid) }));
     await batch.commit();
   }
   const batch = writeBatch(db);
@@ -216,10 +227,10 @@ export async function deleteGroup(businessId: string, uid: string, id: string) {
   await batch.commit();
 }
 
-/** File a product under a group, or pass null to take it out of its group. */
-export async function setProductGroup(businessId: string, uid: string, productId: string, groupId: string | null) {
+/** Set the tags a product wears (replacing any old single group). */
+export async function setProductTags(businessId: string, uid: string, productId: string, tagIds: string[]) {
   const batch = writeBatch(db);
-  batch.update(ref(businessId, "products", productId), { groupId: groupId ?? deleteField(), ...onUpdate(uid) });
+  batch.update(ref(businessId, "products", productId), { tagIds: [...new Set(tagIds)], groupId: deleteField(), ...onUpdate(uid) });
   await batch.commit();
 }
 
@@ -229,20 +240,10 @@ export function selectionState(visible: string[], selected: Set<string>): "none"
   return n === 0 ? "none" : n === new Set(visible).size ? "all" : "some";
 }
 
-/** File several products under one group (or none) in one go. Returns how many were moved. */
-export async function setProductsGroup(businessId: string, uid: string, productIds: string[], groupId: string | null): Promise<number> {
-  const ids = [...new Set(productIds)];
-  for (let i = 0; i < ids.length; i += 400) {
-    const batch = writeBatch(db);
-    ids.slice(i, i + 400).forEach((id) => batch.update(ref(businessId, "products", id), { groupId: groupId ?? deleteField(), ...onUpdate(uid) }));
-    await batch.commit();
-  }
-  return ids.length;
-}
 
 /** What one bulk change does to every ticked product. Price and cost go on each of the product's variants. */
 export type ProductBulkChange =
-  | { field: "group"; groupId: string | null }
+  | { field: "addTag" | "removeTag"; tagId: string }
   | { field: "status"; status: Product["status"] }
   | { field: "category"; category: string }
   | { field: "price"; price: number }
@@ -272,10 +273,15 @@ export async function bulkEditProducts(
       if (change.field === "price" && isSyncedRecord(v)) continue;
       writes.push({ path: ["variants", v.id], data: change.field === "price" ? { price: change.price } : { cost: change.cost ?? deleteField() } });
     }
+  } else if (change.field === "addTag" || change.field === "removeTag") {
+    // Each product's own list changes, so an old single group carries over as a tag.
+    for (const p of target) {
+      const now = tagIdsOf(p);
+      const next = change.field === "addTag" ? [...new Set([...now, change.tagId])] : now.filter((t) => t !== change.tagId);
+      writes.push({ path: ["products", p.id], data: { tagIds: next, groupId: deleteField() } });
+    }
   } else {
-    const data = change.field === "group" ? { groupId: change.groupId ?? deleteField() }
-      : change.field === "status" ? { status: change.status }
-      : { category: change.category.trim() || deleteField() };
+    const data = change.field === "status" ? { status: change.status } : change.field === "category" ? { category: change.category.trim() || deleteField() } : {};
     for (const p of target) writes.push({ path: ["products", p.id], data });
   }
   for (let i = 0; i < writes.length; i += 400) {

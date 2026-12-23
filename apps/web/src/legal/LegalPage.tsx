@@ -29,6 +29,9 @@ export function LegalPage() {
   const canEdit = hasRole(role, "owner");
   const [editing, setEditing] = useState<Doc | "new" | null>(null);
   const view = useMemo(() => (state.status === "ready" ? { status: "ready" as const, data: sortLegal(state.data.filter((d) => !d.deletedAt)) as Doc[] } : state), [state]);
+  // Types chosen in the chips; none chosen means every type. Several can be on at once.
+  const [types, setTypes] = useState<LegalDoc["type"][]>([]);
+  const toggleType = (t: LegalDoc["type"]) => setTypes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
 
   return (
     <section className="page page-wide">
@@ -39,7 +42,22 @@ export function LegalPage() {
       </div>
       <p className="lede">Contracts, licences, permits and policies, with the ones needing attention first.</p>
       <PageData state={view}>
-        {(docs) => docs.length === 0 ? <div className="card empty"><p>No documents yet.{canEdit ? " Add your permits and contracts to get renewal reminders." : ""}</p></div> : (
+        {(all) => {
+          const used = LEGAL_TYPES.filter((t) => all.some((d) => d.type === t));
+          const on = types.filter((t) => used.includes(t));
+          const docs = on.length ? all.filter((d) => on.includes(d.type)) : all;
+          return all.length === 0 ? <div className="card empty"><p>No documents yet.{canEdit ? " Add your permits and contracts to get renewal reminders." : ""}</p></div> : (
+          <>
+          {used.length > 1 && (
+            <div className="chip-row" role="group" aria-label="Type">
+              <button type="button" className={`chip${on.length === 0 ? " chip-on" : ""}`} aria-pressed={on.length === 0} onClick={() => setTypes([])}>All ({all.length})</button>
+              {used.map((t) => (
+                <button key={t} type="button" className={`chip${on.includes(t) ? " chip-on" : ""}`} aria-pressed={on.includes(t)} onClick={() => toggleType(t)}>
+                  {titleCase(t)} ({all.filter((d) => d.type === t).length})
+                </button>
+              ))}
+            </div>
+          )}
           <div className="card table-card">
             <table className="table">
               <thead><tr><th>Document</th><th>Type</th><th>Status</th><th>File</th>{canEdit && <th className="narrow" />}</tr></thead>
@@ -59,7 +77,9 @@ export function LegalPage() {
               </tbody>
             </table>
           </div>
-        )}
+          </>
+          );
+        }}
       </PageData>
       {!canEdit && <p className="muted small">Only an owner can add or change legal documents.</p>}
       {editing && <LegalDialog doc={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

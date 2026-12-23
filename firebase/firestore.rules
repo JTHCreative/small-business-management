@@ -135,6 +135,8 @@ service cloud.firestore {
         && optionalString(d, 'description')
         && optionalString(d, 'category')
         && optionalString(d, 'groupId')
+        && d.get('tagIds', []) is list
+        && d.get('tagIds', []).size() <= 30
         && optionalString(d, 'manufacturer')
         && d.get('imagePaths', []) is list;
     }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Eye, EyeOff, GripVertical, Plus, Search } from "lucide-react";
+import { Check, Eye, EyeOff, GitMerge, GripVertical, Pencil, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { CHANNELS } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
@@ -92,6 +92,8 @@ export function OrdersPage() {
     setColumnOrder(next);
     try { localStorage.setItem(columnsKey, JSON.stringify(next)); } catch { /* storage full or blocked: the order just won't be remembered */ }
   };
+  // Columns move only while rearranging is switched on (the pencil past the last column), so a stray drag does nothing.
+  const [arranging, setArranging] = useState(false);
   const onHeaderKey = (e: KeyboardEvent, key: ColumnKey) => {
     if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
@@ -252,6 +254,7 @@ export function OrdersPage() {
           </div>
         ) : (
           <div className="card table-card" ref={tableBox}>
+            {arranging && <p className="arrange-hint muted small" role="status">Drag a column heading to move it, or focus one and press Alt + arrow keys. Press the tick when you're done.</p>}
             <table className="table">
               <thead>
                 <tr>
@@ -263,13 +266,14 @@ export function OrdersPage() {
                   )}
                   {columnOrder.map((key) => {
                     const col = COLUMNS.find((c) => c.key === key)!;
+                    if (!arranging) return <th key={key} className={col.right ? "right" : undefined}>{col.label}</th>;
                     return (
                       <th
                         key={key}
                         className={`${col.right ? "right " : ""}col-head${dragging === key ? " dragging" : ""}`}
                         draggable
                         tabIndex={0}
-                        title="Drag to reorder (or Alt + arrow keys)"
+                        title="Drag to move this column (or Alt + arrow keys)"
                         onKeyDown={(e) => onHeaderKey(e, key)}
                         onDragStart={(e: DragEvent) => { setDragging(key); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", key); }}
                         onDragOver={(e: DragEvent) => { if (dragging) e.preventDefault(); }}
@@ -280,7 +284,12 @@ export function OrdersPage() {
                       </th>
                     );
                   })}
-                  {canEdit && <th className="narrow"><span className="sr-only">Hide</span></th>}
+                  <th className="narrow right col-edit">
+                    <button type="button" className={`icon-btn col-edit-btn${arranging ? " on" : ""}`} aria-pressed={arranging} onClick={() => setArranging((v) => !v)}
+                      aria-label={arranging ? "Done rearranging columns" : "Rearrange columns"} title={arranging ? "Done rearranging" : "Rearrange columns"}>
+                      {arranging ? <Check size={16} aria-hidden /> : <Pencil size={15} aria-hidden />}
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -293,6 +302,7 @@ export function OrdersPage() {
                       </td>
                     )}
                     {columnOrder.map((key) => <Cell key={key} column={key} order={o} clients={clients} canEdit={canEdit} currency={business.currency} events={events} eventNames={eventNames} allTags={allTags} />)}
+                    {!canEdit && <td className="narrow" />}
                     {canEdit && (
                       <td className="narrow row-actions">
                         <button type="button" className="icon-btn hide-btn" onClick={(e) => { e.stopPropagation(); void hide(o, !o.hidden); }}
@@ -334,7 +344,7 @@ function Cell({ column, order: o, clients, canEdit, currency, events, eventNames
         <Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Order from ${shortDate(toDate(o.placedAt))}, ${o.customerName || "walk-up sale"}`}>
           {shortDate(toDate(o.placedAt))}
         </Link>
-        {!!o.mergedFrom?.length && <span className="tag tag-merged" title="The same sale was also recorded elsewhere and merged into this order">Merged</span>}
+        {!!o.mergedFrom?.length && <span className="merged-mark" title="Merged" role="img" aria-label="Merged"><GitMerge size={14} aria-hidden /></span>}
         {o.possibleDuplicateOf && <span className="tag tag-merged" title="Might be the same sale as another order">Duplicate?</span>}
       </td>
     );

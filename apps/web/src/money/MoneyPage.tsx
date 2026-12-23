@@ -236,8 +236,8 @@ function Ledger({ period, categories, onAdd }: { period: Period; categories: Wit
         ) : (
           <>
             <div className="card table-card">
-              <table className="table">
-                <thead><tr><th>Date</th><th>What</th><th>Type</th><th>Category</th><th className="right">Amount</th><th className="narrow" /></tr></thead>
+              <table className="table money-ledger">
+                <thead><tr><th>Date</th><th>What</th><th>Type</th><th>Category</th><th className="right amount-col">Amount</th><th className="narrow" /></tr></thead>
                 <tbody>
                   {entries.map((e) => {
                     const dir = direction(e.type);
@@ -249,7 +249,7 @@ function Ledger({ period, categories, onAdd }: { period: Period; categories: Wit
                         </td>
                         <td data-label="Type">{TYPE_LABEL[e.type]}</td>
                         <td data-label="Category">{catName(e.categoryId) || <span className="muted">–</span>}</td>
-                        <td data-label="Total" className="right num">{dir > 0 ? "+" : dir < 0 ? "−" : ""}{money(e.amount, e.currency || business.currency)}</td>
+                        <td data-label="Total" className={`right num amount-col${dir > 0 ? " money-in" : dir < 0 ? " money-out" : ""}`}>{dir > 0 ? "+" : dir < 0 ? "−" : ""}{money(e.amount, e.currency || business.currency)}</td>
                         <td data-label="Action" className="narrow right">
                           {e.auto
                             ? <span className="muted" title="Kept in step with its order automatically"><Lock size={14} aria-label="Automatic entry" /></span>

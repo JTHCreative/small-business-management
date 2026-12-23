@@ -141,16 +141,19 @@ async function seedPinShop() {
   const stock = rng(7);
   // The pins on the sample pin order below, made by one manufacturer.
   const PIN_ORDER_IDS = ["pin-02", "pin-11", "pin-01", "pin-05"];
+  // A product can wear several tags: these also wear "Best sellers".
+  const BEST_SELLERS = ["pin-01", "pin-11", "board-small"];
   // Groups for the inventory page; products join the group named like their category.
   const GROUPS = [
     { id: "grp-pins", name: "Pins", icon: "pin", category: "Pins" },
     { id: "grp-boards", name: "Boards", icon: "layers", category: "Boards" },
     { id: "grp-stickers", name: "Stickers", icon: "sticker", category: "Stickers" },
+    { id: "grp-best", name: "Best sellers", icon: "star", category: "" },
   ] as const;
   for (const g of GROUPS) await put(`${root}/groups/${g.id}`, S.productGroup, { name: g.name, icon: g.icon, ...audit });
   for (const p of catalog) {
     await put(`${root}/products/${p.id}`, S.product, {
-      name: p.name, status: "active", category: p.category, ...(PIN_ORDER_IDS.includes(p.id) ? { manufacturer: "Olivia QY" } : {}), ...(GROUPS.find((g) => g.category === p.category) ? { groupId: GROUPS.find((g) => g.category === p.category)!.id } : {}), description: `Sample ${p.name.toLowerCase()}.`, ...audit,
+      name: p.name, status: "active", category: p.category, ...(PIN_ORDER_IDS.includes(p.id) ? { manufacturer: "Olivia QY" } : {}), tagIds: [...(GROUPS.find((g) => g.category === p.category) ? [GROUPS.find((g) => g.category === p.category)!.id] : []), ...(BEST_SELLERS.includes(p.id) ? ["grp-best"] : [])], description: `Sample ${p.name.toLowerCase()}.`, ...audit,
     });
     await put(`${root}/variants/${p.id}-default`, S.variant, {
       productId: p.id, sku: p.sku, price: p.price, cost: p.cost, currency: "USD", ...audit,

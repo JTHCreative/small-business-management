@@ -92,6 +92,8 @@
   --data-2: var(--honey-800);
   --status-warning: var(--honey-800);
   --status-critical: var(--balloon-700);
+  /* Money coming in. Paired with --status-critical for money going out. */
+  --status-good: #2f7a4c;
   --scrim: rgba(58, 53, 50, 0.35);
   /* Shadows are warm and paper-like. Cards stand a little off the page;
      floating things (menus, dialogs, the chat panel) stand further. */
@@ -129,6 +131,7 @@
   --data-2: var(--honey-400);
   --status-warning: var(--honey-400);
   --status-critical: #e07a6f;
+  --status-good: #6fbe8c;
   --scrim: rgba(0, 0, 0, 0.55);
   --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-soft: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.35);

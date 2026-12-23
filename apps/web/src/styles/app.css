@@ -961,3 +961,29 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 @media (max-width: 560px) {
   .import-footer { bottom: calc(var(--space-4) * -1); margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1); padding: var(--space-3) var(--space-4) var(--space-4); }
 }
+
+/* ---- Money: entries coloured by direction ---- */
+.money-in { color: var(--status-good); }
+.money-out { color: var(--status-critical); }
+/* Room for "−$1,234.56" on one line. */
+.table .amount-col { white-space: nowrap; min-width: 9.5ch; }
+/* Money lists read in one font: order links match the typed entries beside them. */
+.money-ledger .primary a { font-family: var(--font-data); font-size: inherit; font-weight: 500; letter-spacing: 0; }
+.money-ledger .primary a:hover { text-decoration: underline; }
+
+/* ---- Orders: the merged mark and rearranging columns ---- */
+.merged-mark { display: inline-flex; vertical-align: -2px; margin-left: var(--space-2); color: var(--ink-muted); cursor: help; }
+.table th.col-edit { width: 1%; }
+.col-edit-btn { width: 30px; height: 30px; min-height: 30px; color: var(--ink-muted); }
+.col-edit-btn.on { background: var(--honey); color: var(--on-honey); }
+.arrange-hint { margin: 0; padding: var(--space-2) var(--space-3) 0; }
+
+/* ---- Inventory: tags ---- */
+.inv-tag { gap: 4px; }
+.inv-tag svg { width: 12px; height: 12px; }
+.tag-options button svg { flex: none; color: var(--ink-muted); }
+.tag-fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.tag-fieldset legend { font-size: var(--text-small); font-weight: 600; color: var(--ink-soft); text-transform: var(--ui-case); margin-bottom: var(--space-1); }
+.tag-fieldset .chip svg { flex: none; }
+.inventory-main .table th, .inventory-main .table td[data-label="SKU"] { white-space: nowrap; }
+.inventory-main .table td[data-label="Tags"] { min-width: 150px; }

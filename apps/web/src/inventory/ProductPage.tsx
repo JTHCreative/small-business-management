@@ -5,8 +5,7 @@ import { STOCK_REASONS, type StockMovement } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import {
-  adjustStock, saveVariant, updateProduct, useCatalog, useStockHistory, type Catalog, type CatalogRow,
-} from "../data/inventory";
+  adjustStock, saveVariant, updateProduct, useCatalog, useStockHistory, type Catalog, type CatalogRow, tagIdsOf } from "../data/inventory";
 import { money, shortDateTime, titleCase, toDate } from "../lib/format";
 import { moneyInput, parseCount, parseMoney } from "../lib/money";
 import { BackLink, Field, PageData, explain } from "../ui/bits";
@@ -232,7 +231,7 @@ function ProductDetails({ catalog, productId }: { catalog: Catalog; productId: s
   const user = useUser();
   const { businessId } = useBusiness();
   const product = catalog.products.find((p) => p.id === productId)!;
-  const saved: ProductFields = { name: product.name, category: product.category ?? "", description: product.description ?? "", status: product.status, groupId: product.groupId ?? "" };
+  const saved: ProductFields = { name: product.name, category: product.category ?? "", description: product.description ?? "", status: product.status, tagIds: tagIdsOf(product) };
   const [value, setValue] = useState(saved);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -248,7 +247,7 @@ function ProductDetails({ catalog, productId }: { catalog: Catalog; productId: s
     setError(null);
     try {
       await updateProduct(businessId, user.uid, productId,
-        { name: value.name.trim(), category: value.category.trim(), description: value.description.trim(), status: value.status, groupId: value.groupId });
+        { name: value.name.trim(), category: value.category.trim(), description: value.description.trim(), status: value.status, tagIds: value.tagIds });
       setState("saved");
     } catch (err) {
       setError(explain(err, "Couldn't save. Try again."));
