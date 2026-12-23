@@ -149,7 +149,8 @@ async function live() {
   launch();
   await until("the live site's sign-in screen", () => /welcome back/i.test(screen()), 60);
   shot("live-1-sign-in");
-  sh(`am force-stop ${APP}`);
+  // Start with nothing saved, or the phone may open its own recent copy of the page.
+  sh(`pm clear ${APP}`);
   sh("cmd connectivity airplane-mode enable");
   await until("the phone is offline", () => /Active default network: none/.test(sh("dumpsys connectivity")));
   launch();
