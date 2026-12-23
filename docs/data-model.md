@@ -188,6 +188,12 @@ after this shipped fills them in on existing orders (`backfillOrderItems`).
   the status.
 - **Adjusting stock** reads the current count inside a transaction, so two
   people adjusting the same item at once cannot overwrite each other.
+- **Choosing a location** (the pill in the inventory list) saves `locationId`
+  on the variant and, in the same transaction, moves stock counted by hand to
+  that place as `transfer` movements. Counts that came from Square stay where
+  they are, because the next sync would write them again; for those products
+  the location is only a note of where you keep them. Syncs never write
+  `locationId`.
 - **Synced orders** (Square, Etsy) are read-only for status in the app; only
   team notes can be edited. Their status belongs to the platform.
 

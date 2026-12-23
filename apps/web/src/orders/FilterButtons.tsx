@@ -134,15 +134,18 @@ export function DateFilterButton({ value, onChange }: { value: DateFilter; onCha
 // ------------------------------------------------------------------ tags
 
 /** "Tags": tick one or more; show orders with any of them, or only those with all of them. */
-export function TagFilterButton({ value, allTags, onChange, noTags = "No tags yet. Add them to orders in the Tags column, then filter by them here." }: {
+export function TagFilterButton({ value, allTags, onChange, nameOf = (t) => t, matchLabel = "Show orders with", noTags = "No tags yet. Add them to orders in the Tags column, then filter by them here." }: {
   value: TagFilter; allTags: string[]; onChange(v: TagFilter): void;
+  /** What to call a tag, when the values are ids rather than names. */
+  nameOf?(tag: string): string;
+  matchLabel?: string;
   /** What to say when there are no tags to filter by yet. */
   noTags?: string;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const chosen = value.tags;
-  const label = chosen.length === 0 ? "All tags" : chosen.length === 1 ? chosen[0] : `${chosen[0]} +${chosen.length - 1}`;
+  const label = chosen.length === 0 ? "All tags" : chosen.length === 1 ? nameOf(chosen[0]) : `${nameOf(chosen[0])} +${chosen.length - 1}`;
   const toggle = (t: string) => onChange({ ...value, tags: chosen.includes(t) ? chosen.filter((x) => x !== t) : [...chosen, t] });
   // A tag chosen earlier that has since left the list still shows, so it can be unticked.
   const options = [...new Set([...allTags, ...chosen])];
@@ -157,7 +160,7 @@ export function TagFilterButton({ value, allTags, onChange, noTags = "No tags ye
               <p className="muted small">{noTags}</p>
             ) : (
               <>
-                <div className="segmented" role="radiogroup" aria-label="Show orders with">
+                <div className="segmented" role="radiogroup" aria-label={matchLabel}>
                   {(["any", "all"] as TagMatch[]).map((m) => (
                     <button key={m} type="button" role="radio" aria-checked={value.match === m} className={value.match === m ? "on" : undefined}
                       onClick={() => onChange({ ...value, match: m })}>
@@ -172,7 +175,7 @@ export function TagFilterButton({ value, allTags, onChange, noTags = "No tags ye
                       <li key={t}>
                         <button type="button" role="menuitemcheckbox" aria-checked={on} disabled={!on && chosen.length >= MAX_TAG_FILTER} onClick={() => toggle(t)}>
                           <span className={`check-box${on ? " on" : ""}`} aria-hidden>{on && <Check size={12} />}</span>
-                          <span className="tag-option-name">{t}</span>
+                          <span className="tag-option-name">{nameOf(t)}</span>
                         </button>
                       </li>
                     );

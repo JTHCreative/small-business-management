@@ -44,6 +44,8 @@ export const variant = z.object({
   price: money.min(0),
   cost: money.optional(),
   currency,
+  /** The place it is kept, chosen by hand on the Inventory page. Syncs leave it alone. Unset: wherever its stock counts are. */
+  locationId: z.string().optional(),
   /** Id of this variant on each sales channel, e.g. { square: "...", etsy: "..." }. */
   externalIds: z.record(z.string(), z.string()).optional(),
   ...synced,

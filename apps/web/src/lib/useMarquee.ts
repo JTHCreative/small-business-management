@@ -3,7 +3,7 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 /** Pressing on any of these does what it always did; a rectangle starts only from plain parts of the page. */
 const INTERACTIVE = "a, button, input, select, textarea, label, [role=button], [role=menuitem], [role=option], [contenteditable], thead";
 /** Parts of the page that are not the list's: the navigation, filters, bars, notices, menus and windows. */
-const ELSEWHERE = ".calendar, .topnav, .topnav-pill, .tabbar, .sheet-backdrop, .assistant-panel, dialog, .popover, .pill-select-list, .filter-bar, .filter-row, .bulk-bar, .notice, .page-head, .groups-panel";
+const ELSEWHERE = ".calendar, .topnav, .topnav-pill, .tabbar, .sheet-backdrop, .assistant-panel, dialog, .popover, .pill-select-list, .filter-bar, .filter-row, .bulk-bar, .notice, .page-head";
 /** How far the mouse must move before a press becomes a rectangle, so an ordinary click still opens the row. */
 const THRESHOLD = 5;
 

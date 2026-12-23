@@ -63,3 +63,8 @@ export function explain(error: unknown, fallback: string): string {
   // Messages we wrote ourselves are safe to show; SDK messages are not helpful.
   return message && !code && !/firebase|firestore/i.test(message) ? message : fallback;
 }
+
+/** Plain text with any web addresses in it made into links. */
+export function Linked({ text }: { text: string }) {
+  return <>{text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/).map((part, i) => (i % 2 ? <a key={i} href={part} target="_blank" rel="noreferrer">{part}</a> : part))}</>;
+}

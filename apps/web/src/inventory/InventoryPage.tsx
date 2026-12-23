@@ -1,25 +1,25 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
-import { Layers, Pencil, Plus, Search } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Archive, Check, Pencil, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useUser } from "../auth/AuthProvider";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { Product, ProductGroup } from "@sbm/schema";
 import type { WithId } from "../data/common";
-import { addLocation, bulkEditProducts, selectionState, tagCounts, tagIdsOf, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
+import { bulkEditProducts, placesOf, selectionState, tagIdsOf, useCatalog, useGroups, type Catalog, type ProductBulkChange, type StockState } from "../data/inventory";
 import { TagPicker } from "./TagPicker";
-import { InfoTip } from "../ui/InfoTip";
+import { PlacePicker } from "./PlacePicker";
+import { TagFilterButton } from "../orders/FilterButtons";
+import { NO_TAGS, matchesTags, type TagFilter } from "../orders/filters";
+import { useSessionState } from "../lib/useSessionState";
 import { parseMoney } from "../lib/money";
 import { useTickRange } from "../lib/tickRange";
 import { useMarquee } from "../lib/useMarquee";
 import { countWord, money } from "../lib/format";
-import { Filters, PageData, PageTitle, explain } from "../ui/bits";
-import { Ticker } from "../ui/Ticker";
-import { GroupDialog } from "./GroupDialog";
-import { GroupGlyph } from "./groupIcons";
+import { PageData, PageTitle, explain } from "../ui/bits";
 import { StockBadge } from "./StockBadge";
 import { Select } from "../ui/Select";
 
-type View = "active" | "ok" | "low" | "out" | "archived";
+const STOCK_CHIPS: { value: StockState; label: string }[] = [{ value: "ok", label: "In stock" }, { value: "low", label: "Low" }, { value: "out", label: "Out of stock" }];
 
 export function InventoryPage() {
   const { businessId, role } = useBusiness();
@@ -57,41 +57,42 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const { business, businessId } = useBusiness();
   const groupsState = useGroups(businessId);
   const groups = useMemo(() => (groupsState.status === "ready" ? groupsState.data : []), [groupsState]);
-  const [view, setView] = useState<View>("active");
-  const [search, setSearch] = useState("");
-  // Tags chosen in the panel, "none" for untagged; none chosen means every product. A deleted tag drops out.
-  const [picked, setPicked] = useState<string[]>([]);
-  const selected = useMemo(() => picked.filter((id) => id === NONE || groups.some((g) => g.id === id)), [picked, groups]);
-  /** "All products" clears the choice; any other tag turns on or off, and products wearing any tag that's on show. */
-  const pick = (id: string) => setPicked((cur) => (id === ALL ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur.filter((x) => x === NONE || groups.some((g) => g.id === x)), id]));
-  const counts_ = useMemo(() => tagCounts(catalog.products, groups.map((g) => g.id)), [catalog.products, groups]);
-  const tagsOf = useMemo(() => new Map(catalog.products.map((p) => [p.id, tagIdsOf(p).filter((t) => groups.some((g) => g.id === t))])), [catalog.products, groups]);
+  // Every choice is kept for the session, so opening a product and coming back finds the list as it was left.
+  const mem = (name: string) => `sbm.inventory.${name}.${businessId}`;
+  const [states, setStates] = useSessionState<StockState[]>(mem("states"), []);
+  const [archived, setArchived] = useSessionState(mem("archived"), false);
+  const [search, setSearch] = useSessionState(mem("search"), "");
+  const [savedPlace, setPlace] = useSessionState(mem("place"), "");
+  const [savedTags, setTagFilter] = useSessionState<TagFilter>(mem("tags"), NO_TAGS);
+  // Tags are shown with a "+" to change them only while this is on, so a stray click does nothing.
+  const [editingTags, setEditingTags] = useState(false);
 
-  const current = catalog.rows.filter((r) => r.product.status !== "archived");
-  const counts = { ok: current.filter((r) => r.state === "ok").length, low: current.filter((r) => r.state === "low").length, out: current.filter((r) => r.state === "out").length };
-  const options: { value: View; label: string }[] = [
-    { value: "active", label: "All" },
-    { value: "ok", label: `In stock (${counts.ok})` },
-    { value: "low", label: `Low (${counts.low})` },
-    { value: "out", label: `Out of stock (${counts.out})` },
-    { value: "archived", label: "Archived" },
-  ];
+  const groupName = useMemo(() => new Map(groups.map((g) => [g.id, g.name])), [groups]);
+  const places = useMemo(() => new Map(catalog.locations.map((l) => [l.id, l.name])), [catalog.locations]);
+  // A tag or place that has since been deleted drops out of the filter.
+  const tagFilter = useMemo(() => ({ ...savedTags, tags: savedTags.tags.filter((t) => t === NONE || groupName.has(t)) }), [savedTags, groupName]);
+  const place = savedPlace === NONE || places.has(savedPlace) ? savedPlace : "";
+  const tagsOf = useMemo(() => new Map(catalog.products.map((p) => [p.id, tagIdsOf(p).filter((t) => groupName.has(t))])), [catalog.products, groupName]);
+  const placesByVariant = useMemo(() => { const known = new Set(places.keys()); return new Map(catalog.rows.map((r) => [r.variant.id, placesOf(r, known)])); }, [catalog.rows, places]);
+
+  const inView = catalog.rows.filter((r) => (r.product.status === "archived") === archived);
+  const toggleState = (s: StockState) => setStates((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
 
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [moved, setMoved] = useState<string | null>(null);
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return catalog.rows.filter((r) => {
-      const archived = r.product.status === "archived";
-      if (view === "archived" ? !archived : archived) return false;
-      if (view === "ok" && r.state !== "ok") return false;
-      if (view === "low" && r.state !== "low") return false;
-      if (view === "out" && r.state !== "out") return false;
+      if ((r.product.status === "archived") !== archived) return false;
+      if (states.length > 0 && !states.includes(r.state)) return false;
       const mine = tagsOf.get(r.product.id) ?? [];
-      if (selected.length > 0 && !(mine.length ? mine.some((t) => selected.includes(t)) : selected.includes(NONE))) return false;
+      if (!matchesTags(tagFilter, mine.length ? mine : [NONE])) return false;
+      const at = placesByVariant.get(r.variant.id) ?? [];
+      if (place && !(place === NONE ? at.length === 0 : at.includes(place))) return false;
       return !term || `${r.product.name} ${r.variant.name ?? ""} ${r.variant.sku} ${r.product.category ?? ""}`.toLowerCase().includes(term);
     });
-  }, [catalog.rows, view, search, selected, tagsOf]);
+  }, [catalog.rows, archived, states, search, tagFilter, tagsOf, place, placesByVariant]);
+  const filtered = states.length > 0 || Boolean(search.trim()) || Boolean(place) || tagFilter.tags.length > 0;
 
   // Only products on screen are moved, so a tick left behind by a filter change can never move something unseen.
   const visibleProducts = useMemo(() => [...new Set(rows.map((r) => r.product.id))], [rows]);
@@ -103,17 +104,39 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
   const toggleAll = () => setTicked((t) => { const n = new Set(t); if (tickState === "all") visibleProducts.forEach((id) => n.delete(id)); else visibleProducts.forEach((id) => n.add(id)); return n; });
 
   return (
-    <div className="inventory-layout">
-      <GroupsPanel groups={groups} counts={counts_} total={catalog.products.filter((p) => p.status !== "archived").length}
-        selected={selected} onSelect={pick} onOnly={(id) => setPicked([id])} canEdit={canEdit} />
-      <div className="inventory-main">
+    <div className="inventory-main">
       <div className="filter-bar">
-        <Filters<View> label="Show" value={view} options={options} onChange={setView} />
+        <div className="chip-row" role="group" aria-label="Stock status">
+          <button type="button" className={`chip${states.length === 0 ? " chip-on" : ""}`} aria-pressed={states.length === 0} onClick={() => setStates([])}>All</button>
+          {STOCK_CHIPS.map((c) => (
+            <button key={c.value} type="button" className={`chip${states.includes(c.value) ? " chip-on" : ""}`} aria-pressed={states.includes(c.value)} onClick={() => toggleState(c.value)}>
+              {c.label} ({inView.filter((r) => r.state === c.value).length})
+            </button>
+          ))}
+          <span className="chip-divider" aria-hidden />
+          <button type="button" className={`chip${archived ? " chip-on" : ""}`} aria-pressed={archived} title="Show only archived products" onClick={() => setArchived((v) => !v)}>
+            <Archive size={14} aria-hidden /> Archived
+          </button>
+          {/* Phones hide the table's headings, and the Edit tags button with them. */}
+          {canEdit && (
+            <button type="button" className={`chip phone-only${editingTags ? " chip-on" : ""}`} aria-pressed={editingTags} onClick={() => setEditingTags((v) => !v)}>
+              <Pencil size={14} aria-hidden /> Edit tags
+            </button>
+          )}
+        </div>
         <div className="filter-row">
           <label className="search">
             <Search size={16} aria-hidden />
             <input type="search" placeholder="Search by name or SKU" aria-label="Search products" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
+          <Select aria-label="Stock location" className={place ? "is-active" : undefined} value={place} onChange={(e) => setPlace(e.target.value)}>
+            <option value="">All locations</option>
+            {catalog.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            <option value={NONE}>No location</option>
+          </Select>
+          <TagFilterButton value={tagFilter} allTags={groups.length ? [...groups.map((g) => g.id), NONE] : []} onChange={setTagFilter}
+            nameOf={(t) => (t === NONE ? "Untagged" : groupName.get(t) ?? t)} matchLabel="Show products with"
+            noTags="No tags yet. Press the pencil beside the Tags heading to add some, then filter by them here." />
         </div>
       </div>
 
@@ -121,12 +144,21 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
 
       {rows.length === 0 ? (
         <div className="card empty">
-          <p>{catalog.rows.length === 0 ? "No products yet." : search ? "Nothing matches that search." : view === "active" && selected.length > 0 && !selected.includes(NONE) ? `Nothing wears ${selected.length === 1 ? "this tag" : "these tags"} yet. Add tags in the Tags column, or on a product's page.` : view === "ok" ? "Nothing is fully in stock." : view === "low" ? "Nothing is running low." : view === "out" ? "Nothing is out of stock." : "Nothing here."}</p>
+          <p>{catalog.rows.length === 0 ? "No products yet." : filtered ? "No products match these filters." : archived ? "Nothing is archived." : "Nothing here."}</p>
         </div>
       ) : (
         <div className="card table-card" ref={tableBox}>
           <table className="table">
-            <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th><th>Tags</th><th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th></tr></thead>
+            <thead><tr>{canEdit && <th className="narrow"><input type="checkbox" aria-label="Select all products shown" checked={tickState === "all"} ref={(el) => { if (el) el.indeterminate = tickState === "some"; }} onChange={toggleAll} /></th>}<th>Product</th><th>
+              <span className="th-edit">Tags
+                {canEdit && (
+                  <button type="button" className={`icon-btn col-edit-btn${editingTags ? " on" : ""}`} aria-pressed={editingTags} onClick={() => setEditingTags((v) => !v)}
+                    aria-label={editingTags ? "Done editing tags" : "Edit tags"} title={editingTags ? "Done editing tags" : "Edit tags"}>
+                    {editingTags ? <Check size={15} aria-hidden /> : <Pencil size={14} aria-hidden />}
+                  </button>
+                )}
+              </span>
+            </th><th>SKU</th><th className="right">Price</th><th className="right">On hand</th><th>Stock</th><th>Location</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.variant.id} data-row-id={r.product.id} className={`clickable${ticked.has(r.product.id) ? " ticked" : ""}`} onClick={() => navigate(`/inventory/${r.product.id}`)}>
@@ -140,11 +172,12 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
                     {r.variant.name && <span className="row-sub"> {r.variant.name}</span>}
                     {r.product.status === "draft" && <span className="tag">Draft</span>}
                   </td>
-                  <td data-label="Tags"><TagPicker productId={r.product.id} tagIds={tagsOf.get(r.product.id) ?? []} tags={groups} canEdit={canEdit} /></td>
+                  <td data-label="Tags"><TagPicker productId={r.product.id} tagIds={tagsOf.get(r.product.id) ?? []} tags={groups} editing={canEdit && editingTags} /></td>
                   <td data-label="SKU" className="num">{r.variant.sku}</td>
                   <td data-label="Price" className="right num">{money(r.variant.price, r.variant.currency || business.currency)}</td>
                   <td data-label="On hand" className="right num">{r.onHand}</td>
                   <td data-label="Stock"><StockBadge state={r.state} /></td>
+                  <td data-label="Location"><PlacePicker row={r} places={placesByVariant.get(r.variant.id) ?? []} locations={catalog.locations} canEdit={canEdit} /></td>
                 </tr>
               ))}
             </tbody>
@@ -156,63 +189,12 @@ function InventoryList({ catalog, canEdit }: { catalog: Catalog; canEdit: boolea
       {canEdit && chosen.length > 0 && (
         <BulkBar catalog={catalog} groups={groups} productIds={chosen} onDone={(msg) => { setTicked(new Set()); setMoved(msg); }} onClear={() => setTicked(new Set())} />
       )}
-      <Locations catalog={catalog} canEdit={canEdit} />
-      </div>
     </div>
   );
 }
 
-const ALL = "all";
+/** Filter values for products with no tag, and stock with no place. */
 const NONE = "none";
-
-/** The window on the left: every tag, how many products wear it, and the controls to add and edit them. */
-function GroupsPanel({ groups, counts, total, selected, onSelect, onOnly, canEdit }: {
-  groups: WithId<ProductGroup>[]; counts: { byTag: Map<string, number>; untagged: number }; total: number;
-  /** The tags turned on; empty means all products. */
-  selected: string[]; onSelect(id: string): void; onOnly(id: string): void; canEdit: boolean;
-}) {
-  const isOn = (id: string) => (id === ALL ? selected.length === 0 : selected.includes(id));
-  const [dialog, setDialog] = useState<"new" | WithId<ProductGroup> | null>(null);
-  const item = (id: string, label: string, count: number, icon: React.ReactNode, edit?: WithId<ProductGroup>) => (
-    <li key={id} className={`group-item${isOn(id) ? " on" : ""}`}>
-      <button type="button" className="group-pick" aria-pressed={isOn(id)} onClick={() => onSelect(id)}>
-        <span className="group-icon">{icon}</span><Ticker className="group-name">{label}</Ticker><span className="group-count">{count}</span>
-      </button>
-      {edit && canEdit && <button type="button" className="icon-btn group-edit" aria-label={`Edit ${label}`} onClick={() => setDialog(edit)}><Pencil size={14} aria-hidden /></button>}
-    </li>
-  );
-  return (
-    <aside className="card groups-panel" aria-label="Tags">
-      <div className="panel-head">
-        <h2>Tags</h2>
-        {groups.length > 1 && (
-          <InfoTip label="How tag filters work">
-            <ul className="tip-list">
-              <li>Pick one or more tags to see their products.</li>
-              <li>Products wearing any of the tags you pick show.</li>
-              <li>All products clears the choice.</li>
-            </ul>
-          </InfoTip>
-        )}
-      </div>
-      <ul className="group-list">
-        {item(ALL, "All products", total, <Layers size={16} aria-hidden />)}
-        {groups.map((g) => item(g.id, g.name, counts.byTag.get(g.id) ?? 0, <GroupGlyph icon={g.icon} />, g))}
-        {groups.length > 0 && (counts.untagged > 0 || selected.includes(NONE)) && item(NONE, "Untagged", counts.untagged, <span className="group-dot" aria-hidden />)}
-      </ul>
-      {groups.length === 0 && <p className="muted small">Make tags like pins, boards, stickers or dogs. A product can wear several.</p>}
-      {canEdit && <button type="button" className="btn" onClick={() => setDialog("new")}><Plus size={15} aria-hidden /> New tag</button>}
-      {dialog && (
-        <GroupDialog
-          group={dialog === "new" ? undefined : dialog}
-          taken={groups.map((g) => g.name)}
-          onClose={() => setDialog(null)}
-          onSaved={(id) => { setDialog(null); if (dialog === "new") onOnly(id); }}
-        />
-      )}
-    </aside>
-  );
-}
 
 type BulkField = ProductBulkChange["field"];
 const BULK_FIELDS: { value: BulkField; label: string }[] = [
@@ -312,42 +294,6 @@ function BulkBar({ catalog, groups, productIds, onDone, onClear }: {
       )}
       {(field === "price" || field === "cost") && value.trim() !== "" && amount === null && <span className="form-error small" role="alert">Type an amount, like 12.50.</span>}
       {error && <span className="form-error small" role="alert">{error}</span>}
-    </div>
-  );
-}
-
-function Locations({ catalog, canEdit }: { catalog: Catalog; canEdit: boolean }) {
-  const user = useUser();
-  const { businessId } = useBusiness();
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (catalog.locations.some((l) => l.name.toLowerCase() === trimmed.toLowerCase())) { setError("You already have a place with that name."); return; }
-    setBusy(true);
-    setError(null);
-    try { await addLocation(businessId, user.uid, trimmed); setName(""); }
-    catch (err) { setError(explain(err, "Couldn't add that. Try again.")); }
-    finally { setBusy(false); }
-  }
-
-  return (
-    <div className="card">
-      <h2>Where you keep stock</h2>
-      {catalog.locations.length === 0
-        ? <p className="muted">Add a place, such as your studio, before counting stock.</p>
-        : <div className="chip-row">{catalog.locations.map((l) => <span key={l.id} className="tag tag-lg">{l.name}</span>)}</div>}
-      {canEdit && (
-        <form className="inline-form" onSubmit={submit}>
-          <input value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="Add a place" aria-label="New place name" maxLength={200} />
-          <button className="btn" disabled={busy || !name.trim()}>Add</button>
-        </form>
-      )}
-      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   );
 }

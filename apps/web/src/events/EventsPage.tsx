@@ -3,7 +3,7 @@ import { useTickRange } from "../lib/tickRange";
 import { useMarquee } from "../lib/useMarquee";
 import { useUser } from "../auth/AuthProvider";
 import { DragId, TOUCH_ONLY, TouchOver, dragProps, useDropTarget, useTouchDrag, type Drag } from "../ui/dragDrop";
-import { ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ShopEvent } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
@@ -15,6 +15,7 @@ import { InfoTip } from "../ui/InfoTip";
 import { Select } from "../ui/Select";
 import { Dialog } from "../ui/Dialog";
 import { EventForm } from "./EventForm";
+import { FindEvents, useEventFinder } from "./FindEvents";
 
 type Show = "upcoming" | "tbd" | "past" | "all";
 type Ev = WithId<ShopEvent>;
@@ -43,6 +44,9 @@ export function EventsPage() {
   const eventsState = useEvents(businessId);
   const linked = useLinkedOrders(businessId);
   const [adding, setAdding] = useState<Date | true | null>(null);
+  const [finding, setFinding] = useState(false);
+  // Kept here, not in the dialog, so closing it doesn't throw away a search that is running or done.
+  const finder = useEventFinder(businessId);
   const [editing, setEditing] = useState<Ev | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [touchOver, setTouchOver] = useState<string | null>(null);
@@ -105,7 +109,12 @@ export function EventsPage() {
       <div className="page-head">
         <h1>Events</h1>
         <div className="spacer" />
-        {canEdit && <button className="btn btn-primary new-event-head" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New event</button>}
+        {canEdit && (
+          <div className="new-event-head">
+            <button className="btn" onClick={() => setFinding(true)}><Search size={16} aria-hidden /> Find events</button>
+            <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New event</button>
+          </div>
+        )}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {note && (
@@ -128,6 +137,7 @@ export function EventsPage() {
             </div>
             <div className="events-side">
               {canEdit && <button className="btn btn-primary events-new" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> New event</button>}
+              {canEdit && <button className="btn events-new" onClick={() => setFinding(true)}><Search size={16} aria-hidden /> Find events</button>}
               <EventWindow events={events} totals={totals} currency={business.currency} canEdit={canEdit} drag={drag} dragging={dragging} onDrop={toList}
                 show={show} setShow={(v) => { setShow(v); setBulkDone(null); }} ticked={ticked} tickProps={tickProps} listRef={listRef} windowRef={windowRef} />
             </div>
@@ -140,6 +150,11 @@ export function EventsPage() {
           onDone={(msg) => { setTicked(new Set()); setBulkDone(msg); }} onClear={() => setTicked(new Set())} />
       )}
 
+      {finding && (
+        <Dialog title="Find events" wide onClose={() => setFinding(false)}>
+          <FindEvents finder={finder} events={list} />
+        </Dialog>
+      )}
       {adding && (
         <Dialog title="New event" onClose={() => setAdding(null)}>
           <EventForm

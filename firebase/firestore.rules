@@ -153,6 +153,7 @@ service cloud.firestore {
         && d.price is int && d.price >= 0
         && isCurrency(d.currency)
         && optionalMoney(d, 'cost')
+        && optionalString(d, 'locationId')
         && optionalString(d, 'name');
     }
 
