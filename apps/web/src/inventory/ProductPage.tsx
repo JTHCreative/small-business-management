@@ -88,7 +88,7 @@ function VariantCard({ row, catalog, canEdit, onEdit, showName }: { row: Catalog
       </dl>
       {canEdit && <button className="btn" onClick={onEdit}>Edit price and SKU</button>}
 
-      {catalog.locations.length === 0 ? <p className="muted">Add a place to keep stock on the Inventory page to start counting.</p> : (
+      {catalog.locations.length === 0 ? <p className="muted">Add a location in the Inventory page's Location column to start counting.</p> : (
         <table className="table table-plain">
           <thead><tr><th>Kept at</th><th className="right">On hand</th><th className="right">Warn at</th>{canEdit && <th />}</tr></thead>
           <tbody>

@@ -1,26 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { selectionState, tagCounts, tagIdsOf } from "./inventory";
+import { placesOf, selectionState, tagIdsOf, type CatalogRow } from "./inventory";
 
 const p = (tagIds: string[] | undefined, status: "active" | "draft" | "archived" = "active", groupId?: string) => ({ tagIds, groupId, status });
-
-describe("tagCounts", () => {
-  it("counts a product under each of its tags, and those with none", () => {
-    const { byTag, untagged } = tagCounts([p(["pins"]), p(["pins", "dogs"]), p(["boards"]), p(undefined), p([])], ["pins", "boards", "dogs", "stickers"]);
-    expect(Object.fromEntries(byTag)).toEqual({ pins: 2, boards: 1, dogs: 1, stickers: 0 });
-    expect(untagged).toBe(2);
-  });
-  it("leaves archived products out of every count", () => {
-    const { byTag, untagged } = tagCounts([p(["pins"]), p(["pins"], "archived"), p(undefined, "archived")], ["pins"]);
-    expect(byTag.get("pins")).toBe(1);
-    expect(untagged).toBe(0);
-  });
-  it("treats a product whose only tag was deleted as untagged", () => {
-    expect(tagCounts([p(["gone"])], ["pins"]).untagged).toBe(1);
-  });
+describe("tagIdsOf", () => {
   it("reads a product filed under a group before tags as wearing that one tag", () => {
     expect(tagIdsOf({ groupId: "pins" })).toEqual(["pins"]);
     expect(tagIdsOf({ tagIds: ["a", "b"], groupId: "pins" })).toEqual(["a", "b"]);
-    expect(tagCounts([p(undefined, "active", "pins")], ["pins"]).byTag.get("pins")).toBe(1);
+  });
+});
+
+describe("placesOf", () => {
+  const known = new Set(["studio", "garage", "square"]);
+  const row = (chosen: string | undefined, ...levels: [string, number, ("manual" | "square")?][]) => ({
+    variant: { locationId: chosen },
+    levels: levels.map(([locationId, quantity, source = "manual"]) => ({ id: `v_${locationId}`, variantId: "v", locationId, quantity, source })) as CatalogRow["levels"],
+  });
+  it("follows the stock when no place was chosen, the most first", () => {
+    expect(placesOf(row(undefined, ["studio", 2], ["garage", 5]), known)).toEqual(["garage", "studio"]);
+    expect(placesOf(row(undefined, ["studio", 0], ["garage", 5]), known)).toEqual(["garage"]);
+    expect(placesOf(row(undefined, ["studio", 0]), known)).toEqual(["studio"]);
+    expect(placesOf(row(undefined), known)).toEqual([]);
+  });
+  it("puts the chosen place first, and still shows hand-counted stock elsewhere", () => {
+    expect(placesOf(row("garage", ["studio", 9]), known)).toEqual(["garage", "studio"]);
+  });
+  it("does not add Square's own location once a place is chosen", () => {
+    expect(placesOf(row("garage", ["square", 9, "square"]), known)).toEqual(["garage"]);
+    expect(placesOf(row(undefined, ["square", 9, "square"]), known)).toEqual(["square"]);
+  });
+  it("ignores places that were deleted", () => {
+    expect(placesOf(row("gone", ["gone", 3], ["studio", 1]), known)).toEqual(["studio"]);
   });
 });
 

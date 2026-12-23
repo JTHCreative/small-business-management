@@ -162,6 +162,58 @@ export async function addLocation(businessId: string, uid: string, name: string)
   return id;
 }
 
+const isCountSynced = (l: { source?: string }) => Boolean(l.source && l.source !== "manual");
+
+/**
+ * The places something is kept, main one first: the place chosen by hand, then
+ * any other place holding hand-counted stock. With none chosen, the places its
+ * stock is counted at. Square's own counts don't add a place once one is
+ * chosen: Square only knows its own locations.
+ */
+export function placesOf(row: Pick<CatalogRow, "levels"> & { variant: Pick<Variant, "locationId"> }, known: Set<string>): string[] {
+  const levels = row.levels.filter((l) => known.has(l.locationId)).sort((a, b) => b.quantity - a.quantity);
+  const chosen = row.variant.locationId && known.has(row.variant.locationId) ? row.variant.locationId : null;
+  const stocked = levels.filter((l) => l.quantity > 0 && !(chosen && isCountSynced(l))).map((l) => l.locationId);
+  if (chosen) return [...new Set([chosen, ...stocked])];
+  return stocked.length ? stocked : levels.slice(0, 1).map((l) => l.locationId);
+}
+
+/**
+ * Keep something at one place. Stock counted by hand elsewhere moves there,
+ * recorded as transfers, with its low-stock warning. Counts that come from
+ * Square stay put: moving them would count them twice at the next sync.
+ */
+export async function setStockPlace(businessId: string, uid: string, row: CatalogRow, locationId: string): Promise<void> {
+  const variantId = row.variant.id;
+  const others = row.levels.filter((l) => l.locationId !== locationId && !isCountSynced(l));
+  await runTransaction(db, async (tx) => {
+    const targetRef = ref(businessId, "stockLevels", stockLevelId(variantId, locationId));
+    const [target, ...sources] = await Promise.all([targetRef, ...others.map((l) => ref(businessId, "stockLevels", l.id))].map((r) => tx.get(r)));
+    // Square owns the count at the chosen place: only note the place.
+    const move = !(target.exists() && isCountSynced(target.data() as StockLevel));
+    if (move) {
+      const from = sources.filter((s) => s.exists()).map((s) => ({ at: s.ref, ...(s.data() as StockLevel) }))
+        .filter((s) => s.quantity !== 0 || (s.reorderPoint ?? 0) > 0);
+      const moved = from.reduce((n, s) => n + s.quantity, 0);
+      const now = target.exists() ? (target.data() as StockLevel) : null;
+      const reorderPoint = now?.reorderPoint || Math.max(0, ...from.map((s) => s.reorderPoint ?? 0)) || undefined;
+      const movement = (place: string, delta: number) => {
+        if (delta !== 0) tx.set(ref(businessId, "stockMovements", newId(businessId, "stockMovements")), { variantId, locationId: place, delta, reason: "transfer", ...onCreate(uid) });
+      };
+      for (const s of from) {
+        tx.update(s.at, { quantity: 0, ...(s.reorderPoint ? { reorderPoint: 0 } : {}), ...onUpdate(uid) });
+        movement(s.locationId, -s.quantity);
+      }
+      if (from.length) {
+        if (now) tx.update(targetRef, { quantity: now.quantity + moved, ...compact({ reorderPoint }), ...onUpdate(uid) });
+        else tx.set(targetRef, { variantId, productId: row.product.id, locationId, quantity: moved, ...compact({ reorderPoint }), ...onCreate(uid) });
+        movement(locationId, moved);
+      }
+    }
+    tx.update(ref(businessId, "variants", variantId), { locationId, ...onUpdate(uid) });
+  });
+}
+
 export async function productExists(businessId: string, productId: string) {
   return (await getDoc(ref(businessId, "products", productId))).exists();
 }
@@ -178,23 +230,6 @@ export function useGroups(businessId: string): Async<WithId<ProductGroup>[]> {
 
 /** The tags a product wears: its list, or the one group it was filed under before tags. */
 export const tagIdsOf = (p: Pick<Product, "tagIds" | "groupId">): string[] => p.tagIds ?? (p.groupId ? [p.groupId] : []);
-
-/**
- * Products per tag (archived ones left out; a product counts under each of its
- * tags), plus how many wear none of the tags there are.
- */
-export function tagCounts(products: Pick<Product, "status" | "groupId" | "tagIds">[], tagIds: Iterable<string>): { byTag: Map<string, number>; untagged: number } {
-  const known = new Set(tagIds);
-  const byTag = new Map<string, number>([...known].map((id) => [id, 0]));
-  let untagged = 0;
-  for (const p of products) {
-    if (p.status === "archived") continue;
-    const mine = tagIdsOf(p).filter((t) => known.has(t));
-    for (const t of mine) byTag.set(t, (byTag.get(t) ?? 0) + 1);
-    if (mine.length === 0) untagged += 1;
-  }
-  return { byTag, untagged };
-}
 
 export async function createGroup(businessId: string, uid: string, input: { name: string; icon: GroupIcon }): Promise<string> {
   const id = newId(businessId, "groups");
