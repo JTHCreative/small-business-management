@@ -40,6 +40,35 @@ function tap(text) {
   return true;
 }
 
+/** Where Android's own bars are, in screen pixels. */
+function bars() {
+  const dump = sh("dumpsys window");
+  const frame = (type) => dump.match(new RegExp(`type=${type}[^\\n]*?frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\]`))?.slice(1).map(Number);
+  const found = { status: frame("statusBars"), navigation: frame("navigationBars") };
+  assert.ok(found.status && found.navigation, `Couldn't find the system bars: ${JSON.stringify(found)}`);
+  return { statusBottom: found.status[1], navigationTop: found.navigation[0] };
+}
+/** True when the clock and battery icons are dark, for a light page. */
+const darkIcons = () => {
+  const ours = sh("dumpsys window windows").split(/\n\s*Window #\d+/).find((w) => w.includes(`${APP}/${APP}.MainActivity`)) ?? "";
+  return ours.includes("LIGHT_STATUS_BARS");
+};
+/** The page's own top and bottom bars must stay clear of Android's. */
+async function clearOfSystemBars(page) {
+  const web = screen().match(/class="android\.webkit\.WebView"[^>]*bounds="\[\d+,(\d+)\]/);
+  const top = Number(web?.[1] ?? 0);
+  const at = await page.evaluate(() => ({
+    dpr: devicePixelRatio,
+    top: document.querySelector(".topnav-pill").getBoundingClientRect().top,
+    bottom: document.querySelector(".tabbar").getBoundingClientRect().bottom,
+    sideways: document.documentElement.scrollWidth - innerWidth,
+  }));
+  const { statusBottom, navigationTop } = bars();
+  const seen = { menuTop: Math.round(top + at.top * at.dpr), statusBottom, tabsBottom: Math.round(top + at.bottom * at.dpr), navigationTop, sideways: at.sideways };
+  assert.ok(seen.menuTop >= statusBottom && seen.tabsBottom <= navigationTop && at.sideways <= 0, `Overlap: ${JSON.stringify(seen)}`);
+  console.log(`ok   clear of the system bars ${JSON.stringify(seen)}`);
+}
+
 async function local() {
   launch();
   const [device] = await _android.devices();
@@ -57,7 +86,13 @@ async function local() {
     (!front().includes(APP) && front()) || (await page.getByRole("alert").count() && (await page.getByRole("alert").innerText())), 45);
   console.log(`     it answered: ${answer}`);
   shot("2-google");
-  if (!front().includes(APP)) { back(); await until("back from Google", () => front().includes(APP)); }
+  // Google's "add an account" screens take more than one press.
+  await until("back from Google", async () => {
+    if (front().includes(APP)) return true;
+    back();
+    await sleep(1500);
+    return front().includes(APP);
+  }, 60);
 
   await page.reload();
   await page.getByRole("button", { name: "Owner", exact: true }).click();
@@ -66,6 +101,7 @@ async function local() {
   await sleep(2500);
   shot("3-home");
   console.log("ok   signed in with email");
+  await clearOfSystemBars(page);
 
   const here = () => page.evaluate(() => location.pathname);
   await page.locator(".tabbar button").click();
@@ -97,8 +133,9 @@ async function local() {
   assert.match(csv, /,/);
   shot("6-money");
 
+  await until("dark icons on the light theme", darkIcons);
   await page.getByRole("button", { name: /switch to dark mode/i }).click();
-  await sleep(1000);
+  await until("light icons on the dark theme", () => !darkIcons());
   shot("7-dark");
 
   await page.evaluate(() => { const a = document.createElement("a"); a.href = "https://example.com/"; a.target = "_blank"; document.body.append(a); a.click(); });
