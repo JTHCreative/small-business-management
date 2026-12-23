@@ -147,16 +147,16 @@ async function local() {
 
 async function live() {
   launch();
-  await until("the live site's sign-in screen", () => screen().includes("Welcome back"), 60);
+  await until("the live site's sign-in screen", () => /welcome back/i.test(screen()), 60);
   shot("live-1-sign-in");
   sh(`am force-stop ${APP}`);
   sh("svc wifi disable; svc data disable");
   await sleep(4000);
   launch();
-  await until("the offline page", () => /reach Outpost/.test(screen()), 60);
+  await until("the offline page", () => /reach outpost/i.test(screen()), 60);
   shot("live-2-offline");
   sh("svc wifi enable; svc data enable");
-  await until("it reopens by itself once online", () => screen().includes("Welcome back"), 90);
+  await until("it reopens by itself once online", () => /welcome back/i.test(screen()), 90);
   shot("live-3-back-online");
 }
 
@@ -168,6 +168,7 @@ try {
   console.error(e);
   shot(`failed-${process.argv[2]}`);
   console.error(`In front: ${front()}`);
+  console.error(`On screen: ${[...screen().matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).join(" | ") || "nothing readable"}`);
   console.error(sh("logcat -d -t 400 *:W | grep -iE 'capacitor|outpost|AndroidRuntime|chromium' | tail -60 || true"));
   process.exit(1);
 }
