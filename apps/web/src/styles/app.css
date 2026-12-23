@@ -789,36 +789,14 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 }
 
 /* ---- Inventory groups ---- */
-.inventory-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .inventory-main { min-width: 0; display: grid; gap: var(--space-4); }
-.groups-panel { display: grid; gap: var(--space-3); padding: var(--space-4); position: sticky; top: var(--space-4); }
-.groups-panel h2 { margin: 0; }
 .panel-head { display: flex; align-items: center; gap: var(--space-2); }
-.group-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.group-item { display: flex; align-items: center; border-radius: var(--radius-md); }
-.group-item.on { background: var(--honey); color: var(--on-honey); }
-.group-item.on .group-pick, .group-item.on .group-count, .group-item.on .group-edit { color: var(--on-honey); }
-.group-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-md); }
-.group-item:not(.on) .group-pick:hover { background: var(--surface-paper); }
-.group-item.on .group-pick { font-weight: 600; }
-.group-icon { display: inline-flex; width: 1.25rem; justify-content: center; color: var(--ink-muted); }
-.group-item.on .group-icon { color: var(--on-honey); }
-.group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.group-count { font-size: 0.8rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.group-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
-.group-edit { opacity: 0.5; }
-.group-item:hover .group-edit, .group-edit:focus-visible { opacity: 1; }
 .icon-picker { border: 0; padding: 0; margin: 0; }
 .icon-picker legend { padding: 0; margin-bottom: var(--space-2); font-size: 0.9rem; color: var(--ink-muted); }
 .icon-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); max-width: 20rem; }
 .icon-choice { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink-muted); cursor: pointer; }
 .icon-choice:hover { border-color: var(--line-strong); color: var(--ink); }
 .icon-choice.on { border-color: var(--accent); color: var(--accent); background: var(--surface-paper); box-shadow: 0 0 0 1px var(--accent); }
-@media (max-width: 760px) {
-  .inventory-layout { grid-template-columns: minmax(0, 1fr); }
-  .groups-panel { position: static; }
-  .group-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: var(--space-1); }
-}
 
 /* ---- Drop-downs: the pill with a small arrow, like the order status ---- */
 .pill-select {
@@ -875,15 +853,6 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 .bulk-bar .bulk-input { min-height: 34px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--ink); }
 .table tr.ticked > td { background: color-mix(in srgb, var(--honey) 14%, transparent); }
 
-/* ---- Long names: cut off with "…", then slide across now and then ---- */
-.ticker { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ticker.is-scrolling { text-overflow: clip; }
-.ticker.is-scrolling .ticker-inner { display: inline-block; will-change: transform; }
-/* A long name must not stretch the groups window: its column is exactly as wide as the window. */
-.groups-panel { grid-template-columns: minmax(0, 1fr); }
-.group-list { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 760px) { .group-list { grid-template-columns: none; } .group-pick { max-width: 14rem; } }
-
 /* ---- Drag to tick rows: the selection rectangle ---- */
 .marquee {
   position: fixed; z-index: 900; pointer-events: none; border: 1.5px solid var(--focus-ring);
@@ -891,7 +860,6 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 }
 body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshair; }
 
-.groups-panel .groups-hint { margin: calc(var(--space-2) * -1) 0 0; }
 
 /* ---- Money: the Reports / Income / Expenses tabs ---- */
 .money-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); }
@@ -980,6 +948,10 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .arrange-hint { margin: 0; padding: var(--space-2) var(--space-3) 0; }
 
 /* ---- Inventory: tags ---- */
+.th-edit { display: inline-flex; align-items: center; gap: 2px; }
+.tag-options .tag-option-row { display: flex; align-items: center; }
+.tag-options .tag-option-row > button:first-child { flex: 1; min-width: 0; }
+.tag-options .tag-option-edit { flex: none; width: auto; padding: 8px; }
 .inv-tag { gap: 4px; }
 .inv-tag svg { width: 12px; height: 12px; }
 .tag-options button svg { flex: none; color: var(--ink-muted); }
@@ -1027,3 +999,6 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .tile-label-tip { display: inline-flex; align-items: center; gap: 2px; }
 .tile-label-tip .info-tip-button { width: 22px; height: 22px; }
 .tile-label-tip .info-tip-body { text-transform: none; letter-spacing: normal; font-weight: 400; font-family: var(--font-body); }
+
+/* Stand-ins for controls that sit in table headings, which phones hide. */
+@media (min-width: 761px) { .phone-only { display: none; } }

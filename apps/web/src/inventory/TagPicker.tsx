@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Pencil, Plus } from "lucide-react";
 import type { ProductGroup } from "@sbm/schema";
 import { useUser } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
@@ -7,15 +7,16 @@ import type { WithId } from "../data/common";
 import { createGroup, setProductTags } from "../data/inventory";
 import { explain } from "../ui/bits";
 import { Popover } from "../ui/Popover";
+import { GroupDialog } from "./GroupDialog";
 import { GroupGlyph } from "./groupIcons";
 
 /**
- * A product's inventory tags as small labels with their icons. People who may
- * edit get a "+" that opens every tag to tick on or off, and a box to make a
- * new one. A product can wear any number of them.
+ * A product's inventory tags as small labels with their icons. While editing,
+ * a "+" opens every tag to tick on or off, a pencil on each to rename or delete
+ * it, and a box to make a new one. A product can wear any number of them.
  */
-export function TagPicker({ productId, tagIds, tags, canEdit }: {
-  productId: string; tagIds: string[]; tags: WithId<ProductGroup>[]; canEdit: boolean;
+export function TagPicker({ productId, tagIds, tags, editing }: {
+  productId: string; tagIds: string[]; tags: WithId<ProductGroup>[]; editing: boolean;
 }) {
   const user = useUser();
   const { businessId } = useBusiness();
@@ -23,6 +24,7 @@ export function TagPicker({ productId, tagIds, tags, canEdit }: {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<WithId<ProductGroup> | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const known = tags.filter((t) => tagIds.includes(t.id));
   const typed = text.trim();
@@ -51,14 +53,14 @@ export function TagPicker({ productId, tagIds, tags, canEdit }: {
   return (
     <span className="tag-editor inv-tags" onClick={(e) => e.stopPropagation()}>
       {known.map((t) => <span key={t.id} className="tag order-tag inv-tag"><GroupGlyph icon={t.icon} />{t.name}</span>)}
-      {!canEdit && known.length === 0 && <span className="muted">–</span>}
-      {canEdit && (
+      {!editing && known.length === 0 && <span className="muted">–</span>}
+      {editing && (
         <button ref={button} type="button" className="tag-add" aria-haspopup="dialog" aria-expanded={open}
           aria-label={known.length ? "Change tags" : "Add a tag"} title={known.length ? "Change tags" : "Add a tag"} onClick={() => setOpen((v) => !v)}>
           <Plus size={14} aria-hidden />
         </button>
       )}
-      {open && (
+      {editing && open && (
         <Popover anchor={button} label="Tags" onClose={() => { setOpen(false); setText(""); }} width={260}>
           <div className="tag-pop">
             <input type="text" value={text} placeholder="Find or make a tag" aria-label="Find or make a tag" maxLength={100}
@@ -67,12 +69,13 @@ export function TagPicker({ productId, tagIds, tags, canEdit }: {
               {shown.map((t) => {
                 const on = tagIds.includes(t.id);
                 return (
-                  <li key={t.id}>
+                  <li key={t.id} className="tag-option-row">
                     <button type="button" role="menuitemcheckbox" aria-checked={on} disabled={busy} onClick={() => toggle(t.id)}>
                       <span className={`check-box${on ? " on" : ""}`} aria-hidden>{on && <Check size={12} />}</span>
                       <GroupGlyph icon={t.icon} />
                       <span className="tag-option-name">{t.name}</span>
                     </button>
+                    <button type="button" className="tag-option-edit" aria-label={`Edit the tag ${t.name}`} title="Rename, change icon or delete" onClick={() => { setOpen(false); setText(""); setDialog(t); }}><Pencil size={13} aria-hidden /></button>
                   </li>
                 );
               })}
@@ -85,6 +88,7 @@ export function TagPicker({ productId, tagIds, tags, canEdit }: {
           </div>
         </Popover>
       )}
+      {dialog && <GroupDialog group={dialog} taken={tags.map((t) => t.name)} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
       {error && !open && <span className="form-error small" role="alert">{error}</span>}
     </span>
   );

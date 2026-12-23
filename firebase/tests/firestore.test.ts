@@ -131,6 +131,8 @@ describe("4. staff", () => {
       { name: "Pin", quantity: 2, unitPrice: 750, ...stamp(STAFF_A) }));
     await assertSucceeds(setDoc(doc(db, inA("customers/x")), { name: "Pat Example", ...stamp(STAFF_A) }));
     await assertSucceeds(setDoc(doc(db, inA("variants/v9")), { productId: "p1", sku: "PIN-9", price: 1200, currency: "USD", ...stamp(STAFF_A) }));
+    await assertSucceeds(updateDoc(doc(db, inA("variants/v9")), { locationId: "studio", ...restamp(STAFF_A) }));
+    await assertFails(updateDoc(doc(db, inA("variants/v9")), { locationId: 5, ...restamp(STAFF_A) }));
     await assertFails(setDoc(doc(db, inA("variants/v10")), { sku: "PIN-10", price: 1200, currency: "USD", ...stamp(STAFF_A) }));
     await assertSucceeds(updateDoc(doc(db, inA("orders/o1")), { notes: "Gift wrap", ...restamp(STAFF_A) }));
     await assertFails(setDoc(doc(db, inA("products/p1/variants/old")), { productId: "p1", sku: "X", price: 1, currency: "USD", ...stamp(STAFF_A) }));
