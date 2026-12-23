@@ -11,7 +11,7 @@ import { runTurn, type Model, type Turn, type Usage } from "./run";
 
 /** Thrown for problems the person can act on. `code` maps onto the callable error codes. */
 export class AskError extends Error {
-  constructor(public code: "unauthenticated" | "invalid-argument" | "permission-denied" | "resource-exhausted" | "failed-precondition", message: string) {
+  constructor(public code: "unauthenticated" | "invalid-argument" | "permission-denied" | "resource-exhausted" | "failed-precondition" | "aborted", message: string) {
     super(message);
   }
 }
@@ -27,14 +27,14 @@ const HISTORY_TURNS = 16;
 const STALE_MS = 4 * 60_000;
 const WRITE_EVERY_MS = 350;
 
-function friendly(error: unknown): string {
+export function friendly(error: unknown, otherwise = "Something went wrong and I couldn't answer that. Try asking again."): string {
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return "I'm not connected properly. An owner needs to check the assistant's API key.";
   }
   if (error instanceof Anthropic.RateLimitError) return "I'm getting a lot of questions right now. Try again in a minute.";
   if (error instanceof Anthropic.APIConnectionError) return "I couldn't reach my brain just now. Try again in a moment.";
   if (error instanceof Anthropic.APIError && (error.status ?? 0) >= 500) return "Something went wrong on my side. Try again in a moment.";
-  return "Something went wrong and I couldn't answer that. Try asking again.";
+  return otherwise;
 }
 
 export async function handleAsk(

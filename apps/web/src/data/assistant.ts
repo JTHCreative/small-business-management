@@ -33,7 +33,7 @@ export async function ask(businessId: string, threadId: string, text: string): P
 /** Why a question was not accepted, in words for the person. The server writes these messages itself. */
 export function askFailure(error: unknown): string {
   const e = error as { code?: string; message?: string };
-  const ours = ["functions/resource-exhausted", "functions/failed-precondition", "functions/permission-denied", "functions/invalid-argument", "functions/unauthenticated"];
+  const ours = ["functions/resource-exhausted", "functions/failed-precondition", "functions/permission-denied", "functions/invalid-argument", "functions/unauthenticated", "functions/aborted"];
   // The Firebase SDK appends the HTTP status in brackets; that is not for people.
   if (e.code && ours.includes(e.code) && e.message) return e.message.replace(/\s*\[\d{3}\]$/, "");
   if (e.code === "functions/unavailable" || e.code === "functions/deadline-exceeded") return "Can't reach the assistant right now. Check your connection and try again.";
