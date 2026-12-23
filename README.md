@@ -29,8 +29,9 @@ Local work runs on the emulators. Merges to `main` deploy to the live project au
 ## Layout
 
 ```
-apps/web/     React + TypeScript app (to be wrapped by Capacitor for phones)
+apps/web/     React + TypeScript app (shown inside the Windows and Android apps)
 apps/desktop/ Windows program (Tauri) around the live app; see its README
+apps/android/ Android app (Capacitor) around the live app; see its README
 apps/setup/   Outpost's own Windows setup program (install, update, uninstall)
 functions/    Cloud Functions: bookkeeping and the assistant; connectors later
 firebase/     Firestore and Storage rules, indexes, rule tests, seed data

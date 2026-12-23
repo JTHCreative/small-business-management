@@ -1,0 +1,58 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+
+// The version lives in apps/android/package.json. Raise it for every new app build people install.
+def outpostVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (vMajor, vMinor, vPatch) = outpostVersion.tokenize('.')*.toInteger()
+// The signing key; see "Signing" in apps/android/README.md. Without it, builds are marked as test builds.
+def keyFile = System.getenv('OUTPOST_KEY_FILE')
+
+android {
+    namespace = "com.jthcreative.outpost"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.jthcreative.outpost"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName keyFile ? outpostVersion : "$outpostVersion-test"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (keyFile) {
+            outpost {
+                storeFile file(keyFile)
+                storePassword 'outpost-release'
+                keyAlias 'outpost'
+                keyPassword 'outpost-release'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig keyFile ? signingConfigs.outpost : signingConfigs.debug
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Android's own Google account picker.
+    implementation "androidx.credentials:credentials:1.6.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.2.1"
+}
+
+apply from: 'capacitor.build.gradle'

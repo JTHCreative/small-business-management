@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, type User,
 } from "firebase/auth";
 import { auth } from "../lib/firebase";
+import { androidGoogleSignIn, isAndroidApp } from "../lib/android";
 import { desktopGoogleSignIn, isDesktop } from "../lib/desktop";
 
 type AuthState = {
@@ -30,6 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // signs in through the person's browser and hands Google's tokens back.
         const { idToken, accessToken } = await desktopGoogleSignIn();
         await signInWithCredential(auth, GoogleAuthProvider.credential(idToken, accessToken));
+        return;
+      }
+      if (isAndroidApp) {
+        // Google refuses it there too, so the phone's own account picker is used.
+        await signInWithCredential(auth, GoogleAuthProvider.credential(await androidGoogleSignIn()));
         return;
       }
       const provider = new GoogleAuthProvider();

@@ -28,3 +28,8 @@ functions/lib/
 # Function settings are not secret and are committed on purpose.
 !functions/.env
 !functions/.env.small-business-manager-e879e
+
+# App signing keys
+*.p12
+*.jks
+*.keystore

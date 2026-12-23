@@ -1,0 +1,130 @@
+# Builds the Android app (apps/android) and tries it on an Android emulator.
+# "Outpost-<version>.apk", the file to install on a phone, is kept on the run's
+# page under "Artifacts". It is only made when the ANDROID_SIGNING_KEY secret
+# exists (see apps/android/README.md); without it the file says "-test" and
+# later versions can't update it.
+name: Android app
+
+on:
+  push:
+    paths:
+      - "apps/android/**"
+      - "apps/web/src/lib/android.ts"
+      - ".github/workflows/android-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Capacitor's command needs Node 24; the rest of the repository uses 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+
+      - name: Signing key
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          version=$(node -p "require('./apps/android/package.json').version")
+          if [ -n "$ANDROID_SIGNING_KEY" ]; then
+            echo "$ANDROID_SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/outpost.p12"
+            echo "OUTPOST_KEY_FILE=$RUNNER_TEMP/outpost.p12" >> "$GITHUB_ENV"
+            echo "APK=Outpost-$version.apk" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_SIGNING_KEY secret, so this is a test build."
+            echo "APK=Outpost-$version-test.apk" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the app
+        working-directory: apps/android
+        run: |
+          npx cap sync android
+          (cd android && ./gradlew assembleRelease --console=plain)
+          mkdir -p dist apks
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/$APK"
+          cp "dist/$APK" apks/release.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "dist/$APK"
+
+      - name: Build a copy that shows this branch's web app, for the test
+        working-directory: apps/android
+        run: |
+          OUTPOST_URL=http://127.0.0.1:4173 npx cap sync android
+          (cd android && ./gradlew assembleDebug --console=plain)
+          cp android/app/build/outputs/apk/debug/app-debug.apk apks/debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outpost-android
+          path: apps/android/dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-apks
+          path: apps/android/apks/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  try-it:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-apks
+          path: apps/android/apks
+
+      - name: This branch's web app, with sample data
+        run: |
+          VITE_USE_EMULATORS=true npm run build -w @sbm/web
+          nohup npx vite preview apps/web --host 127.0.0.1 --port 4173 --strictPort > web.log 2>&1 &
+          nohup npx firebase emulators:start --only auth,firestore,storage > emulators.log 2>&1 &
+          npx wait-on -t 180000 tcp:127.0.0.1:4173 tcp:127.0.0.1:8080 tcp:127.0.0.1:9099
+          npm run seed
+
+      - name: Let the emulator use the machine's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Use the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: apps/android/tests/run.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: apps/android/shots
+          retention-days: 7

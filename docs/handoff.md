@@ -133,6 +133,7 @@ business is j+k adventures (ourjkadventures.com), enamel pins and pin boards.
 | Storybook look (from the VendorsMap-style mockups): Garamond titles with Inter text as the default font, warm cocoa dark mode, lowercase interface, pill menu across the top, live headlines on Home, Orders, Inventory and Money | Live (rules and hosting deployed 2026-12-18); on main | `dc98c33` |
 | Both lines of work combined (merge of main into the session branch) | 2026-12-18: the storybook deploy at 05:57 UTC came from main, which lacked the Square/Etsy/merge screens and order-field rule checks; the combined build was redeployed from main (`b890ec1`) at 06:17 UTC: rules and indexes (15, all ready) at 06:13, app at 06:17. Order headlines no longer count merged copies (new index: orders status + mergedInto) | `b890ec1` |
 | Windows program (Tauri, `apps/desktop`): window around the live site, Google sign-in through the browser (`/desktop-sign-in`), outside links open in the browser; GitHub Actions "Windows app" builds the .msi and setup .exe | Built 2026-12-19 (run 50445136816); merged to main `22904ce` and the web half (sign-in page, link handling) deployed to hosting the same day. Not yet tried on a real Windows PC | see `apps/desktop/README.md` |
+| Android app (Capacitor, `apps/android`): window around the live site, Google sign-in through the phone's account picker, back button, saving files, offline page; GitHub Actions "Android app" builds the APK and uses it on an emulator | Built 2026-12-23 on the session branch. Needs the merge to main (the web half), the signing key and the Firebase Android app before Google sign-in works. Not yet tried on a real phone | see `apps/android/README.md` |
 
 Tests at last run (2026-12-17): 52 app unit, 67 security rule, 77 server
 function (20 Square, 15 Etsy, 6 matching), all passing, plus a 23-step
@@ -198,7 +199,7 @@ folder and are gone; the checks they made are described in each commit).
 6. **Merge the session branch into main** when the owner says so (Square
    clients and order controls, Etsy, merging are all live but only on the
    branch).
-7. Then Meta (8), phone and Windows apps (10).
+7. Then Meta (8), and the iPhone app (10).
 
 Smaller gaps, none blocking: media on social posts, Luna looking up clients,
 profit per product, image thumbnails, team invitations, App Check, backups.

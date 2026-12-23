@@ -110,7 +110,7 @@ button, input, select { font: inherit; color: inherit; }
 /* ------------------------------------------------------------------ shell */
 .shell { --tabbar-h: 0px; min-height: 100dvh; }
 /* The menu floats as one pill across the top, like a bookmark on the page. */
-.topnav { position: sticky; top: 0; z-index: 20; padding: var(--space-4) var(--space-5) 0; pointer-events: none; }
+.topnav { position: sticky; top: 0; z-index: 20; padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) 0; pointer-events: none; }
 .topnav-pill {
   pointer-events: auto; max-width: 1232px; margin: 0 auto; display: flex; align-items: center; gap: var(--space-3) var(--space-5);
   padding: 8px 8px 8px 20px; border: 1px solid var(--line); border-radius: var(--radius-pill);
@@ -291,7 +291,7 @@ li:first-child > .thread { border-top: 0; }
 
 @media (max-width: 760px) {
   .shell { --tabbar-h: calc(76px + env(safe-area-inset-bottom)); }
-  .topnav { padding: var(--space-3) var(--space-3) 0; }
+  .topnav { padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3) 0; }
   .topnav-pill { padding: 6px 6px 6px 16px; }
   .topnav-links { display: none; }
   .brandmark { flex: 1; min-width: 0; font-size: 1.3rem; }
@@ -312,7 +312,7 @@ li:first-child > .thread { border-top: 0; }
   }
   .tab.active { background: var(--surface-sunken); color: var(--ink); }
   /* On a phone the chat takes the whole screen above the tab bar. */
-  .assistant-panel { left: var(--space-2); right: var(--space-2); top: var(--space-2); bottom: calc(var(--space-2) + var(--tabbar-h)); width: auto; height: auto; }
+  .assistant-panel { left: var(--space-2); right: var(--space-2); top: calc(var(--space-2) + env(safe-area-inset-top)); bottom: calc(var(--space-2) + var(--tabbar-h)); width: auto; height: auto; }
   .page-head .toolbar { width: 100%; }
   .toolbar .btn { flex: 1; padding: 0 var(--space-3); }
 }
@@ -399,7 +399,7 @@ textarea { width: 100%; padding: var(--space-2) var(--space-3); font: inherit; c
 }
 .dialog-wide { width: min(760px, calc(100vw - var(--space-4) * 2)); }
 @media (max-width: 560px) {
-  .dialog, .dialog-wide { width: calc(100vw - var(--space-3) * 2); max-height: calc(100dvh - var(--space-5)); padding: var(--space-4); }
+  .dialog, .dialog-wide { width: calc(100vw - var(--space-3) * 2); max-height: calc(100dvh - var(--space-5) - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom))); padding: var(--space-4); }
 }
 .dialog::backdrop { background: var(--scrim); }
 .dialog[open] { display: grid; gap: var(--space-4); }
