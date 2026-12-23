@@ -113,13 +113,13 @@ function Overview({ stats, period, currency, categories }: { stats: PeriodStats;
     <>
       <div className="card">
         <dl className="tiles tiles-wide">
-          <div className="tile tile-hero"><dt>Kept</dt><dd className="num">{exact(keptOf(t))}</dd></div>
+          <div className="tile tile-hero"><dt>Profit</dt><dd className="num">{exact(keptOf(t))}</dd></div>
           <div className="tile"><dt>Sales</dt><dd className="num">{exact(t.revenue)}</dd><small className="muted">{t.orderCount} {t.orderCount === 1 ? "order" : "orders"}</small></div>
           {t.refunds > 0 && <div className="tile"><dt>Refunds</dt><dd className="num">−{exact(t.refunds)}</dd></div>}
           <div className="tile"><dt>Platform fees</dt><dd className="num">−{exact(t.fees)}</dd></div>
           <div className="tile"><dt>Expenses</dt><dd className="num">−{exact(t.expenses)}</dd></div>
         </dl>
-        <p className="widget-foot">Kept is sales minus refunds, platform fees and expenses. It is not a tax figure.</p>
+        <p className="widget-foot">Profit is sales minus refunds, platform fees and expenses. It is not a tax figure.</p>
       </div>
 
       {empty ? (

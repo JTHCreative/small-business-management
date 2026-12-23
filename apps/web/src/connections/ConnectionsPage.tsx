@@ -7,6 +7,7 @@ import {
 } from "../data/connections";
 import { shortDateTime, toDate } from "../lib/format";
 import { Dialog } from "../ui/Dialog";
+import { InfoTip } from "../ui/InfoTip";
 
 const COUNT_WORDS: Record<string, [string, string]> = {
   products: ["product", "products"], variants: ["variant", "variants"], stock: ["stock count", "stock counts"],
@@ -20,9 +21,15 @@ export function summary(counts: Record<string, number> | undefined): string {
   return Object.entries(COUNT_WORDS).filter(([k]) => counts[k]).map(([k, [one, many]]) => `${counts[k]} ${counts[k] === 1 ? one : many}`).join(", ") || "nothing new";
 }
 
+/** What each connection brings in, shown on its card. */
 const DESCRIPTION: Record<Provider, string> = {
-  square: "Items and variations, stock counts, clients and sales. Read-only: this app never changes anything in Square. Sales appear in Orders and Money; card fees are recorded as fees.",
-  etsy: "Your Etsy orders, with Etsy's fees, kept up to date. Read-only: this app never changes anything on Etsy. Etsy's copies of sales made in person through Square are merged into the Square sale, so nothing counts twice.",
+  square: "Items and variations, stock counts, clients and sales.",
+  etsy: "Your Etsy orders, with Etsy's fees, kept up to date.",
+};
+/** How each connection behaves, behind the "i" beside its name. */
+const DETAILS: Record<Provider, string[]> = {
+  square: ["Read-only: this app never changes anything in Square.", "Sales appear in Orders and Money; card fees are recorded as fees."],
+  etsy: ["Read-only: this app never changes anything on Etsy.", "Etsy's copies of sales made in person through Square are merged into the Square sale, so nothing counts twice."],
 };
 
 /**
@@ -113,7 +120,12 @@ function ProviderCard({ provider }: { provider: Provider }) {
   return (
     <div className="card connection-card">
       <div className="connection-head">
-        <h2>{name}</h2>
+        <span className="panel-head">
+          <h2>{name}</h2>
+          <InfoTip label={`About the ${name} connection`}>
+            <ul className="tip-list">{DETAILS[provider].map((d) => <li key={d}>{d}</li>)}</ul>
+          </InfoTip>
+        </span>
         {state.status === "loading" ? <span className="row-sub">Loading…</span>
           : !connected ? <span className="badge">Not connected</span>
           : c!.status === "connected" && previewing ? <span className="status"><Eye size={14} aria-hidden /> Looking first</span>

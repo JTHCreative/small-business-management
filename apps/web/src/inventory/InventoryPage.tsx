@@ -7,6 +7,7 @@ import type { Product, ProductGroup } from "@sbm/schema";
 import type { WithId } from "../data/common";
 import { addLocation, bulkEditProducts, selectionState, tagCounts, tagIdsOf, useCatalog, useGroups, type Catalog, type ProductBulkChange } from "../data/inventory";
 import { TagPicker } from "./TagPicker";
+import { InfoTip } from "../ui/InfoTip";
 import { parseMoney } from "../lib/money";
 import { useTickRange } from "../lib/tickRange";
 import { useMarquee } from "../lib/useMarquee";
@@ -182,8 +183,18 @@ function GroupsPanel({ groups, counts, total, selected, onSelect, onOnly, canEdi
   );
   return (
     <aside className="card groups-panel" aria-label="Tags">
-      <h2>Tags</h2>
-      {groups.length > 1 && <p className="muted small groups-hint">Pick one or more: products wearing any of them show.</p>}
+      <div className="panel-head">
+        <h2>Tags</h2>
+        {groups.length > 1 && (
+          <InfoTip label="How tag filters work">
+            <ul className="tip-list">
+              <li>Pick one or more tags to see their products.</li>
+              <li>Products wearing any of the tags you pick show.</li>
+              <li>All products clears the choice.</li>
+            </ul>
+          </InfoTip>
+        )}
+      </div>
       <ul className="group-list">
         {item(ALL, "All products", total, <Layers size={16} aria-hidden />)}
         {groups.map((g) => item(g.id, g.name, counts.byTag.get(g.id) ?? 0, <GroupGlyph icon={g.icon} />, g))}

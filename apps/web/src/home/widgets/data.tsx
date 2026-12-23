@@ -1,6 +1,7 @@
 import { AlertTriangle, CircleAlert } from "lucide-react";
 import { collection, collectionGroup, doc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { kept as keptOf } from "@sbm/schema";
+import { InfoTip } from "../../ui/InfoTip";
 import { useLiveDoc } from "../../data/useLive";
 import type { Deliverable, LegalDoc, Order, SocialPost, Stat, StockLevel } from "@sbm/schema";
 import { db } from "../../lib/firebase";
@@ -56,12 +57,16 @@ export function CashSnapshot() {
         return (
           <>
             <dl className="tiles">
-              <div className="tile tile-hero"><dt>Kept in {label}</dt><dd className="num">{fmt(kept)}</dd></div>
+              <div className="tile tile-hero">
+                <dt className="tile-label-tip">Profit in {label}
+                  <InfoTip label="What profit means here"><span>Profit = sales minus refunds, fees and expenses, month to date.</span></InfoTip>
+                </dt>
+                <dd className="num">{fmt(kept)}</dd>
+              </div>
               <div className="tile"><dt>Sales</dt><dd className="num">{fmt(stat.revenue)}</dd></div>
               <div className="tile"><dt>Fees</dt><dd className="num">{fmt(stat.fees)}</dd></div>
               <div className="tile"><dt>Expenses</dt><dd className="num">{fmt(stat.expenses)}</dd></div>
             </dl>
-            <p className="widget-foot">Kept = sales minus refunds, fees and expenses, month to date.</p>
           </>
         );
       }}
