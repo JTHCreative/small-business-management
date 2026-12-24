@@ -867,7 +867,7 @@ input[type="file"] { padding: 8px 0; border: 0 !important; background: none !imp
 body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshair; }
 
 
-/* ---- Money: the Reports / Income / Expenses tabs ---- */
+/* ---- Money: the Reports / Income / Expenses / Planning tabs ---- */
 .money-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); }
 .money-tab {
   padding: var(--space-2) var(--space-4); margin-bottom: -1px; border-bottom: 2px solid transparent;
@@ -875,6 +875,7 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 }
 .money-tab:hover { color: var(--ink); }
 .money-tab.on { color: var(--ink); border-bottom-color: var(--accent); }
+@media (max-width: 560px) { .money-tab { padding-inline: var(--space-3); } }
 
 /* ---- Money: the expense form ---- */
 .expense-form .expense-kinds { display: flex; }
@@ -908,6 +909,13 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .margin.low { background: color-mix(in srgb, var(--status-critical) 16%, transparent); color: var(--status-critical); }
 .margin.mid { background: color-mix(in srgb, var(--honey) 24%, transparent); color: var(--ink); }
 .margin.high { background: color-mix(in srgb, var(--status-good, #3f7d58) 18%, transparent); color: var(--status-good, #3f7d58); }
+
+/* ---- Money: planning. On a phone each pin is a list of labelled amounts. ---- */
+@media (max-width: 760px) {
+  .table.plan-table tr { display: block; }
+  .table.plan-table td { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); text-align: right; }
+  .table.plan-table td:not(.pin-name)::before { content: attr(data-label); color: var(--ink-soft); font-size: var(--text-small); font-weight: 400; text-transform: var(--ui-case); }
+}
 
 /* ---- Money: importing expenses ---- */
 .import-dialog { display: grid; gap: var(--space-3); min-width: 0; }

@@ -25,7 +25,7 @@ src/partners/   partners, agreements and what each side owes
 src/social/     content calendar and post planner
 src/brand/      brand guide and media library
 src/legal/      legal documents with expiry reminders
-src/money/      totals, sales chart, ledger, entries, categories, CSV export
+src/money/      totals, sales chart, ledger, entries, categories, CSV export, price-per-pin planning
 src/inventory/  product list, product detail, new product, stock adjustment
 src/data/       every read and write to Firestore; screens never call Firestore directly
 src/ui/         small shared pieces: dialog, form field, filters

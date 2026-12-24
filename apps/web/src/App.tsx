@@ -17,6 +17,7 @@ import { InventoryPage } from "./inventory/InventoryPage";
 import { MoneyLayout, ReportsPage } from "./money/MoneyPage";
 import { IncomePage } from "./money/IncomePage";
 import { ExpensesPage } from "./money/ExpensesPage";
+import { PlanningPage } from "./money/PlanningPage";
 import { NewProductPage } from "./inventory/NewProductPage";
 import { ProductPage } from "./inventory/ProductPage";
 import { NewOrderPage } from "./orders/NewOrderPage";
@@ -60,6 +61,7 @@ function Gate() {
             <Route index element={<ReportsPage />} />
             <Route path="income" element={<IncomePage />} />
             <Route path="expenses" element={<ExpensesPage />} />
+            <Route path="planning" element={<PlanningPage />} />
           </Route>
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="inventory/new" element={<StaffOnly to="/inventory"><NewProductPage /></StaffOnly>} />

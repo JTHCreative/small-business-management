@@ -35,7 +35,7 @@ Inventory, Money and More. The assistant button is on every screen.
 | **Home** | Customizable dashboard (see below) |
 | **Orders** | One inbox for all channels; status, fulfilment, refunds |
 | **Inventory** | Products, variants, stock per location, reorder alerts |
-| **Money** | Income, expenses, platform fees, profit per product, exports |
+| **Money** | Income, expenses, platform fees, profit per product, price planning, exports |
 | **Clients** | Customers, purchase history, notes, wholesale contacts |
 | **Partners** | Sponsorships and partnerships, deliverables, key dates |
 | **Social** | Content calendar, drafts, scheduled posts, performance |

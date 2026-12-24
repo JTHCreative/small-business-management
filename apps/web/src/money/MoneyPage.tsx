@@ -35,11 +35,12 @@ const TABS = [
   { to: "/money", label: "Reports", end: true },
   { to: "/money/income", label: "Income" },
   { to: "/money/expenses", label: "Expenses" },
+  { to: "/money/planning", label: "Planning" },
 ];
 
 /**
- * The Money section: its title, the Reports / Income / Expenses tabs and the
- * month or year being looked at, shared by all three (and kept while moving
+ * The Money section: its title, the Reports / Income / Expenses / Planning tabs and the
+ * month or year being looked at, shared by all of them (and kept while moving
  * between them).
  */
 export function MoneyLayout() {
