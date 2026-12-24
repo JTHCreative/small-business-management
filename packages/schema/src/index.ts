@@ -8,3 +8,4 @@ export * from "./ledger";
 export * from "./items";
 export * from "./events";
 export * from "./expenses";
+export * from "./goals";

@@ -914,8 +914,20 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 @media (max-width: 760px) {
   .table.plan-table tr { display: block; }
   .table.plan-table td { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); text-align: right; }
+  .table.plan-table td.pin-name { display: block; text-align: left; }
   .table.plan-table td:not(.pin-name)::before { content: attr(data-label); color: var(--ink-soft); font-size: var(--text-small); font-weight: 400; text-transform: var(--ui-case); }
 }
+
+.plan-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.plan-tags .tag { font-size: 0.75rem; }
+
+/* ---- Money: goals ---- */
+.goals { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.goal-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.goal-line strong { flex: 1; min-width: 0; }
+.goal-track { height: 10px; margin: var(--space-1) 0; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+.goal-track span { display: block; height: 100%; border-radius: inherit; background: var(--honey); }
+.goal-track span.met { background: var(--status-good); }
 
 /* ---- Money: importing expenses ---- */
 .import-dialog { display: grid; gap: var(--space-3); min-width: 0; }

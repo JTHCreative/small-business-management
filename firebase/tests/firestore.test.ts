@@ -48,7 +48,7 @@ describe("2. tenant isolation", () => {
       for (const p of ALL) await assertFails(getDoc(doc(as(who), inB(p))));
     });
     it(`${who} cannot list any collection in business B`, async () => {
-      for (const c of ["members", "products", "orders", "events", "groups", "customers", "transactions", "legalDocs", "connections",
+      for (const c of ["members", "products", "orders", "events", "groups", "goals", "customers", "transactions", "legalDocs", "connections",
         "stats", "auditLog", "dashboards", "assistantThreads", "socialPosts", "mediaAssets", "stockLevels"]) {
         await assertFails(getDocs(collection(as(who), inB(c))));
       }
@@ -377,6 +377,31 @@ describe("5e. events", () => {
   });
   it("nothing in another business's events is readable", async () => {
     await assertFails(getDoc(doc(as(OWNER_A), inB("events/ev1"))));
+  });
+});
+
+describe("5h. goals", () => {
+  const goal = (uid: string, extra: object = {}) => ({ metric: "itemsSold", every: "month", target: 200, ...stamp(uid), ...extra });
+  const path = inA("goals/month_itemsSold");
+  it("owners set, change and remove them; staff read; viewers and strangers get nothing", async () => {
+    await assertFails(setDoc(doc(as(STAFF_A), path), goal(STAFF_A)));
+    await assertSucceeds(setDoc(doc(as(OWNER_A), path), goal(OWNER_A)));
+    await assertSucceeds(updateDoc(doc(as(OWNER_A), path), { target: 250, ...restamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), path), { target: 1, ...restamp(STAFF_A) }));
+    await assertSucceeds(getDoc(doc(as(STAFF_A), path)));
+    await assertFails(getDoc(doc(as(VIEWER_A), path)));
+    await assertFails(getDoc(doc(as(STRANGER), path)));
+    await assertFails(deleteDoc(doc(as(STAFF_A), path)));
+    await assertSucceeds(deleteDoc(doc(as(OWNER_A), path)));
+  });
+  it("refuses goals that make no sense", async () => {
+    const db = as(OWNER_A);
+    for (const bad of [{ target: 0 }, { target: 1.5 }, { metric: "likes" }, { every: "week" }, { metric: "profit" }]) {
+      await assertFails(setDoc(doc(db, path), goal(OWNER_A, bad)));
+    }
+    await assertFails(setDoc(doc(db, inA("goals/month_margin")), goal(OWNER_A, { metric: "margin", target: 100 })));
+    await assertSucceeds(setDoc(doc(db, inA("goals/month_margin")), goal(OWNER_A, { metric: "margin", target: 55 })));
+    await assertFails(setDoc(doc(db, inB("goals/month_itemsSold")), goal(OWNER_A)));
   });
 });
 

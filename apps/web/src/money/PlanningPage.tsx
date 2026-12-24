@@ -1,96 +1,112 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { UNCATEGORISED } from "@sbm/schema";
-import { hasRole, useBusiness } from "../business/BusinessProvider";
+import { localDay, UNCATEGORISED } from "@sbm/schema";
+import { useBusiness } from "../business/BusinessProvider";
 import { pinCostRows, usePinOrders } from "../data/expenses";
-import { useCatalog } from "../data/inventory";
-import { periodLabel, periodRange, usePeriodStats } from "../data/money";
+import { targetFor, useGoals } from "../data/goals";
+import { useCatalog, useGroups } from "../data/inventory";
+import { periodLabel, periodRange, useAllTimeTotals, usePeriodStats } from "../data/money";
 import { useOrders } from "../data/orders";
-import { itemsSold, parsePercent, planPin, planRows, runningCosts } from "../data/planning";
-import { money, parseDay } from "../lib/format";
-import { parseCount } from "../lib/money";
+import {
+  averageMade, averagePacking, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, soldOfType, type ProductType,
+} from "../data/planning";
+import { money, toDate } from "../lib/format";
 import { useSessionState } from "../lib/useSessionState";
-import { Field, PageData } from "../ui/bits";
-import { PackingSetting } from "./ExpensesPage";
+import { Filters, PageData } from "../ui/bits";
+import { GoalsCard } from "./GoalsCard";
 import { categoryName, useMoney } from "./MoneyPage";
 
-/** Blank means "use what the books say". */
-type Typed = { margin: string; items: string; fee: string };
+/** The share of each sale to aim for until the business sets that goal. */
+const USUAL_MARGIN = 60;
+
+/** What to do for products of each type with no cost to go on. */
+const NO_COST: Record<ProductType, string> = {
+  pins: "Add its pin order on the Expenses tab, or type its cost in Inventory.",
+  boards: "Add a Pin boards expense, or type its cost in Inventory.",
+  stickers: "Add a Sticker production expense, or type its cost in Inventory.",
+};
 
 /**
- * Planning: what each pin should sell for. Its full cost (making it, a share of
- * its setup, packing and postage, and a share of the period's running costs),
+ * Planning: what each product in Inventory should sell for. Its full cost
+ * (making it, packing and postage, and a share of the period's running costs),
  * beside today's price and the price that would leave the profit asked for.
- * Nothing here changes a price.
+ * Everything is live, and nothing here changes a price.
  */
 export function PlanningPage() {
-  const { businessId, business, role } = useBusiness();
+  const { businessId, business } = useBusiness();
   const { period, categories } = useMoney();
   const stats = usePeriodStats(businessId, period);
+  const allTime = useAllTimeTotals(businessId);
   const pinOrders = usePinOrders(businessId);
   const catalog = useCatalog(businessId);
-  const range = periodRange(period);
-  const [from, to] = useMemo(() => {
-    const end = parseDay(range.to);
-    end.setHours(23, 59, 59, 999);
-    return [parseDay(range.from), end];
-  }, [range.from, range.to]);
-  const orders = useOrders(businessId, { from, to }, 5000);
-  // What was typed belongs to the period it was typed for; the target margin carries across.
-  const [typed, setTyped] = useSessionState<Record<string, Omit<Typed, "margin">>>(`sbm.money.plan.${businessId}`, {});
-  const [margin, setMargin] = useSessionState(`sbm.money.plan.margin.${businessId}`, "60");
-  const mine = typed[period.key] ?? { items: "", fee: "" };
-  const set = (change: Partial<Omit<Typed, "margin">>) => setTyped((t) => ({ ...t, [period.key]: { ...mine, ...change } }));
+  const tags = useGroups(businessId);
+  const orders = useOrders(businessId, {}, 5000);
+  const [type, setType] = useSessionState<ProductType>(`sbm.money.plan.type.${businessId}`, "pins");
+  const [tag, setTag] = useSessionState(`sbm.money.plan.tag.${businessId}`, "all");
+  const goals = useGoals(businessId);
 
+  const { from, to } = periodRange(period);
   const all = useMemo(() => {
-    const failed = [stats, pinOrders, catalog, orders].find((s) => s.status === "error");
+    const failed = [stats, allTime, pinOrders, catalog, tags, orders, goals].find((s) => s.status === "error");
     if (failed?.status === "error") return failed;
-    if (stats.status !== "ready" || pinOrders.status !== "ready" || catalog.status !== "ready" || orders.status !== "ready") return { status: "loading" } as const;
+    if (stats.status !== "ready" || allTime.status !== "ready" || pinOrders.status !== "ready" || catalog.status !== "ready" || tags.status !== "ready" || orders.status !== "ready" || goals.status !== "ready") {
+      return { status: "loading" } as const;
+    }
+    const spent = allTime.data.expensesByCategory;
+    const tagNames = new Map(tags.data.map((t) => [t.id, t.name]));
+    const items = catalog.data.rows;
+    const typeOfVariant = new Map(items.map((r) => [r.variant.id, productTypeOf(r.product, tagNames)]));
+    const pins = pinCostRows(pinOrders.data);
+    const soldOn = channelsSoldOn(orders.data);
+    const rowsOf = (t: ProductType) => planRows(items, t, tagNames, pins, averageMade(t, spent, soldOfType(orders.data, t, typeOfVariant),
+      items.filter((r) => typeOfVariant.get(r.variant.id) === t).reduce((n, r) => n + r.onHand, 0)), soldOn);
+    const inPeriod = orders.data.filter((o) => {
+      const placed = toDate(o.placedAt);
+      const day = placed && localDay(placed, business.timezone);
+      return day && day >= from && day <= to;
+    });
     return {
       status: "ready",
-      data: { totals: stats.data.totals, sold: itemsSold(orders.data), rows: planRows(pinCostRows(pinOrders.data), catalog.data.rows) },
+      data: {
+        totals: stats.data.totals,
+        sold: itemsSold(inPeriod),
+        packing: averagePacking(spent, itemsSold(orders.data)),
+        rows: { pins: rowsOf("pins"), boards: rowsOf("boards"), stickers: rowsOf("stickers") } satisfies Record<ProductType, unknown>,
+        goals: goals.data,
+        orders: orders.data,
+        unlinkedPins: pins.filter((p) => !p.productId).length,
+      },
     } as const;
-  }, [stats, pinOrders, catalog, orders]);
+  }, [stats, allTime, pinOrders, catalog, tags, orders, goals, from, to, business.timezone]);
 
   const fmt = (n: number) => money(Math.round(n), business.currency);
   const label = periodLabel(period);
 
   return (
     <PageData state={all}>
-      {({ totals, sold, rows }) => {
+      {({ totals, sold, packing, rows: byType, unlinkedPins, goals: allGoals, orders: allOrders }) => {
+        const ofType = byType[type];
+        // Every tag on this type's products, platforms first, with how many wear it.
+        const tagList = [...new Map(ofType.flatMap((r) => r.tags).map((t) => [t.name, t])).values()]
+          .sort((a, b) => Number(!a.channel) - Number(!b.channel) || a.name.localeCompare(b.name));
+        const picked = tagList.find((t) => t.name === tag);
+        const rows = picked ? ofType.filter((r) => r.tags.some((t) => t.name === picked.name)) : ofType;
         const running = runningCosts(totals.expensesByCategory);
         const runningTotal = running.reduce((n, r) => n + r.amount, 0);
-        const bookFee = totals.revenue > 0 ? Math.min(totals.fees / totals.revenue, 0.99) : 0;
-
-        const marginValue = parsePercent(margin);
-        const itemsValue = mine.items.trim() === "" ? sold : parseCount(mine.items);
-        const feeValue = mine.fee.trim() === "" ? bookFee : parsePercent(mine.fee);
-        const ready = marginValue !== null && itemsValue !== null && feeValue !== null;
-        const packing = business.costs?.packingPerPin;
-        const noRoom = ready && marginValue + feeValue >= 1;
-        const plan = { packing: packing ?? 0, running: runningTotal, items: itemsValue ?? 0, feeRate: feeValue ?? 0, margin: marginValue ?? 0 };
+        const itemsGoal = targetFor(allGoals, "itemsSold", period.kind);
+        const items = itemsGoal ?? sold;
+        const marginGoal = targetFor(allGoals, "margin", period.kind);
+        // One platform's own fees when looking at just that platform.
+        const platformFee = picked?.channel ? feeRate(allOrders, picked.channel) : undefined;
+        const fee = platformFee ?? feeRate(allOrders) ?? 0;
+        const typeLabel = PRODUCT_TYPES.find((t) => t.value === type)!.label.toLowerCase();
+        const plan = { packing: packing ?? 0, running: runningTotal, items, feeRate: fee, margin: (marginGoal ?? USUAL_MARGIN) / 100 };
+        const noRoom = plan.margin + fee >= 1;
 
         return (
           <>
             <div className="split">
-              <div className="card">
-                <h2>Your plan</h2>
-                <div className="form-grid three">
-                  <Field label="Profit to keep (%)" error={marginValue === null ? "Type a percentage below 100" : null}
-                    hint="Out of each sale, after every cost">
-                    <input inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} />
-                  </Field>
-                  <Field label="Items sold" error={itemsValue === null ? "Type a whole number" : null}
-                    hint={`${sold} sold in ${label}. Type your own to try a guess.`}>
-                    <input inputMode="numeric" value={mine.items} placeholder={String(sold)} onChange={(e) => set({ items: e.target.value })} />
-                  </Field>
-                  <Field label="Platform fees (%)" error={feeValue === null ? "Type a percentage below 100" : null}
-                    hint={totals.revenue > 0 ? `${(bookFee * 100).toFixed(1)}% of sales in ${label}` : `No sales in ${label}, so type what you expect`}>
-                    <input inputMode="decimal" value={mine.fee} placeholder={(bookFee * 100).toFixed(1)} onChange={(e) => set({ fee: e.target.value })} />
-                  </Field>
-                </div>
-                <PackingSetting value={packing} canEdit={hasRole(role, "owner")} />
-              </div>
+              <GoalsCard goals={allGoals} period={period} totals={totals} itemsSold={sold} />
               <div className="card">
                 <h2>Running costs to cover</h2>
                 {running.length === 0 ? <p className="muted">No running costs in {label}.</p> : (
@@ -107,58 +123,70 @@ export function PlanningPage() {
                     </tbody>
                   </table>
                 )}
-                {runningTotal > 0 && itemsValue !== null && (
-                  <p>{itemsValue > 0
-                    ? <><strong className="num">{fmt(runningTotal)}</strong> across {itemsValue} {itemsValue === 1 ? "item" : "items"} is <strong className="num">{fmt(runningTotal / itemsValue)}</strong> each.</>
-                    : <>Type how many items you expect to sell, so {fmt(runningTotal)} can be shared across them. It's left out for now.</>}</p>
+                {runningTotal > 0 && (
+                  <p>{items > 0
+                    ? <><strong className="num">{fmt(runningTotal)}</strong> across {items} {items === 1 ? "item" : "items"} {itemsGoal ? "(your goal)" : "sold"} is <strong className="num">{fmt(runningTotal / items)}</strong> each.</>
+                    : <>Nothing sold yet in {label}. Add an items sold goal, so {fmt(runningTotal)} can be shared across it. It's left out for now.</>}</p>
                 )}
-                <p className="widget-foot">Pin orders, packing and postage are counted pin by pin below. Stickers and pin boards are left out: they're the cost of other products.</p>
+                <p className="widget-foot">What pins, pin boards and stickers cost to make, and packing and postage, are counted product by product below.</p>
               </div>
             </div>
 
+            <div className="page-head ledger-head"><h2>Price per product</h2></div>
+            <Filters<ProductType> label="Product type" value={type} onChange={setType}
+              options={PRODUCT_TYPES.map((t) => ({ value: t.value, label: `${t.label} (${byType[t.value].length})` }))} />
+            {tagList.length > 0 && (
+              <Filters<string> label="Tag or platform" value={picked?.name ?? "all"} onChange={setTag}
+                options={[{ value: "all", label: "All tags" }, ...tagList.map((t) => ({ value: t.name, label: `${t.name} (${ofType.filter((r) => r.tags.some((x) => x.name === t.name)).length})` }))]} />
+            )}
             {rows.length === 0 ? (
-              <div className="card empty"><p>Add a pin order on the Expenses tab to plan a price for each pin.</p></div>
+              <div className="card empty"><p>No {typeLabel} in Inventory yet. A product shows here when its tag, category or name says it's one.</p></div>
             ) : (
               <div className="card table-card pin-costs">
-                <h2>Price per pin</h2>
                 <p className="muted small">
                   <strong>Break-even</strong> is the lowest price that covers everything, fees included. <strong>Suggested</strong> also leaves the profit
-                  you asked for, rounded up to the next {fmt(50)}. Nothing here changes your prices.
+                  in your goal, rounded up to the next {fmt(50)}. Nothing here changes your prices.
+                </p>
+                <p className="muted small">
+                  Worked out with <strong className="num">{Math.round(plan.margin * 100)}%</strong> profit from each sale{marginGoal === undefined && " (a starting figure, until you set that goal)"},{" "}
+                  <strong className="num">{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}
+                  {packing !== undefined ? <> and <strong className="num">{fmt(packing)}</strong> packing and postage: all packaging, backing cards and postage bought so far, over every item sold.</> : ". Packing and postage is left out until there's a sale to average it over."}
                 </p>
                 {noRoom && <p className="form-error small" role="alert">Profit and fees together must stay under 100% for there to be a price to suggest.</p>}
-                {!ready ? <p className="muted">Fix the number marked above to see prices.</p> : (
-                  <table className="table plan-table">
-                    <thead><tr>
-                      <th>Pin</th><th className="right">Made</th><th className="right">Setup share</th><th className="right">Packing and postage</th><th className="right">Running costs</th>
-                      <th className="right">Full cost</th><th className="right">Break-even</th><th className="right">Price now</th><th className="right">Profit now</th><th className="right">Suggested</th>
-                    </tr></thead>
-                    <tbody>
-                      {rows.map((r) => {
-                        const p = planPin(r.pin, r.price, plan);
-                        const dash = <span className="muted">–</span>;
-                        return (
-                          <tr key={r.key}>
-                            <td data-label="Pin" className="pin-name">{r.productId ? <Link to={`/inventory/${r.productId}`}>{r.name}</Link> : r.name}</td>
-                            <td data-label="Made" className="right num">{fmt(p.made)}</td>
-                            <td data-label="Setup share" className="right num">{fmt(p.setup)}</td>
-                            <td data-label="Packing and postage" className="right num">{packing !== undefined ? fmt(p.packing) : dash}</td>
-                            <td data-label="Running costs" className="right num">{plan.items > 0 || runningTotal === 0 ? fmt(p.running) : dash}</td>
-                            <td data-label="Full cost" className="right num"><strong>{fmt(p.cost)}</strong></td>
-                            <td data-label="Break-even" className="right num">{p.breakEven !== undefined ? fmt(p.breakEven) : dash}</td>
-                            <td data-label="Price now" className="right num">{r.price !== undefined ? fmt(r.price) : dash}</td>
-                            <td data-label="Profit now" className="right num">
-                              {p.profit === undefined ? dash : <span>{fmt(p.profit)}{p.margin !== undefined && <> <span className={`margin ${p.margin >= plan.margin ? "high" : p.margin > 0 ? "mid" : "low"}`}>{(p.margin * 100).toFixed(0)}%</span></>}</span>}
-                            </td>
-                            <td data-label="Suggested" className="right num">{p.suggested !== undefined ? <strong>{fmt(p.suggested)}</strong> : dash}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
+                <table className="table plan-table">
+                  <thead><tr>
+                    <th>Product</th><th className="right">Made</th>{type === "pins" && <th className="right">Setup share</th>}<th className="right">Packing and postage</th><th className="right">Running costs</th>
+                    <th className="right">Full cost</th><th className="right">Break-even</th><th className="right">Price now</th><th className="right">Profit now</th><th className="right">Suggested</th>
+                  </tr></thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const p = r.make && planProduct(r.make, r.price, plan);
+                      const dash = <span className="muted">–</span>;
+                      return (
+                        <tr key={r.key}>
+                          <td data-label="Product" className="pin-name"><Link to={`/inventory/${r.productId}`}>{r.name}</Link>{r.tags.length > 0 && <span className="plan-tags">{r.tags.map((t) => <span key={t.name} className="tag">{t.name}</span>)}</span>}</td>
+                          <td data-label="Made" className="right num">{r.make ? <span>{fmt(r.make.made)}{r.make.from === "average" && <span className="muted small"> avg</span>}</span> : <span className="muted small" title={NO_COST[type]}>No cost yet</span>}</td>
+                          {type === "pins" && <td data-label="Setup share" className="right num">{r.make?.from === "pinOrder" ? fmt(r.make.setup) : dash}</td>}
+                          <td data-label="Packing and postage" className="right num">{packing !== undefined ? fmt(packing) : dash}</td>
+                          <td data-label="Running costs" className="right num">{plan.items > 0 || runningTotal === 0 ? fmt(plan.items > 0 ? runningTotal / plan.items : 0) : dash}</td>
+                          <td data-label="Full cost" className="right num">{p ? <strong>{fmt(p.cost)}</strong> : dash}</td>
+                          <td data-label="Break-even" className="right num">{p?.breakEven !== undefined ? fmt(p.breakEven) : dash}</td>
+                          <td data-label="Price now" className="right num">{fmt(r.price)}</td>
+                          <td data-label="Profit now" className="right num">
+                            {!p ? dash : <span>{fmt(p.profit)}{p.margin !== undefined && <> <span className={`margin ${p.margin >= plan.margin ? "high" : p.margin > 0 ? "mid" : "low"}`}>{(p.margin * 100).toFixed(0)}%</span></>}</span>}
+                          </td>
+                          <td data-label="Suggested" className="right num">{p?.suggested !== undefined ? <strong>{fmt(p.suggested)}</strong> : dash}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
                 <p className="muted small">
-                  Setup (molds, back stamps, screen printing) is shared across every pin of that design ordered so far.
-                  {rows.some((r) => r.price === undefined) && " Pins with no price aren't linked to Inventory yet. Edit their pin order and choose the pin to link them."}
+                  {type === "pins"
+                    ? "Made and setup come from each pin's orders, with setup (molds, back stamps, screen printing) shared across every pin of that design ordered. A pin with no order uses its cost in Inventory."
+                    : `Made is the cost typed in Inventory. Without one, it's an average (avg): everything spent on ${type === "boards" ? "pin boards" : "sticker production"} over all those sold or in stock.`}
+                  {rows.some((r) => !r.make) && ` For a product with no cost yet: ${NO_COST[type].charAt(0).toLowerCase()}${NO_COST[type].slice(1)}`}
+                  {type === "pins" && unlinkedPins > 0 && ` ${unlinkedPins === 1 ? "One pin on your pin orders isn't" : `${unlinkedPins} pins on your pin orders aren't`} linked to Inventory, so its cost isn't used here. Edit the pin order to link it.`}
                 </p>
               </div>
             )}

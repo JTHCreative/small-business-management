@@ -81,6 +81,14 @@ export function usePeriodStats(businessId: string, p: Period): Async<PeriodStats
   }, [parts, month, p.kind, p.key]);
 }
 
+/** Totals for every month on the books added together, live. */
+export function useAllTimeTotals(businessId: string): Async<Totals> {
+  const months = useLiveQuery<Stat>(
+    () => query(col(businessId, "stats"), where(documentId(), ">=", "month_"), where(documentId(), "<=", "month_~")), [businessId],
+  );
+  return useMemo(() => (months.status === "ready" ? { status: "ready", data: addTotals(months.data) } as const : months), [months]);
+}
+
 export function useTransactions(businessId: string, p: Period, type: TxType | undefined, pageSize: number) {
   const { from, to } = periodRange(p);
   return useLiveQuery<Transaction>(() => {

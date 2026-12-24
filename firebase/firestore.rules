@@ -260,6 +260,16 @@ service cloud.firestore {
         && (!('supply' in d) || (d.supply is map && d.supply.units is int && d.supply.units > 0));
     }
 
+    // One goal of each kind per month and per year, so its id says which it is.
+    function validGoal(d, id) {
+      return d.metric in ['itemsSold', 'orders', 'sales', 'profit', 'margin']
+        && d.every in ['month', 'year']
+        && id == d.every + '_' + d.metric
+        && d.target is int
+        && d.target > 0
+        && (d.metric != 'margin' || d.target < 100);
+    }
+
     function validCategory(d) {
       return isText(d.name, 100) && d.kind in ['income', 'expense'];
     }
@@ -629,6 +639,13 @@ service cloud.firestore {
         allow read: if isStaff(b);
         allow create: if isOwner(b) && stampedCreate() && validCategory(incoming());
         allow update: if isOwner(b) && stampedUpdate() && validCategory(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /goals/{goalId} {
+        allow read: if isStaff(b);
+        allow create: if isOwner(b) && stampedCreate() && validGoal(incoming(), goalId);
+        allow update: if isOwner(b) && stampedUpdate() && validGoal(incoming(), goalId);
         allow delete: if isOwner(b);
       }
 

@@ -207,7 +207,7 @@ function PinCosts() {
 }
 
 /** The one number the books can't work out: what packing and posting each pin sold costs. Owners set it. */
-export function PackingSetting({ value, canEdit }: { value: number | undefined; canEdit: boolean }) {
+function PackingSetting({ value, canEdit }: { value: number | undefined; canEdit: boolean }) {
   const user = useUser();
   const { businessId, business } = useBusiness();
   const [editing, setEditing] = useState(false);
