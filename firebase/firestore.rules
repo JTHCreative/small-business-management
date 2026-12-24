@@ -138,6 +138,8 @@ service cloud.firestore {
         && d.get('tagIds', []) is list
         && d.get('tagIds', []).size() <= 30
         && optionalString(d, 'manufacturer')
+        && optionalMoney(d, 'madeCost') && d.get('madeCost', 0) >= 0
+        && optionalMoney(d, 'packingCost') && d.get('packingCost', 0) >= 0
         && d.get('imagePaths', []) is list;
     }
 

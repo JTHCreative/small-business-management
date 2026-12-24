@@ -30,6 +30,9 @@ export const product = z.object({
   groupId: z.string().optional(),
   /** The one manufacturer that makes this pin. Set from its pin orders or by hand; syncs leave it alone. */
   manufacturer: z.string().max(200).optional(),
+  /** What making one costs, and packing and posting one, typed on the Expenses tab in place of what is worked out. Syncs leave them alone. */
+  madeCost: z.number().int().min(0).optional(),
+  packingCost: z.number().int().min(0).optional(),
   imagePaths: z.array(z.string()).optional(),
   ...synced,
   ...audit,

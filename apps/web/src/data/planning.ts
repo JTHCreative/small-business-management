@@ -58,8 +58,8 @@ export type PlanAssumptions = {
   margin: number;
 };
 
-/** What making one costs, and where that came from: its pin orders, the cost typed in Inventory, or the average for its type. */
-export type MakeCost = { made: number; setup: number; from: "pinOrder" | "inventory" | "average" };
+/** What making one costs, and where that came from: a cost typed on the Expenses tab, its pin orders, the cost typed in Inventory, or the average for its type. */
+export type MakeCost = { made: number; setup: number; from: "set" | "pinOrder" | "inventory" | "average" };
 
 export type ProductPlan = {
   /** The full cost of one sold, in minor units, unrounded. */
@@ -99,7 +99,9 @@ export function planRows(rows: CatalogRow[], type: ProductType, tagNames: Map<st
   return ofType.map((row) => {
     const { product, variant } = row;
     const pin = pinOf.get(product.id);
-    const make: MakeCost | undefined = pin ? { made: pin.perPin, setup: pin.ordered > 0 ? pin.setup / pin.ordered : 0, from: "pinOrder" }
+    const setup = pin && pin.ordered > 0 ? pin.setup / pin.ordered : 0;
+    const make: MakeCost | undefined = product.madeCost !== undefined ? { made: product.madeCost, setup, from: "set" }
+      : pin ? { made: pin.perPin, setup, from: "pinOrder" }
       : variant.cost ? { made: variant.cost, setup: 0, from: "inventory" }
       : averageMade ? { made: averageMade, setup: 0, from: "average" } : undefined;
     const versions = ofType.filter((r) => r.product.id === product.id).length;

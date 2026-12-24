@@ -1,19 +1,16 @@
 import { useMemo, useState } from "react";
 import { Lock, Plus, Upload } from "lucide-react";
-import { Link } from "react-router-dom";
 import { costPerUnit, pinLineCosts, type Transaction } from "@sbm/schema";
 import { hasRole, useBusiness } from "../business/BusinessProvider";
 import type { WithId } from "../data/common";
-import { expenseCategories, pinCostRows, setPackingPerPin, useExpenses, usePinOrders, type PinCostRow } from "../data/expenses";
-import { useUser } from "../auth/AuthProvider";
-import { moneyInput, parseMoney } from "../lib/money";
-import { useCatalog } from "../data/inventory";
+import { expenseCategories, useExpenses } from "../data/expenses";
 import { periodLabel } from "../data/money";
 import { money, parseDay, shortDate } from "../lib/format";
-import { Filters, PageData, explain } from "../ui/bits";
+import { Filters, PageData } from "../ui/bits";
 import { ExpenseDialog } from "./ExpenseDialog";
 import { ImportDialog } from "./ImportDialog";
 import { useMoney } from "./MoneyPage";
+import { PinCosts } from "./PinCosts";
 
 /**
  * Expenses: what the business spent in the period, by the planner's categories
@@ -142,105 +139,4 @@ function Detail({ entry: e, currency }: { entry: WithId<Transaction>; currency: 
     return <>{e.supply.units} {e.supply.unitName ? `${e.supply.unitName}s` : "units"} · {money(Math.round(each * 100) / 100, currency)} each</>;
   }
   return <span>–</span>;
-}
-
-/**
- * What each pin costs, from its pin orders (all time, not just this period):
- * its one manufacturer, what it costs to make (with its share of the shipping
- * from the manufacturer), what packing and posting it to a customer costs, and
- * what it earns at its price. The planner's "What each design earns".
- */
-function PinCosts() {
-  const { businessId, business, role } = useBusiness();
-  const orders = usePinOrders(businessId);
-  const catalog = useCatalog(businessId);
-  const fmt = (n: number) => money(Math.round(n), business.currency);
-  const packing = business.costs?.packingPerPin;
-  const product = (r: PinCostRow) => (catalog.status === "ready" && r.productId ? catalog.data.rows.find((row) => row.product.id === r.productId) : undefined);
-  if (orders.status !== "ready" || orders.data.length === 0) {
-    return (
-      <div className="card">
-        <h2>What each pin costs</h2>
-        <p className="muted">{orders.status === "loading" ? "Loading…" : "Add a pin order to see each pin's manufacturer, cost per pin and margin here."}</p>
-      </div>
-    );
-  }
-  const rows = pinCostRows(orders.data);
-  return (
-    <div className="card table-card pin-costs">
-      <h2>What each pin costs</h2>
-      <p className="muted small">
-        From every pin order, all time. <strong>Made</strong> is the latest order's price per pin with its share of the shipping, customs and tax
-        from the manufacturer; setup is paid once, so it's left out. <strong>Packing and postage</strong> is what sending one pin to a customer costs.
-      </p>
-      <PackingSetting value={packing} canEdit={hasRole(role, "owner")} />
-      <table className="table">
-        <thead><tr><th>Pin</th><th>Manufacturer</th><th className="right">Ordered</th><th className="right">Setup paid</th><th className="right">Made</th><th className="right">Packing and postage</th><th className="right">Price</th><th className="right">Profit per pin</th><th className="right">Margin</th></tr></thead>
-        <tbody>
-          {rows.map((r) => {
-            const p = product(r);
-            const price = p?.variant.price;
-            const sendOut = packing ?? 0;
-            const profit = price !== undefined ? price - r.perPin - sendOut : undefined;
-            const margin = price ? profit! / price : undefined;
-            return (
-              <tr key={r.productId ?? r.name}>
-                <td data-label="Pin" className="pin-name">{p ? <Link to={`/inventory/${p.product.id}`}>{p.product.name}</Link> : r.name}</td>
-                <td data-label="Manufacturer">{r.manufacturer}</td>
-                <td data-label="Ordered" className="right num">{r.ordered}</td>
-                <td data-label="Setup paid" className="right num">{fmt(r.setup)}</td>
-                <td data-label="Made" className="right num">{fmt(r.perPin)}</td>
-                <td data-label="Packing and postage" className="right num">{packing !== undefined ? fmt(packing) : <span className="muted">–</span>}</td>
-                <td data-label="Price" className="right num">{price !== undefined ? fmt(price) : <span className="muted">–</span>}</td>
-                <td data-label="Profit per pin" className="right num">{profit !== undefined ? fmt(profit) : <span className="muted">–</span>}</td>
-                <td data-label="Margin" className="right num">
-                  {margin !== undefined ? <span className={`margin ${margin < 0.4 ? "low" : margin < 0.6 ? "mid" : "high"}`}>{(margin * 100).toFixed(0)}%</span> : <span className="muted">–</span>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {rows.some((r) => !r.productId) && <p className="muted small">Pins with no price aren't linked to Inventory yet. Edit their pin order and choose the pin to link them.</p>}
-    </div>
-  );
-}
-
-/** The one number the books can't work out: what packing and posting each pin sold costs. Owners set it. */
-function PackingSetting({ value, canEdit }: { value: number | undefined; canEdit: boolean }) {
-  const user = useUser();
-  const { businessId, business } = useBusiness();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(value !== undefined ? moneyInput(value) : "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const parsed = text.trim() === "" ? null : parseMoney(text);
-  async function save() {
-    if (text.trim() !== "" && parsed === null) { setError("Type an amount, like 1.08"); return; }
-    setBusy(true); setError(null);
-    try { await setPackingPerPin(businessId, user.uid, parsed); setEditing(false); }
-    catch (e) { setError(explain(e, "Couldn't save that. Try again.")); }
-    finally { setBusy(false); }
-  }
-  if (!editing) {
-    return (
-      <p className="packing-setting">
-        {value !== undefined
-          ? <>Packing and postage: <strong className="num">{money(value, business.currency)}</strong> per pin sold</>
-          : <span className="muted">Packing and postage per pin sold isn't set yet, so profit leaves out sending pins to customers.</span>}
-        {canEdit && <button type="button" className="linklike" onClick={() => { setText(value !== undefined ? moneyInput(value) : ""); setEditing(true); }}>{value !== undefined ? "Change" : "Set it"}</button>}
-      </p>
-    );
-  }
-  return (
-    <form className="packing-setting" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label>Packing and postage per pin sold
-        <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder="1.08" autoFocus disabled={busy} />
-      </label>
-      <button className="btn btn-small btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-      <button type="button" className="linklike" onClick={() => setEditing(false)} disabled={busy}>Cancel</button>
-      <span className="muted small">Backing card, bag, box or mailer, filler, label and cards, plus the postage you pay. Your planner worked it out at $1.08.</span>
-      {error && <span className="form-error small" role="alert">{error}</span>}
-    </form>
-  );
 }

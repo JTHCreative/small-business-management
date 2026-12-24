@@ -117,6 +117,18 @@ export async function applyPinOrder(businessId: string, uid: string, order: PinO
   await batch.commit();
 }
 
+export type PinCostEdit = { /** Undefined leaves it as it is; null goes back to what is worked out. */ madeCost?: number | null; packingCost?: number | null };
+
+/** Type over what pins cost to make or to send, all in one go. Keyed by product. */
+export async function savePinCosts(businessId: string, uid: string, edits: Map<string, PinCostEdit>) {
+  const batch = writeBatch(db);
+  for (const [productId, edit] of edits) {
+    const data = Object.fromEntries(Object.entries(edit).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v ?? deleteField()]));
+    if (Object.keys(data).length) batch.update(ref(businessId, "products", productId), { ...data, ...onUpdate(uid) });
+  }
+  await batch.commit();
+}
+
 /** What packing and posting one pin sold costs (owners set it on the Expenses tab); null clears it. */
 export async function setPackingPerPin(businessId: string, uid: string, amount: number | null) {
   await updateDoc(ref(businessId), { "costs.packingPerPin": amount === null ? deleteField() : amount, ...onUpdate(uid) });

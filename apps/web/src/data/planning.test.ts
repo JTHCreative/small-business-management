@@ -66,6 +66,8 @@ describe("what goes into it", () => {
       "pins", tags, pins, undefined);
     expect(rows.map((r) => [r.name, r.price, r.make?.made, r.make?.setup])).toEqual([
       ["husky · gold", 1200, 113, 128], ["husky · silver", 1000, 113, 128], ["corgi", 900, 200, 0], ["pug", 900, undefined, undefined]]);
+    const typed = row("husky", "h", 1200);
+    expect(planRows([{ ...typed, product: { ...typed.product, madeCost: 90 } }] as never, "pins", tags, pins, undefined)[0].make).toEqual({ made: 90, setup: 128, from: "set" });
     expect(planRows([row("pug", "p", 900)] as never, "pins", tags, [], 77)[0].make).toEqual({ made: 77, setup: 0, from: "average" });
   });
   it("works out each platform's own fees", () => {

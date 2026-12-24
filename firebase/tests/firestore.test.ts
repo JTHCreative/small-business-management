@@ -333,6 +333,15 @@ describe("5f. structured expenses", () => {
     await assertFails(updateDoc(doc(as(OWNER_A), inA("")), { "costs.packingPerPin": -5, ...restamp(OWNER_A) }));
     await assertFails(updateDoc(doc(as(STAFF_A), inA("")), { "costs.packingPerPin": 108, ...restamp(STAFF_A) }));
   });
+  it("staff set what a product costs to make and to send, as whole amounts, and can clear it", async () => {
+    for (const key of ["madeCost", "packingCost"]) {
+      await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { [key]: 113, ...restamp(STAFF_A) }));
+      await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { [key]: 1.13, ...restamp(STAFF_A) }));
+      await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { [key]: -1, ...restamp(STAFF_A) }));
+      await assertFails(updateDoc(doc(as(VIEWER_A), inA("products/p1")), { [key]: 113, ...restamp(VIEWER_A) }));
+      await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { [key]: deleteField(), ...restamp(STAFF_A) }));
+    }
+  });
   it("a product can name its manufacturer", async () => {
     await assertSucceeds(updateDoc(doc(as(STAFF_A), inA("products/p1")), { manufacturer: "Olivia QY", ...restamp(STAFF_A) }));
     await assertFails(updateDoc(doc(as(STAFF_A), inA("products/p1")), { manufacturer: 3, ...restamp(STAFF_A) }));

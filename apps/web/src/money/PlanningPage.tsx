@@ -157,7 +157,7 @@ export function PlanningPage() {
                   in your goal, rounded up to the next {fmt(50)}. Nothing here changes your prices.
                   <br /><br />
                   Worked out with <strong>{Math.round(plan.margin * 100)}%</strong> profit from each sale{marginGoal === undefined && " (a starting figure, until you set that goal)"} and{" "}
-                  <strong>{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}. Packing and postage comes from each product's group above.
+                  <strong>{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}. Packing and postage comes from each product's group above, unless you typed one for it on the Expenses tab.
                 </InfoTip>
               </div>
             </div>
@@ -195,7 +195,7 @@ export function PlanningPage() {
                         <tr key={r.key}>
                           <td data-label="Product" className="pin-name"><Link to={`/inventory/${r.productId}`}>{r.name}</Link>{r.tags.length > 0 && <span className="plan-tags">{r.tags.map((t) => <span key={t.name} className="tag">{t.name}</span>)}</span>}</td>
                           <td data-label="Made" className="right num">{r.make ? <span>{fmt(r.make.made)}{r.make.from === "average" && <span className="muted small"> avg</span>}</span> : <span className="muted small" title={NO_COST[type]}>No cost yet</span>}</td>
-                          {type === "pins" && <td data-label="Setup share" className="right num">{r.make?.from === "pinOrder" ? fmt(r.make.setup) : dash}</td>}
+                          {type === "pins" && <td data-label="Setup share" className="right num">{r.make?.setup ? fmt(r.make.setup) : dash}</td>}
                           <td data-label="Packing and postage" className="right num">{packing !== undefined ? fmt(packing) : dash}</td>
                           {withRunning && <td data-label="Running costs" className="right num">{plan.items > 0 || runningTotal === 0 ? fmt(plan.items > 0 ? runningTotal / plan.items : 0) : dash}</td>}
                           <td data-label="Full cost" className="right num">{p ? <strong>{fmt(p.cost)}</strong> : dash}</td>

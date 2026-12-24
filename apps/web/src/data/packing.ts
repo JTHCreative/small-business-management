@@ -37,12 +37,14 @@ export function usePackingGroups(businessId: string): Async<Packing[]> {
 /**
  * The group a product is in: one of the business's own that has one of its
  * tags, else the starter for its kind. In more than one, the dearest set
- * amount counts, so a price is never worked out too low.
+ * amount counts, so a price is never worked out too low. A cost typed for the
+ * product itself (on the Expenses tab) stands in for its group's.
  */
-export function packingGroupOf(product: Pick<Product, "tagIds" | "groupId">, type: StarterPacking | undefined, groups: Packing[]): Packing | undefined {
+export function packingGroupOf(product: Pick<Product, "tagIds" | "groupId" | "packingCost">, type: StarterPacking | undefined, groups: Packing[]): Packing | undefined {
   const tags = tagIdsOf(product);
   const own = groups.filter((g) => !g.starter && g.tagIds.some((t) => tags.includes(t)));
-  return own.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1))[0] ?? groups.find((g) => g.starter && g.starter === type);
+  const group = own.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1))[0] ?? groups.find((g) => g.starter && g.starter === type);
+  return product.packingCost === undefined ? group : { ...(group ?? { id: "own", name: "", tagIds: [] }), amount: product.packingCost };
 }
 
 /**

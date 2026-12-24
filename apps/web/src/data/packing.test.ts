@@ -16,6 +16,7 @@ describe("packing and postage groups", () => {
     expect(packingGroupOf({ tagIds: ["mini"] }, "stickers", groups)?.id).toBe("small");
     expect(packingGroupOf({ tagIds: ["other"] }, "stickers", groups)?.id).toBe("stickers");
     expect(packingGroupOf({}, undefined, groups)).toBeUndefined();
+    expect(packingGroupOf({ tagIds: ["mini"], packingCost: 0 }, "pins", groups)).toMatchObject({ id: "small", amount: 0 });
   });
   it("averages what set amounts leave over the other items sold", () => {
     const groups = packingGroups([]);
