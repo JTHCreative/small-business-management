@@ -78,6 +78,7 @@ Sample sign-ins (emulator only, password `local-emulator-only`):
 | `…/orders/{id}/lines/{id}` | `orderLine` | members | staff |
 | `…/events/{id}` | `event` | members | staff (delete: owner) |
 | `…/groups/{id}` | `productGroup` | members | staff (delete: staff) |
+| `…/packingGroups/{id}` | `packingGroup` (`pins`, `boards` and `stickers` start in code and are saved when changed) | staff and owners | owners |
 | `…/goals/{every}_{metric}` | `goal` | staff and owners | owners |
 | `…/customers/{id}` | `customer` | members | staff (totals server only) |
 | `…/partners/{id}` | `partner` | members | staff |

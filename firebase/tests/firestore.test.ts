@@ -48,7 +48,7 @@ describe("2. tenant isolation", () => {
       for (const p of ALL) await assertFails(getDoc(doc(as(who), inB(p))));
     });
     it(`${who} cannot list any collection in business B`, async () => {
-      for (const c of ["members", "products", "orders", "events", "groups", "goals", "customers", "transactions", "legalDocs", "connections",
+      for (const c of ["members", "products", "orders", "events", "groups", "goals", "packingGroups", "customers", "transactions", "legalDocs", "connections",
         "stats", "auditLog", "dashboards", "assistantThreads", "socialPosts", "mediaAssets", "stockLevels"]) {
         await assertFails(getDocs(collection(as(who), inB(c))));
       }
@@ -377,6 +377,29 @@ describe("5e. events", () => {
   });
   it("nothing in another business's events is readable", async () => {
     await assertFails(getDoc(doc(as(OWNER_A), inB("events/ev1"))));
+  });
+});
+
+describe("5i. packing groups", () => {
+  const group = (uid: string, extra: object = {}) => ({ name: "Large pins", amount: 650, tagIds: ["t1"], ...stamp(uid), ...extra });
+  const path = inA("packingGroups/g1");
+  it("owners make, change and delete them; staff read; viewers and strangers get nothing", async () => {
+    await assertFails(setDoc(doc(as(STAFF_A), path), group(STAFF_A)));
+    await assertSucceeds(setDoc(doc(as(OWNER_A), path), group(OWNER_A)));
+    await assertSucceeds(updateDoc(doc(as(OWNER_A), path), { amount: 0, ...restamp(OWNER_A) }));
+    await assertSucceeds(updateDoc(doc(as(OWNER_A), path), { amount: deleteField(), ...restamp(OWNER_A) }));
+    await assertFails(updateDoc(doc(as(STAFF_A), path), { amount: 1, ...restamp(STAFF_A) }));
+    await assertSucceeds(getDoc(doc(as(STAFF_A), path)));
+    await assertFails(getDoc(doc(as(VIEWER_A), path)));
+    await assertFails(getDoc(doc(as(STRANGER), path)));
+    await assertFails(deleteDoc(doc(as(STAFF_A), path)));
+    await assertSucceeds(deleteDoc(doc(as(OWNER_A), path)));
+  });
+  it("refuses groups that make no sense", async () => {
+    for (const bad of [{ name: "" }, { amount: -1 }, { amount: 1.5 }, { amount: "1" }, { tagIds: "t1" }]) {
+      await assertFails(setDoc(doc(as(OWNER_A), path), group(OWNER_A, bad)));
+    }
+    await assertFails(setDoc(doc(as(OWNER_A), inB("packingGroups/g1")), group(OWNER_A)));
   });
 });
 

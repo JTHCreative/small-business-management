@@ -7,13 +7,15 @@ import { targetFor, useGoals } from "../data/goals";
 import { useCatalog, useGroups } from "../data/inventory";
 import { periodLabel, periodRange, useAllTimeTotals, usePeriodStats } from "../data/money";
 import { useOrders } from "../data/orders";
+import { averagePacking, packingGroupOf, usePackingGroups } from "../data/packing";
 import {
-  averageMade, averagePacking, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, soldOfType, type ProductType,
+  averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, soldOfType, type ProductType,
 } from "../data/planning";
 import { money, toDate } from "../lib/format";
 import { useSessionState } from "../lib/useSessionState";
 import { Filters, PageData } from "../ui/bits";
 import { GoalsCard } from "./GoalsCard";
+import { PackingCard } from "./PackingCard";
 import { categoryName, useMoney } from "./MoneyPage";
 
 /** The share of each sale to aim for until the business sets that goal. */
@@ -33,7 +35,7 @@ const NO_COST: Record<ProductType, string> = {
  * Everything is live, and nothing here changes a price.
  */
 export function PlanningPage() {
-  const { businessId, business } = useBusiness();
+  const { businessId, business, role } = useBusiness();
   const { period, categories } = useMoney();
   const stats = usePeriodStats(businessId, period);
   const allTime = useAllTimeTotals(businessId);
@@ -44,12 +46,13 @@ export function PlanningPage() {
   const [type, setType] = useSessionState<ProductType>(`sbm.money.plan.type.${businessId}`, "pins");
   const [tag, setTag] = useSessionState(`sbm.money.plan.tag.${businessId}`, "all");
   const goals = useGoals(businessId);
+  const packing = usePackingGroups(businessId);
 
   const { from, to } = periodRange(period);
   const all = useMemo(() => {
-    const failed = [stats, allTime, pinOrders, catalog, tags, orders, goals].find((s) => s.status === "error");
+    const failed = [stats, allTime, pinOrders, catalog, tags, orders, goals, packing].find((s) => s.status === "error");
     if (failed?.status === "error") return failed;
-    if (stats.status !== "ready" || allTime.status !== "ready" || pinOrders.status !== "ready" || catalog.status !== "ready" || tags.status !== "ready" || orders.status !== "ready" || goals.status !== "ready") {
+    if (stats.status !== "ready" || allTime.status !== "ready" || pinOrders.status !== "ready" || catalog.status !== "ready" || tags.status !== "ready" || orders.status !== "ready" || goals.status !== "ready" || packing.status !== "ready") {
       return { status: "loading" } as const;
     }
     const spent = allTime.data.expensesByCategory;
@@ -60,6 +63,13 @@ export function PlanningPage() {
     const soldOn = channelsSoldOn(orders.data);
     const rowsOf = (t: ProductType) => planRows(items, t, tagNames, pins, averageMade(t, spent, soldOfType(orders.data, t, typeOfVariant),
       items.filter((r) => typeOfVariant.get(r.variant.id) === t).reduce((n, r) => n + r.onHand, 0)), soldOn);
+    const groupOfVariant = new Map(items.map((r) => [r.variant.id, packingGroupOf(r.product, typeOfVariant.get(r.variant.id), packing.data)]));
+    const members = new Map<string, Set<string>>();
+    for (const r of items) {
+      const group = r.product.status !== "archived" && groupOfVariant.get(r.variant.id);
+      if (group) members.set(group.id, (members.get(group.id) ?? new Set()).add(r.product.id));
+    }
+    const counts = new Map([...members].map(([id, products]) => [id, products.size]));
     const inPeriod = orders.data.filter((o) => {
       const placed = toDate(o.placedAt);
       const day = placed && localDay(placed, business.timezone);
@@ -70,21 +80,26 @@ export function PlanningPage() {
       data: {
         totals: stats.data.totals,
         sold: itemsSold(inPeriod),
-        packing: averagePacking(spent, itemsSold(orders.data)),
+        packing: { groups: packing.data, average: averagePacking(spent, orders.data, groupOfVariant, packing.data), groupOfVariant, counts },
+        tags: tags.data,
         rows: { pins: rowsOf("pins"), boards: rowsOf("boards"), stickers: rowsOf("stickers") } satisfies Record<ProductType, unknown>,
         goals: goals.data,
         orders: orders.data,
         unlinkedPins: pins.filter((p) => !p.productId).length,
       },
     } as const;
-  }, [stats, allTime, pinOrders, catalog, tags, orders, goals, from, to, business.timezone]);
+  }, [stats, allTime, pinOrders, catalog, tags, orders, goals, packing, from, to, business.timezone]);
 
   const fmt = (n: number) => money(Math.round(n), business.currency);
   const label = periodLabel(period);
 
   return (
     <PageData state={all}>
-      {({ totals, sold, packing, rows: byType, unlinkedPins, goals: allGoals, orders: allOrders }) => {
+      {({ totals, sold, packing: packs, tags: allTags, rows: byType, unlinkedPins, goals: allGoals, orders: allOrders }) => {
+        const packingOf = (variantId: string) => {
+          const group = packs.groupOfVariant.get(variantId);
+          return group && (group.amount ?? packs.average);
+        };
         const ofType = byType[type];
         // Every tag on this type's products, platforms first, with how many wear it.
         const tagList = [...new Map(ofType.flatMap((r) => r.tags).map((t) => [t.name, t])).values()]
@@ -100,13 +115,14 @@ export function PlanningPage() {
         const platformFee = picked?.channel ? feeRate(allOrders, picked.channel) : undefined;
         const fee = platformFee ?? feeRate(allOrders) ?? 0;
         const typeLabel = PRODUCT_TYPES.find((t) => t.value === type)!.label.toLowerCase();
-        const plan = { packing: packing ?? 0, running: runningTotal, items, feeRate: fee, margin: (marginGoal ?? USUAL_MARGIN) / 100 };
+        const plan = { running: runningTotal, items, feeRate: fee, margin: (marginGoal ?? USUAL_MARGIN) / 100 };
         const noRoom = plan.margin + fee >= 1;
 
         return (
           <>
             <div className="split">
               <GoalsCard goals={allGoals} period={period} totals={totals} itemsSold={sold} />
+              <PackingCard groups={packs.groups} average={packs.average} counts={packs.counts} tags={allTags} />
               <div className="card">
                 <h2>Running costs to cover</h2>
                 {running.length === 0 ? <p className="muted">No running costs in {label}.</p> : (
@@ -148,9 +164,8 @@ export function PlanningPage() {
                   in your goal, rounded up to the next {fmt(50)}. Nothing here changes your prices.
                 </p>
                 <p className="muted small">
-                  Worked out with <strong className="num">{Math.round(plan.margin * 100)}%</strong> profit from each sale{marginGoal === undefined && " (a starting figure, until you set that goal)"},{" "}
-                  <strong className="num">{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}
-                  {packing !== undefined ? <> and <strong className="num">{fmt(packing)}</strong> packing and postage: all packaging, backing cards and postage bought so far, over every item sold.</> : ". Packing and postage is left out until there's a sale to average it over."}
+                  Worked out with <strong className="num">{Math.round(plan.margin * 100)}%</strong> profit from each sale{marginGoal === undefined && " (a starting figure, until you set that goal)"} and{" "}
+                  <strong className="num">{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}. Packing and postage comes from each product's group above.
                 </p>
                 {noRoom && <p className="form-error small" role="alert">Profit and fees together must stay under 100% for there to be a price to suggest.</p>}
                 <table className="table plan-table">
@@ -160,7 +175,8 @@ export function PlanningPage() {
                   </tr></thead>
                   <tbody>
                     {rows.map((r) => {
-                      const p = r.make && planProduct(r.make, r.price, plan);
+                      const packing = packingOf(r.variantId);
+                      const p = r.make && planProduct(r.make, r.price, { ...plan, packing: packing ?? 0 });
                       const dash = <span className="muted">–</span>;
                       return (
                         <tr key={r.key}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageMade, averagePacking, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, planTags, productTypeOf, runningCosts, soldOfType } from "./planning";
+import { averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, planTags, productTypeOf, runningCosts, soldOfType } from "./planning";
 
 const make = { made: 113, setup: 128 };
 const tags = new Map([["t-pins", "Pins"], ["t-boards", "Pin Boards"], ["t-stick", "Stickers"], ["t-best", "Best sellers"]]);
@@ -52,10 +52,6 @@ describe("what goes into it", () => {
     expect(itemsSold(orders)).toBe(4);
     expect(soldOfType(orders, "stickers", new Map([["v1", "pins"]]))).toBe(1);
     expect(soldOfType(orders, "pins", new Map([["v1", "pins"]]))).toBe(2);
-  });
-  it("averages packing and postage over everything sold", () => {
-    expect(averagePacking({ packaging: 5000, "backing-cards": 1000, postage: 4000, ads: 999 }, 100)).toBe(100);
-    expect(averagePacking({ packaging: 5000 }, 0)).toBeUndefined();
   });
   it("averages stickers and boards over those sold or in stock, and never pins", () => {
     expect(averageMade("stickers", { stickers: 10000 }, 30, 70)).toBe(100);

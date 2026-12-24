@@ -21,7 +21,7 @@ export const PRODUCT_TYPES = [
 export type ProductType = (typeof PRODUCT_TYPES)[number]["value"];
 
 /** Boards are looked for first, since "pin board" also says "pin". */
-function typeFromWords(words: string[]): ProductType | undefined {
+export function typeFromWords(words: string[]): ProductType | undefined {
   const text = words.join(" | ");
   return /\bboards?\b|pinboard/i.test(text) ? "boards" : /sticker/i.test(text) ? "stickers" : /\bpins?\b/i.test(text) ? "pins" : undefined;
 }
@@ -32,7 +32,7 @@ export function productTypeOf(product: Pick<Product, "name" | "category" | "tagI
 }
 
 type SoldOrder = Pick<Order, "status" | "itemCount" | "items" | "mergedInto" | "deletedAt">;
-const isCounted = (o: Pick<Order, "status" | "mergedInto" | "deletedAt">) => isSale(o.status) && !o.mergedInto && !o.deletedAt;
+export const isCounted = (o: Pick<Order, "status" | "mergedInto" | "deletedAt">) => isSale(o.status) && !o.mergedInto && !o.deletedAt;
 
 /** Items on orders that count as sales. A merged copy is the same sale as another order, so it is left out. */
 export function itemsSold(orders: SoldOrder[]): number {
@@ -44,12 +44,6 @@ export function soldOfType(orders: SoldOrder[], type: ProductType, typeOfVariant
   return orders.filter(isCounted).flatMap((o) => o.items ?? [])
     .filter((i) => (i.variantId && typeOfVariant.has(i.variantId) ? typeOfVariant.get(i.variantId) : typeFromWords([i.name])) === type)
     .reduce((n, i) => n + i.quantity, 0);
-}
-
-/** What packing and posting one item costs on average: all that was spent on it over all the items sold. Undefined before the first sale. */
-export function averagePacking(byCategory: Record<string, number>, sold: number): number | undefined {
-  if (sold <= 0) return undefined;
-  return ((byCategory.packaging ?? 0) + (byCategory["backing-cards"] ?? 0) + (byCategory.postage ?? 0)) / sold;
 }
 
 export type PlanAssumptions = {
@@ -92,7 +86,7 @@ export function planProduct(make: Pick<MakeCost, "made" | "setup">, price: numbe
   };
 }
 
-export type PlanRow = { key: string; name: string; productId: string; price: number; /** Undefined when nothing says what it costs. */ make?: MakeCost; tags: PlanTag[] };
+export type PlanRow = { key: string; name: string; productId: string; variantId: string; price: number; /** Undefined when nothing says what it costs. */ make?: MakeCost; tags: PlanTag[] };
 
 /**
  * Every product of one type in Inventory (archived ones left out), once per
@@ -108,7 +102,7 @@ export function planRows(rows: CatalogRow[], type: ProductType, tagNames: Map<st
       : variant.cost ? { made: variant.cost, setup: 0, from: "inventory" }
       : averageMade ? { made: averageMade, setup: 0, from: "average" } : undefined;
     const versions = ofType.filter((r) => r.product.id === product.id).length;
-    return { key: variant.id, productId: product.id, price: variant.price, make, tags: planTags({ product, variant }, tagNames, soldOn), name: versions > 1 ? `${product.name} · ${variant.name || variant.sku}` : product.name };
+    return { key: variant.id, productId: product.id, variantId: variant.id, price: variant.price, make, tags: planTags({ product, variant }, tagNames, soldOn), name: versions > 1 ? `${product.name} · ${variant.name || variant.sku}` : product.name };
   });
 }
 

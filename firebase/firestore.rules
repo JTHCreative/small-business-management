@@ -260,6 +260,14 @@ service cloud.firestore {
         && (!('supply' in d) || (d.supply is map && d.supply.units is int && d.supply.units > 0));
     }
 
+    function validPackingGroup(d) {
+      return isText(d.name, 100)
+        && optionalMoney(d, 'amount')
+        && d.get('amount', 0) >= 0
+        && d.tagIds is list
+        && d.tagIds.size() <= 30;
+    }
+
     // One goal of each kind per month and per year, so its id says which it is.
     function validGoal(d, id) {
       return d.metric in ['itemsSold', 'orders', 'sales', 'profit', 'margin']
@@ -639,6 +647,13 @@ service cloud.firestore {
         allow read: if isStaff(b);
         allow create: if isOwner(b) && stampedCreate() && validCategory(incoming());
         allow update: if isOwner(b) && stampedUpdate() && validCategory(incoming());
+        allow delete: if isOwner(b);
+      }
+
+      match /packingGroups/{groupId} {
+        allow read: if isStaff(b);
+        allow create: if isOwner(b) && stampedCreate() && validPackingGroup(incoming());
+        allow update: if isOwner(b) && stampedUpdate() && validPackingGroup(incoming());
         allow delete: if isOwner(b);
       }
 
