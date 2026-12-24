@@ -1,6 +1,6 @@
-import { isSale, type Order, type Product } from "@sbm/schema";
+import { isSale, type Location, type Order, type Product } from "@sbm/schema";
 import type { PinCostRow } from "./expenses";
-import { tagIdsOf, type CatalogRow } from "./inventory";
+import { placesOf, tagIdsOf, type CatalogRow } from "./inventory";
 
 /**
  * Expense categories that are not shared across everything sold: the first four
@@ -93,16 +93,17 @@ export type PlanRow = { key: string; name: string; productId: string; variantId:
  * version sold, with what it costs to make. `averageMade` stands in for
  * products with no cost of their own.
  */
-export function planRows(rows: CatalogRow[], type: ProductType, tagNames: Map<string, string>, pins: PinCostRow[], averageMade: number | undefined, soldOn: Map<string, Set<string>> = new Map()): PlanRow[] {
+export function planRows(rows: CatalogRow[], type: ProductType, tagNames: Map<string, string>, pins: PinCostRow[], averageMade: number | undefined, locations: PlanLocation[] = []): PlanRow[] {
   const ofType = rows.filter((r) => r.product.status !== "archived" && productTypeOf(r.product, tagNames) === type);
   const pinOf = new Map(pins.filter((p) => p.productId).map((p) => [p.productId!, p]));
-  return ofType.map(({ product, variant }) => {
+  return ofType.map((row) => {
+    const { product, variant } = row;
     const pin = pinOf.get(product.id);
     const make: MakeCost | undefined = pin ? { made: pin.perPin, setup: pin.ordered > 0 ? pin.setup / pin.ordered : 0, from: "pinOrder" }
       : variant.cost ? { made: variant.cost, setup: 0, from: "inventory" }
       : averageMade ? { made: averageMade, setup: 0, from: "average" } : undefined;
     const versions = ofType.filter((r) => r.product.id === product.id).length;
-    return { key: variant.id, productId: product.id, variantId: variant.id, price: variant.price, make, tags: planTags({ product, variant }, tagNames, soldOn), name: versions > 1 ? `${product.name} · ${variant.name || variant.sku}` : product.name };
+    return { key: variant.id, productId: product.id, variantId: variant.id, price: variant.price, make, tags: planTags(row, tagNames, locations), name: versions > 1 ? `${product.name} · ${variant.name || variant.sku}` : product.name };
   });
 }
 
@@ -114,80 +115,30 @@ export function averageMade(type: ProductType, byCategory: Record<string, number
   return spent && made > 0 ? spent / made : undefined;
 }
 
-export type PlanTag = { name: string; /** Set when it's a sales platform. */ channel?: Order["channel"] };
-const CHANNEL_NAME: Partial<Record<string, string>> = { square: "Square", etsy: "Etsy", website: "Website", market: "Market", wholesale: "Wholesale" };
+export type PlanTag = { name: string; /** Set when it stands for a sales platform, whose own fees then apply. */ channel?: Order["channel"]; /** Set when it's a location. */ place?: true };
+type PlanLocation = Pick<Location, "name" | "source"> & { id: string };
 
-/** A name's telling words: no case, punctuation or accents, and none of the words any pin, board or sticker could have. */
-function tellingWords(name: string): Set<string> {
-  const words = name.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  return new Set(words.map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w))
-    .filter((w) => !["a", "an", "the", "of", "for", "and", "enamel", "pin", "board", "pinboard", "sticker", "lapel", "vinyl"].includes(w)));
+/** The platform a name mentions ("Etsy", "Etsy shop"), if any. */
+function channelNamed(name: string): Order["channel"] | undefined {
+  return (["etsy", "square", "website", "wholesale", "market"] as const).find((c) => new RegExp(`\\b${c}\\b`, "i").test(name));
 }
-const within = (a: Set<string>, b: Set<string>) => [...a].every((w) => b.has(w));
+
+/** A location as a tag, by its own name. One that came from Square is Square's unless its name says otherwise. */
+export const locationTag = (l: PlanLocation): PlanTag => ({ name: l.name, place: true, channel: channelNamed(l.name) ?? (l.source === "square" ? "square" : undefined) });
 
 /**
- * The Inventory variants a sold item's title is about, for items that came
- * with no product code to match (Etsy titles are long: "Corgi Enamel Pin, Dog
- * Lover Gift"). A product matches when all its telling words are in the title;
- * "Aussie" gives way to "Mini Aussie" when both do. A short title matches a
- * longer product name only when just one product fits.
+ * The tags a product shows on Planning: where it is kept, exactly as the
+ * Location column in Inventory has it, then its inventory tags. The ones that
+ * only say "pin" or "sticker" are left out, since the list is already of one
+ * type, and so are ones that repeat a location.
  */
-export function variantsNamed(title: string, rows: Pick<CatalogRow, "product" | "variant">[], typeOfVariant: Map<string, ProductType | undefined>): string[] {
-  const words = tellingWords(title);
-  if (words.size === 0) return [];
-  const type = typeFromWords([title]);
-  const products = rows.map((r) => ({ id: r.product.id, variantId: r.variant.id, words: tellingWords(r.product.name) }))
-    .filter((p) => p.words.size > 0 && (!type || (typeOfVariant.get(p.variantId) ?? type) === type));
-  const full = products.filter((p) => within(p.words, words));
-  if (full.length > 0) return full.filter((p) => !full.some((q) => q.words.size > p.words.size && within(p.words, q.words))).map((p) => p.variantId);
-  const partial = products.filter((p) => within(words, p.words));
-  return new Set(partial.map((p) => p.id)).size === 1 ? partial.map((p) => p.variantId) : [];
-}
-
-/** The platforms each variant has been sold on, from the orders. Items not linked to Inventory go by their title. */
-export function channelsSoldOn(
-  orders: Pick<Order, "status" | "channel" | "items" | "deletedAt">[], rows: Pick<CatalogRow, "product" | "variant">[], typeOfVariant: Map<string, ProductType | undefined>,
-): Map<string, Set<Order["channel"]>> {
-  const out = new Map<string, Set<Order["channel"]>>();
-  const known = new Set(rows.map((r) => r.variant.id));
-  const byTitle = new Map<string, string[]>();
-  for (const o of orders) {
-    if (o.deletedAt || !isSale(o.status)) continue;
-    for (const i of o.items ?? []) {
-      let ids = i.variantId && known.has(i.variantId) ? [i.variantId] : byTitle.get(i.name);
-      if (!ids) byTitle.set(i.name, ids = variantsNamed(i.name, rows, typeOfVariant));
-      for (const id of ids) out.set(id, (out.get(id) ?? new Set()).add(o.channel));
-    }
-  }
-  return out;
-}
-
-/** The platforms the shop has sold on at all, so each has its tag to filter by even before a product matches. */
-export function shopPlatforms(orders: Pick<Order, "status" | "channel" | "deletedAt">[]): PlanTag[] {
-  const used = new Set(orders.filter((o) => !o.deletedAt && isSale(o.status)).map((o) => o.channel as string));
-  return Object.keys(CHANNEL_NAME).filter((c) => used.has(c)).map((c) => ({ name: CHANNEL_NAME[c]!, channel: c as Order["channel"] }));
-}
-
-/**
- * The tags a product shows on Planning: the platforms it is synced from or has
- * sold on, then its inventory tags. The ones that only say "pin" or "sticker"
- * are left out, since the list is already of one type, and a tag named after a
- * platform is that platform.
- */
-export function planTags({ product, variant }: Pick<CatalogRow, "product" | "variant">, tagNames: Map<string, string>, soldOn: Map<string, Set<string>>): PlanTag[] {
-  const channels = new Set([product.source, variant.source, ...Object.keys(variant.externalIds ?? {}), ...(soldOn.get(variant.id) ?? [])]);
-  const own: string[] = [];
-  for (const id of tagIdsOf(product)) {
-    const name = tagNames.get(id);
-    if (!name) continue;
-    const channel = Object.keys(CHANNEL_NAME).find((c) => c === name.trim().toLowerCase());
-    if (channel) channels.add(channel as Order["channel"]);
-    else if (!typeFromWords([name])) own.push(name);
-  }
-  return [
-    ...Object.keys(CHANNEL_NAME).filter((c) => channels.has(c as Order["channel"])).map((c) => ({ name: CHANNEL_NAME[c]!, channel: c as Order["channel"] })),
-    ...own.sort((a, b) => a.localeCompare(b)).map((name) => ({ name })),
-  ];
+export function planTags(row: Pick<CatalogRow, "product" | "variant" | "levels">, tagNames: Map<string, string>, locations: PlanLocation[]): PlanTag[] {
+  const byId = new Map(locations.map((l) => [l.id, l]));
+  const kept = placesOf(row, new Set(byId.keys())).map((id) => locationTag(byId.get(id)!));
+  const own = tagIdsOf(row.product).map((id) => tagNames.get(id)).filter((n): n is string => Boolean(n) && !typeFromWords([n!]))
+    .sort((a, b) => a.localeCompare(b)).map((name): PlanTag => ({ name, channel: channelNamed(name) }));
+  return [...new Map([...own, ...kept].map((t) => [t.name.trim().toLowerCase(), t])).values()]
+    .sort((a, b) => Number(!kept.includes(a)) - Number(!kept.includes(b)));
 }
 
 /** Share of sales the platforms kept, 0 to 1: across every sale, or one platform's. Undefined with no sales to go by. */

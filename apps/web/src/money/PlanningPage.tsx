@@ -9,11 +9,12 @@ import { periodLabel, periodRange, useAllTimeTotals, usePeriodStats } from "../d
 import { useOrders } from "../data/orders";
 import { averagePacking, packingGroupOf, usePackingGroups } from "../data/packing";
 import {
-  averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, shopPlatforms, soldOfType, type ProductType,
+  averageMade, feeRate, itemsSold, locationTag, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, soldOfType, type ProductType,
 } from "../data/planning";
 import { money, toDate } from "../lib/format";
 import { useSessionState } from "../lib/useSessionState";
 import { Filters, PageData } from "../ui/bits";
+import { InfoTip } from "../ui/InfoTip";
 import { CostBar } from "./CostBar";
 import { GoalsCard } from "./GoalsCard";
 import { PackingCard } from "./PackingCard";
@@ -47,6 +48,7 @@ export function PlanningPage() {
   const orders = useOrders(businessId, {}, 5000);
   const [type, setType] = useSessionState<ProductType>(`sbm.money.plan.type.${businessId}`, "pins");
   const [tag, setTag] = useSessionState(`sbm.money.plan.tag.${businessId}`, "all");
+  const [withRunning, setWithRunning] = useSessionState(`sbm.money.plan.running.${businessId}`, true);
   const goals = useGoals(businessId);
   const packing = usePackingGroups(businessId);
 
@@ -62,9 +64,8 @@ export function PlanningPage() {
     const items = catalog.data.rows;
     const typeOfVariant = new Map(items.map((r) => [r.variant.id, productTypeOf(r.product, tagNames)]));
     const pins = pinCostRows(pinOrders.data);
-    const soldOn = channelsSoldOn(orders.data, items, typeOfVariant);
     const rowsOf = (t: ProductType) => planRows(items, t, tagNames, pins, averageMade(t, spent, soldOfType(orders.data, t, typeOfVariant),
-      items.filter((r) => typeOfVariant.get(r.variant.id) === t).reduce((n, r) => n + r.onHand, 0)), soldOn);
+      items.filter((r) => typeOfVariant.get(r.variant.id) === t).reduce((n, r) => n + r.onHand, 0)), catalog.data.locations);
     const groupOfVariant = new Map(items.map((r) => [r.variant.id, packingGroupOf(r.product, typeOfVariant.get(r.variant.id), packing.data)]));
     const members = new Map<string, Set<string>>();
     for (const r of items) {
@@ -85,6 +86,7 @@ export function PlanningPage() {
         packing: { groups: packing.data, average: averagePacking(spent, orders.data, groupOfVariant, packing.data), groupOfVariant, counts },
         tags: tags.data,
         rows: { pins: rowsOf("pins"), boards: rowsOf("boards"), stickers: rowsOf("stickers") } satisfies Record<ProductType, unknown>,
+        locations: catalog.data.locations.map(locationTag),
         goals: goals.data,
         orders: orders.data,
         unlinkedPins: pins.filter((p) => !p.productId).length,
@@ -97,15 +99,15 @@ export function PlanningPage() {
 
   return (
     <PageData state={all}>
-      {({ totals, sold, packing: packs, tags: allTags, rows: byType, unlinkedPins, goals: allGoals, orders: allOrders }) => {
+      {({ totals, sold, packing: packs, tags: allTags, rows: byType, unlinkedPins, goals: allGoals, orders: allOrders, locations }) => {
         const packingOf = (variantId: string) => {
           const group = packs.groupOfVariant.get(variantId);
           return group && (group.amount ?? packs.average);
         };
         const ofType = byType[type];
-        // Every platform the shop sells on and every tag on this type's products, platforms first, with how many wear it.
-        const tagList = [...new Map([...shopPlatforms(allOrders), ...ofType.flatMap((r) => r.tags)].map((t) => [t.name, t])).values()]
-          .sort((a, b) => Number(!a.channel) - Number(!b.channel) || a.name.localeCompare(b.name));
+        // Every location named for a platform and every tag on this type's products, locations first.
+        const tagList = [...new Map([...locations.filter((l) => l.channel), ...ofType.flatMap((r) => r.tags)].map((t) => [t.name, t])).values()]
+          .sort((a, b) => Number(!a.place) - Number(!b.place) || Number(!a.channel) - Number(!b.channel) || a.name.localeCompare(b.name));
         const picked = tagList.find((t) => t.name === tag);
         const rows = picked ? ofType.filter((r) => r.tags.some((t) => t.name === picked.name)) : ofType;
         const running = runningCosts(totals.expensesByCategory);
@@ -117,7 +119,7 @@ export function PlanningPage() {
         const platformFee = picked?.channel ? feeRate(allOrders, picked.channel) : undefined;
         const fee = platformFee ?? feeRate(allOrders) ?? 0;
         const typeLabel = PRODUCT_TYPES.find((t) => t.value === type)!.label.toLowerCase();
-        const plan = { running: runningTotal, items, feeRate: fee, margin: (marginGoal ?? USUAL_MARGIN) / 100 };
+        const plan = { running: withRunning ? runningTotal : 0, items, feeRate: fee, margin: (marginGoal ?? USUAL_MARGIN) / 100 };
         const noRoom = plan.margin + fee >= 1;
 
         return (
@@ -147,31 +149,41 @@ export function PlanningPage() {
               </div>
             </div>
 
-            <div className="page-head ledger-head"><h2>Price per product</h2></div>
+            <div className="page-head ledger-head">
+              <div className="title-tip">
+                <h2>Price per product</h2>
+                <InfoTip label="How these prices are worked out">
+                  <strong>Break-even</strong> is the lowest price that covers {withRunning ? "everything" : "everything except running costs"}, fees included. <strong>Suggested</strong> also leaves the profit
+                  in your goal, rounded up to the next {fmt(50)}. Nothing here changes your prices.
+                  <br /><br />
+                  Worked out with <strong>{Math.round(plan.margin * 100)}%</strong> profit from each sale{marginGoal === undefined && " (a starting figure, until you set that goal)"} and{" "}
+                  <strong>{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}. Packing and postage comes from each product's group above.
+                </InfoTip>
+              </div>
+            </div>
             <Filters<ProductType> label="Product type" value={type} onChange={setType}
               options={PRODUCT_TYPES.map((t) => ({ value: t.value, label: `${t.label} (${byType[t.value].length})` }))} />
             {ofType.length > 0 && tagList.length > 0 && (
-              <Filters<string> label="Tag or platform" value={picked?.name ?? "all"} onChange={setTag}
+              <Filters<string> label="Location or tag" value={picked?.name ?? "all"} onChange={setTag}
                 options={[{ value: "all", label: "All tags" }, ...tagList.map((t) => ({ value: t.name, label: `${t.name} (${ofType.filter((r) => r.tags.some((x) => x.name === t.name)).length})` }))]} />
             )}
+            {rows.length > 0 && (
+              <label className="switch-row">
+                <input type="checkbox" role="switch" checked={withRunning} onChange={(e) => setWithRunning(e.target.checked)} />
+                <span className="switch" aria-hidden />
+                <span>Include running costs <small className="muted">{withRunning ? "Turn off to see what you make once they're paid off" : "Off: showing what you make once they're paid off"}</small></span>
+              </label>
+            )}
             {rows.length === 0 && picked && ofType.length > 0 ? (
-              <div className="card empty"><p>No {typeLabel} matched to {picked.name} yet. Sales there have titles that don't match a name in Inventory, or were other products. Add a tag named {picked.name} to a product in Inventory and it will show here.</p></div>
+              <div className="card empty"><p>No {typeLabel} are kept at {picked.name}. Change a product's location in Inventory and it will show here.</p></div>
             ) : rows.length === 0 ? (
               <div className="card empty"><p>No {typeLabel} in Inventory yet. A product shows here when its tag, category or name says it's one.</p></div>
             ) : (
               <div className="card table-card pin-costs">
-                <p className="muted small">
-                  <strong>Break-even</strong> is the lowest price that covers everything, fees included. <strong>Suggested</strong> also leaves the profit
-                  in your goal, rounded up to the next {fmt(50)}. Nothing here changes your prices.
-                </p>
-                <p className="muted small">
-                  Worked out with <strong className="num">{Math.round(plan.margin * 100)}%</strong> profit from each sale{marginGoal === undefined && " (a starting figure, until you set that goal)"} and{" "}
-                  <strong className="num">{(fee * 100).toFixed(1)}%</strong> {platformFee !== undefined ? `${picked!.name} fees` : "platform fees on average"}. Packing and postage comes from each product's group above.
-                </p>
                 {noRoom && <p className="form-error small" role="alert">Profit and fees together must stay under 100% for there to be a price to suggest.</p>}
                 <table className="table plan-table">
                   <thead><tr>
-                    <th>Product</th><th className="right">Made</th>{type === "pins" && <th className="right">Setup share</th>}<th className="right">Packing and postage</th><th className="right">Running costs</th>
+                    <th>Product</th><th className="right">Made</th>{type === "pins" && <th className="right">Setup share</th>}<th className="right">Packing and postage</th>{withRunning && <th className="right">Running costs</th>}
                     <th className="right">Full cost</th><th className="right">Break-even</th><th className="right">Price now</th><th className="right">Profit now</th><th className="right">Suggested</th>
                   </tr></thead>
                   <tbody>
@@ -185,7 +197,7 @@ export function PlanningPage() {
                           <td data-label="Made" className="right num">{r.make ? <span>{fmt(r.make.made)}{r.make.from === "average" && <span className="muted small"> avg</span>}</span> : <span className="muted small" title={NO_COST[type]}>No cost yet</span>}</td>
                           {type === "pins" && <td data-label="Setup share" className="right num">{r.make?.from === "pinOrder" ? fmt(r.make.setup) : dash}</td>}
                           <td data-label="Packing and postage" className="right num">{packing !== undefined ? fmt(packing) : dash}</td>
-                          <td data-label="Running costs" className="right num">{plan.items > 0 || runningTotal === 0 ? fmt(plan.items > 0 ? runningTotal / plan.items : 0) : dash}</td>
+                          {withRunning && <td data-label="Running costs" className="right num">{plan.items > 0 || runningTotal === 0 ? fmt(plan.items > 0 ? runningTotal / plan.items : 0) : dash}</td>}
                           <td data-label="Full cost" className="right num">{p ? <strong>{fmt(p.cost)}</strong> : dash}</td>
                           <td data-label="Break-even" className="right num">{p?.breakEven !== undefined ? fmt(p.breakEven) : dash}</td>
                           <td data-label="Price now" className="right num">{fmt(r.price)}</td>

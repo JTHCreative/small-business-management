@@ -91,7 +91,7 @@ function BrandCard({ brand, canEdit }: { brand: WithId<Brand> | null; canEdit: b
               </dl>
             ), fonts.length)}
           {section("voice", "Voice",
-            voice ? <span className="muted small brand-voice-line">{voice.split("\n")[0]}</span> : <span className="muted small">Not written yet</span>,
+            voice ? <span className="muted small">{voice.split("\n")[0]}</span> : <span className="muted small">Not written yet</span>,
             voice ? <p className="prewrap">{voice}</p> : <p className="muted">How your brand sounds: words you use, words you don't, the feeling you're after.</p>)}
         </div>
       )}

@@ -929,6 +929,16 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .goal-track span { display: block; height: 100%; border-radius: inherit; background: var(--honey); }
 .goal-track span.met { background: var(--status-good); }
 
+.title-tip { display: flex; align-items: center; gap: var(--space-2); }
+.switch-row { position: relative; display: inline-flex; align-items: center; gap: var(--space-3); justify-self: start; font-weight: 600; cursor: pointer; }
+.switch-row small { display: block; font-weight: 400; }
+.switch-row input { position: absolute; opacity: 0; width: 44px; height: 26px; margin: 0; cursor: pointer; }
+.switch { flex: none; width: 44px; height: 26px; border-radius: var(--radius-pill); background: var(--line-strong); transition: background 0.15s; }
+.switch::after { content: ""; display: block; width: 20px; height: 20px; margin: 3px; border-radius: 50%; background: var(--surface-raised); transition: transform 0.15s; }
+.switch-row input:checked + .switch { background: var(--status-good); }
+.switch-row input:checked + .switch::after { transform: translateX(18px); }
+.switch-row input:focus-visible + .switch { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
 /* ---- Money: a running cost's bar, and the expenses behind it ---- */
 .cost-row { position: relative; }
 .bar-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -1003,6 +1013,8 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .inventory-main .table td[data-label="Tags"] { min-width: 150px; }
 
 /* ---- Brand guide: sections that open and close ---- */
+/* Long one-line previews are cut short with "…" instead of widening the card past its edge. */
+.page > .card.brand-card, .brand-sections { grid-template-columns: minmax(0, 1fr); }
 .brand-sections { display: grid; }
 .brand-section + .brand-section { border-top: 1px solid var(--line); }
 .brand-section summary { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; cursor: pointer; list-style: none; }
@@ -1013,7 +1025,7 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .brand-section-title { flex: none; font-weight: 600; }
 .brand-preview { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
 .brand-section[open] .brand-preview { visibility: hidden; }
-.brand-voice-line { overflow: hidden; text-overflow: ellipsis; }
+.brand-preview > .small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .swatch-dot { flex: none; width: 16px; height: 16px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); }
 .brand-section-body { padding: 0 0 var(--space-4) calc(16px + var(--space-3)); }
 .brand-fonts dd { font-size: 1.15rem; }
