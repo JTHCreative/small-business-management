@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, planTags, productTypeOf, runningCosts, soldOfType } from "./planning";
+import { averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, planTags, productTypeOf, runningCosts, shopPlatforms, soldOfType, variantsNamed } from "./planning";
 
 const make = { made: 113, setup: 128 };
 const tags = new Map([["t-pins", "Pins"], ["t-boards", "Pin Boards"], ["t-stick", "Stickers"], ["t-best", "Best sellers"]]);
@@ -80,8 +80,25 @@ describe("what goes into it", () => {
     const soldOn = channelsSoldOn([
       { status: "completed", channel: "etsy", items: [{ name: "a", quantity: 1, variantId: "v" }] },
       { status: "cancelled", channel: "market", items: [{ name: "a", quantity: 1, variantId: "v" }] },
-    ]);
+    ], [{ product: { id: "p", name: "a" }, variant: { id: "v" } }] as never, new Map());
     expect(planTags({ product: { tagIds: ["t-pins", "t-best", "t-etsy", "t-web"], source: "square" }, variant: { id: "v" } } as never, names, soldOn).map((t) => t.name))
       .toEqual(["Square", "Etsy", "Website", "Best sellers"]);
+  });
+  it("matches long Etsy titles to Inventory by name", () => {
+    const names = ["Corgi pin", "Aussie pin", "Mini Aussie pin", "Shiba Inu pin", "Corgi sticker", "Sleepy Pug pin", "Happy Pug pin", "Great Dane pin"];
+    const rows = names.map((name) => ({ product: { id: name, name }, variant: { id: name } })) as never;
+    const types = new Map(names.map((n) => [n, n.endsWith("sticker") ? "stickers" as const : "pins" as const]));
+    const match = (title: string) => variantsNamed(title, rows, types);
+    expect(match("Corgi Enamel Pin, Dog Lover Gift – Color: Gold")).toEqual(["Corgi pin"]);
+    expect(match("Vinyl Corgi Sticker")).toEqual(["Corgi sticker"]);
+    expect(match("Mini Aussie Enamel Pins | Dog Mom")).toEqual(["Mini Aussie pin"]);
+    expect(match("SHIBA INU lapel pin")).toEqual(["Shiba Inu pin"]);
+    expect(match("Dane pin")).toEqual(["Great Dane pin"]);
+    expect(match("Pug pin")).toEqual([]); // two pugs: can't tell which
+    expect(match("Enamel pin")).toEqual([]);
+    expect(match("Custom pet portrait")).toEqual([]);
+  });
+  it("offers every platform with a sale", () => {
+    expect(shopPlatforms([{ status: "completed", channel: "etsy" }, { status: "cancelled", channel: "website" }, { status: "paid", channel: "other" }]).map((t) => t.name)).toEqual(["Etsy"]);
   });
 });

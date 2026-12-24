@@ -117,14 +117,55 @@ export function averageMade(type: ProductType, byCategory: Record<string, number
 export type PlanTag = { name: string; /** Set when it's a sales platform. */ channel?: Order["channel"] };
 const CHANNEL_NAME: Partial<Record<string, string>> = { square: "Square", etsy: "Etsy", website: "Website", market: "Market", wholesale: "Wholesale" };
 
-/** The platforms each variant has been sold on, from the orders. */
-export function channelsSoldOn(orders: Pick<Order, "status" | "channel" | "items" | "deletedAt">[]): Map<string, Set<Order["channel"]>> {
+/** A name's telling words: no case, punctuation or accents, and none of the words any pin, board or sticker could have. */
+function tellingWords(name: string): Set<string> {
+  const words = name.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return new Set(words.map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w))
+    .filter((w) => !["a", "an", "the", "of", "for", "and", "enamel", "pin", "board", "pinboard", "sticker", "lapel", "vinyl"].includes(w)));
+}
+const within = (a: Set<string>, b: Set<string>) => [...a].every((w) => b.has(w));
+
+/**
+ * The Inventory variants a sold item's title is about, for items that came
+ * with no product code to match (Etsy titles are long: "Corgi Enamel Pin, Dog
+ * Lover Gift"). A product matches when all its telling words are in the title;
+ * "Aussie" gives way to "Mini Aussie" when both do. A short title matches a
+ * longer product name only when just one product fits.
+ */
+export function variantsNamed(title: string, rows: Pick<CatalogRow, "product" | "variant">[], typeOfVariant: Map<string, ProductType | undefined>): string[] {
+  const words = tellingWords(title);
+  if (words.size === 0) return [];
+  const type = typeFromWords([title]);
+  const products = rows.map((r) => ({ id: r.product.id, variantId: r.variant.id, words: tellingWords(r.product.name) }))
+    .filter((p) => p.words.size > 0 && (!type || (typeOfVariant.get(p.variantId) ?? type) === type));
+  const full = products.filter((p) => within(p.words, words));
+  if (full.length > 0) return full.filter((p) => !full.some((q) => q.words.size > p.words.size && within(p.words, q.words))).map((p) => p.variantId);
+  const partial = products.filter((p) => within(words, p.words));
+  return new Set(partial.map((p) => p.id)).size === 1 ? partial.map((p) => p.variantId) : [];
+}
+
+/** The platforms each variant has been sold on, from the orders. Items not linked to Inventory go by their title. */
+export function channelsSoldOn(
+  orders: Pick<Order, "status" | "channel" | "items" | "deletedAt">[], rows: Pick<CatalogRow, "product" | "variant">[], typeOfVariant: Map<string, ProductType | undefined>,
+): Map<string, Set<Order["channel"]>> {
   const out = new Map<string, Set<Order["channel"]>>();
+  const known = new Set(rows.map((r) => r.variant.id));
+  const byTitle = new Map<string, string[]>();
   for (const o of orders) {
     if (o.deletedAt || !isSale(o.status)) continue;
-    for (const i of o.items ?? []) if (i.variantId) out.set(i.variantId, (out.get(i.variantId) ?? new Set()).add(o.channel));
+    for (const i of o.items ?? []) {
+      let ids = i.variantId && known.has(i.variantId) ? [i.variantId] : byTitle.get(i.name);
+      if (!ids) byTitle.set(i.name, ids = variantsNamed(i.name, rows, typeOfVariant));
+      for (const id of ids) out.set(id, (out.get(id) ?? new Set()).add(o.channel));
+    }
   }
   return out;
+}
+
+/** The platforms the shop has sold on at all, so each has its tag to filter by even before a product matches. */
+export function shopPlatforms(orders: Pick<Order, "status" | "channel" | "deletedAt">[]): PlanTag[] {
+  const used = new Set(orders.filter((o) => !o.deletedAt && isSale(o.status)).map((o) => o.channel as string));
+  return Object.keys(CHANNEL_NAME).filter((c) => used.has(c)).map((c) => ({ name: CHANNEL_NAME[c]!, channel: c as Order["channel"] }));
 }
 
 /**

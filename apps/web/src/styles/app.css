@@ -929,6 +929,21 @@ body.marquee-active, body.marquee-active * { user-select: none; cursor: crosshai
 .goal-track span { display: block; height: 100%; border-radius: inherit; background: var(--honey); }
 .goal-track span.met { background: var(--status-good); }
 
+/* ---- Money: a running cost's bar, and the expenses behind it ---- */
+.cost-row { position: relative; }
+.bar-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+/* The whole row opens it, not only the bar. */
+.bar-btn::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-sm, 6px); }
+.bar-btn:focus-visible { outline: none; }
+.bar-btn:focus-visible::after { outline: 2px solid var(--focus-ring); }
+.cost-pop { display: grid; gap: var(--space-2); white-space: normal; }
+.cost-pop p { margin: 0; }
+.cost-pop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); max-height: 240px; overflow-y: auto; }
+.cost-pop li, .cost-total { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.cost-pop li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cost-pop li small { display: block; }
+.cost-total { padding-top: var(--space-2); border-top: 1px solid var(--line); font-weight: 600; }
+
 /* ---- Money: importing expenses ---- */
 .import-dialog { display: grid; gap: var(--space-3); min-width: 0; }
 .import-dialog p { margin: 0; }

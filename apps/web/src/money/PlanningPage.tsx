@@ -2,18 +2,19 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { localDay, UNCATEGORISED } from "@sbm/schema";
 import { useBusiness } from "../business/BusinessProvider";
-import { pinCostRows, usePinOrders } from "../data/expenses";
+import { pinCostRows, useExpenses, usePinOrders } from "../data/expenses";
 import { targetFor, useGoals } from "../data/goals";
 import { useCatalog, useGroups } from "../data/inventory";
 import { periodLabel, periodRange, useAllTimeTotals, usePeriodStats } from "../data/money";
 import { useOrders } from "../data/orders";
 import { averagePacking, packingGroupOf, usePackingGroups } from "../data/packing";
 import {
-  averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, soldOfType, type ProductType,
+  averageMade, channelsSoldOn, feeRate, itemsSold, planProduct, planRows, productTypeOf, PRODUCT_TYPES, runningCosts, shopPlatforms, soldOfType, type ProductType,
 } from "../data/planning";
 import { money, toDate } from "../lib/format";
 import { useSessionState } from "../lib/useSessionState";
 import { Filters, PageData } from "../ui/bits";
+import { CostBar } from "./CostBar";
 import { GoalsCard } from "./GoalsCard";
 import { PackingCard } from "./PackingCard";
 import { categoryName, useMoney } from "./MoneyPage";
@@ -39,6 +40,7 @@ export function PlanningPage() {
   const { period, categories } = useMoney();
   const stats = usePeriodStats(businessId, period);
   const allTime = useAllTimeTotals(businessId);
+  const expenses = useExpenses(businessId, period);
   const pinOrders = usePinOrders(businessId);
   const catalog = useCatalog(businessId);
   const tags = useGroups(businessId);
@@ -60,7 +62,7 @@ export function PlanningPage() {
     const items = catalog.data.rows;
     const typeOfVariant = new Map(items.map((r) => [r.variant.id, productTypeOf(r.product, tagNames)]));
     const pins = pinCostRows(pinOrders.data);
-    const soldOn = channelsSoldOn(orders.data);
+    const soldOn = channelsSoldOn(orders.data, items, typeOfVariant);
     const rowsOf = (t: ProductType) => planRows(items, t, tagNames, pins, averageMade(t, spent, soldOfType(orders.data, t, typeOfVariant),
       items.filter((r) => typeOfVariant.get(r.variant.id) === t).reduce((n, r) => n + r.onHand, 0)), soldOn);
     const groupOfVariant = new Map(items.map((r) => [r.variant.id, packingGroupOf(r.product, typeOfVariant.get(r.variant.id), packing.data)]));
@@ -101,8 +103,8 @@ export function PlanningPage() {
           return group && (group.amount ?? packs.average);
         };
         const ofType = byType[type];
-        // Every tag on this type's products, platforms first, with how many wear it.
-        const tagList = [...new Map(ofType.flatMap((r) => r.tags).map((t) => [t.name, t])).values()]
+        // Every platform the shop sells on and every tag on this type's products, platforms first, with how many wear it.
+        const tagList = [...new Map([...shopPlatforms(allOrders), ...ofType.flatMap((r) => r.tags)].map((t) => [t.name, t])).values()]
           .sort((a, b) => Number(!a.channel) - Number(!b.channel) || a.name.localeCompare(b.name));
         const picked = tagList.find((t) => t.name === tag);
         const rows = picked ? ofType.filter((r) => r.tags.some((t) => t.name === picked.name)) : ofType;
@@ -130,11 +132,8 @@ export function PlanningPage() {
                     <thead className="sr-only"><tr><th>Category</th><th>Share of largest</th><th>Spent</th></tr></thead>
                     <tbody>
                       {running.map((r) => (
-                        <tr key={r.id}>
-                          <th scope="row">{(r.id !== UNCATEGORISED && categoryName(categories, r.id)) || "Uncategorised"}</th>
-                          <td className="bar-cell"><span className="bar" style={{ width: `${Math.max((r.amount / running[0].amount) * 100, 1)}%` }} /></td>
-                          <td className="num">{fmt(r.amount)}</td>
-                        </tr>
+                        <CostBar key={r.id} name={(r.id !== UNCATEGORISED && categoryName(categories, r.id)) || "Uncategorised"} amount={r.amount} share={r.amount / running[0].amount} format={fmt}
+                          expenses={expenses.status === "ready" ? { status: "ready", data: expenses.data.filter((e) => (e.categoryId || UNCATEGORISED) === r.id) } : expenses} />
                       ))}
                     </tbody>
                   </table>
@@ -151,11 +150,13 @@ export function PlanningPage() {
             <div className="page-head ledger-head"><h2>Price per product</h2></div>
             <Filters<ProductType> label="Product type" value={type} onChange={setType}
               options={PRODUCT_TYPES.map((t) => ({ value: t.value, label: `${t.label} (${byType[t.value].length})` }))} />
-            {tagList.length > 0 && (
+            {ofType.length > 0 && tagList.length > 0 && (
               <Filters<string> label="Tag or platform" value={picked?.name ?? "all"} onChange={setTag}
                 options={[{ value: "all", label: "All tags" }, ...tagList.map((t) => ({ value: t.name, label: `${t.name} (${ofType.filter((r) => r.tags.some((x) => x.name === t.name)).length})` }))]} />
             )}
-            {rows.length === 0 ? (
+            {rows.length === 0 && picked && ofType.length > 0 ? (
+              <div className="card empty"><p>No {typeLabel} matched to {picked.name} yet. Sales there have titles that don't match a name in Inventory, or were other products. Add a tag named {picked.name} to a product in Inventory and it will show here.</p></div>
+            ) : rows.length === 0 ? (
               <div className="card empty"><p>No {typeLabel} in Inventory yet. A product shows here when its tag, category or name says it's one.</p></div>
             ) : (
               <div className="card table-card pin-costs">
